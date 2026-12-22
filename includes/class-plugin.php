@@ -85,6 +85,7 @@ final class Plugin {
 		add_action( 'deleted_post', array( Sync_Identity::class, 'report_detachment' ), 10, 2 );
 
 		Migration_Legacy::register();
+		Migration_Undo::register();
 
 		add_action( 'init', array( Blocks::class, 'register' ) );
 		add_action( 'init', array( Bindings::class, 'register' ) );

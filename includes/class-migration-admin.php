@@ -23,6 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   stored report lists that episode as one of the embed's candidates.
  * - **Swap cursor.** The swap works through the reports in post ID order, a few posts per
  *   step, and records the posts it could not change with the reason.
+ * - **Undo.** One swapped post is put back as it was, in a single step (see `Migration_Undo`).
  *
  * The browser gets titles, dates, hosts and links. It never gets the key, byte offsets,
  * provenance fingerprints or legacy audio URLs.
@@ -44,7 +45,7 @@ final class Migration_Admin {
 	/** Catalogue requests per scan step. */
 	const CATALOGUE_REQUESTS = 10;
 
-	/** Posts swapped per step. Each creates a revision and runs the save hooks. */
+	/** Posts swapped per step. Each saves a copy of the post and runs the save hooks. */
 	const SWAP_POSTS = 5;
 
 	/** Report groups, in the order the tab shows them. */
@@ -126,7 +127,7 @@ final class Migration_Admin {
 		}
 		$progress = self::progress( $state['run'] );
 		$found    = $progress['found'];
-		foreach ( Migration_Scanner::ids( $after, (int) $next['after'], (int) $next['post_id'] ) as $id ) {
+		foreach ( Migration_Scanner::ids( Migration_Post_Types::stored( $next ), $after, (int) $next['after'], (int) $next['post_id'] ) as $id ) {
 			foreach ( Migration_Store::get( $next['run'], $id )['items'] ?? array() as $item ) {
 				$found += 'already_showfm' === $item['status'] ? 0 : 1;
 			}
@@ -303,6 +304,28 @@ final class Migration_Admin {
 	}
 
 	/**
+	 * Puts one swapped post of the finished run back as it was, from the results list. It is
+	 * one step under the site lock, so it takes no lease; it is refused while another admin's
+	 * scan or swap is live. It doesn't need a connection.
+	 *
+	 * @param string $run     Run the screen shows.
+	 * @param int    $post_id Post ID.
+	 * @return int|\WP_Error The post that was changed back.
+	 */
+	public function undo( string $run, int $post_id ) {
+		$state = Migration_Store::state();
+		if ( ( $state['run'] ?? '' ) !== $run || empty( $state['complete'] ) ) {
+			return self::stale();
+		}
+		$free = self::free();
+		if ( is_wp_error( $free ) ) {
+			return $free;
+		}
+		$result = $this->migrator->undo( $post_id, $run, self::WAIT );
+		return is_wp_error( $result ) ? $result : $post_id;
+	}
+
+	/**
 	 * Pauses the scan: gives the run back, so another admin can start one, and remembers the
 	 * pause, so a reload doesn't carry on by itself. Only the admin holding the run can.
 	 *
@@ -331,11 +354,19 @@ final class Migration_Admin {
 		$pending = self::fresh( Migration_Catalogue::PENDING );
 		$state   = Migration_Store::state();
 		$holder  = self::holder();
-		$view    = array(
+		// A run keeps the post types it started with; before any run, a scan would cover these.
+		$types = Migration_Post_Types::covered();
+		if ( $pending ) {
+			$types = Migration_Post_Types::stored( $pending );
+		} elseif ( $state ) {
+			$types = Migration_Post_Types::stored( $state );
+		}
+		$view = array(
 			'connected'  => $this->migrator->connected(),
 			'connectUrl' => add_query_arg( 'tab', 'connection', Connect::settings_url() ),
 			'hosts'      => array_values( self::HOSTS ),
-			'posts'      => self::count( PHP_INT_MAX, PHP_INT_MAX, 0 ),
+			'posts'      => self::count( $types, PHP_INT_MAX, PHP_INT_MAX, 0 ),
+			'types'      => Migration_Post_Types::labels( $types ),
 			'lease'      => null === $holder ? null : array(
 				'mine' => get_current_user_id() === $holder['user'],
 				'name' => self::name( $holder['user'] ),
@@ -348,12 +379,12 @@ final class Migration_Admin {
 			'problem'    => null,
 		);
 		if ( $pending ) {
-			$upper           = Migration_Scanner::upper_bound( (int) ( $pending['post_id'] ?? 0 ) );
+			$upper           = Migration_Scanner::upper_bound( $types, (int) ( $pending['post_id'] ?? 0 ) );
 			$view['phase']   = 'scanning';
 			$view['run']     = (string) ( $pending['run'] ?? '' );
 			$view['scan']    = array(
 				'checked'   => 0,
-				'total'     => self::count( $upper, $upper, (int) ( $pending['post_id'] ?? 0 ) ),
+				'total'     => self::count( $types, $upper, $upper, (int) ( $pending['post_id'] ?? 0 ) ),
 				'found'     => 0,
 				'catalogue' => true,
 				'stopped'   => self::progress( $view['run'] )['stopped'],
@@ -369,8 +400,8 @@ final class Migration_Admin {
 		if ( empty( $state['complete'] ) ) {
 			$view['phase'] = 'scanning';
 			$view['scan']  = array(
-				'checked'   => self::count( (int) $state['after'], (int) $state['upper'], (int) $state['post_id'] ),
-				'total'     => self::count( (int) $state['upper'], (int) $state['upper'], (int) $state['post_id'] ),
+				'checked'   => self::count( $types, (int) $state['after'], (int) $state['upper'], (int) $state['post_id'] ),
+				'total'     => self::count( $types, (int) $state['upper'], (int) $state['upper'], (int) $state['post_id'] ),
 				'found'     => self::progress( $run )['found'],
 				'catalogue' => false,
 				'stopped'   => self::progress( $run )['stopped'],
@@ -388,6 +419,7 @@ final class Migration_Admin {
 				'mine'     => get_current_user_id() === (int) ( $cursor['user'] ?? 0 ),
 				'by'       => self::name( (int) ( $cursor['user'] ?? 0 ) ),
 				'finished' => $cursor['finished'] ? Sync_Activity::when( $cursor['finished'] ) : '',
+				'undone'   => 0,
 			);
 			if ( ! $cursor['done'] ) {
 				$view['phase'] = 'swapping';
@@ -397,6 +429,10 @@ final class Migration_Admin {
 		$summary        = self::summary( $run );
 		$finished       = self::progress( $run )['finished'];
 		$summary['ago'] = Admin_Status::ago( $finished ? $finished : (int) ( $state['created_at'] ?? time() ) );
+		if ( $cursor ) {
+			$view['swap']['undone'] = $summary['undone'];
+		}
+		unset( $summary['undone'] );
 		$view['report'] = $summary;
 		if ( ! $cursor && ! $this->migrator->owns( $state ) && $this->migrator->connected() ) {
 			$view['problem'] = self::problem( self::reconnected() );
@@ -451,13 +487,18 @@ final class Migration_Admin {
 		$choices = self::choices( $run );
 		foreach ( Migration_Store::reports( $run ) as $report ) {
 			if ( 'changed' === $group ) {
-				if ( 'swapped' === $report['status'] ) {
+				// A post changed back stays listed, so the admin can see what happened to it.
+				if ( in_array( $report['status'], array( 'swapped', 'undone' ), true ) ) {
 					$keep(
 						array(
 							'id'          => (string) $report['post_id'],
 							'post'        => self::post( (int) $report['post_id'] ),
 							'change'      => self::change( $report ),
 							'revisionUrl' => (string) ( $report['revision_url'] ?? '' ),
+							'undone'      => 'undone' === $report['status'],
+							// From the post's own undo record, not from how the swap ended.
+							'canUndo'     => 'undone' !== $report['status'] && Migration_Undo::has( (int) $report['post_id'] ),
+							'note'        => 'swapped' === $report['status'] ? (string) ( $report['warning'] ?? '' ) : '',
 						)
 					);
 				}
@@ -484,7 +525,8 @@ final class Migration_Admin {
 	/**
 	 * Turns an engine or step error into one the tab can explain, with an HTTP status and a
 	 * `reason`: not_connected, connection_lost, busy, stale, rate_limited, unreachable,
-	 * reconnected, swapped, invalid_choice, confirm, unreleased, forbidden or failed.
+	 * reconnected, swapped, invalid_choice, confirm, unreleased, forbidden, edited, no_copy,
+	 * trashed or failed.
 	 *
 	 * @param \WP_Error $error   Error.
 	 * @param bool      $running Whether a scan or swap was under way.
@@ -501,6 +543,12 @@ final class Migration_Admin {
 				return self::error( 'forbidden', 403, __( 'Only a site administrator who can edit these posts can migrate embeds.', 'showfm' ) );
 			case 'showfm_busy':
 				return self::error( 'busy', 409, __( 'Another scan or swap is running on this site, perhaps from WP-CLI. Try again when it finishes.', 'showfm' ) );
+			case 'showfm_undo_edited':
+				return self::error( 'edited', 409, $error->get_error_message() );
+			case 'showfm_undo_missing':
+				return self::error( 'no_copy', 409, $error->get_error_message() );
+			case 'showfm_undo_trashed':
+				return self::error( 'trashed', 409, $error->get_error_message() );
 			case 'showfm_stale_run':
 			case 'showfm_scan_required':
 			case 'showfm_pending_scan':
@@ -563,12 +611,7 @@ final class Migration_Admin {
 			static function () use ( $user ) {
 				$holder = self::holder();
 				if ( null !== $holder && $holder['user'] !== $user ) {
-					return self::error(
-						'busy',
-						409,
-						/* translators: %s: the name of the admin running the scan or swap. */
-						sprintf( __( '%s is already running a scan or swap. Try again when it finishes.', 'showfm' ), self::name( $holder['user'] ) )
-					);
+					return self::held( $holder['user'] );
 				}
 				update_option(
 					self::LEASE,
@@ -582,6 +625,31 @@ final class Migration_Admin {
 				return true;
 			},
 			self::WAIT
+		);
+	}
+
+	/**
+	 * Refuses while another admin's scan or swap is live, without taking the lease. For a
+	 * change that is a single step, such as an undo from the tab or WP-CLI.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public static function free() {
+		$holder = self::holder();
+		return null !== $holder && get_current_user_id() !== $holder['user'] ? self::held( $holder['user'] ) : true;
+	}
+
+	/**
+	 * Another admin holds the run.
+	 *
+	 * @param int $user_id The admin running the scan or swap.
+	 */
+	private static function held( int $user_id ): \WP_Error {
+		return self::error(
+			'busy',
+			409,
+			/* translators: %s: the name of the admin running the scan or swap. */
+			sprintf( __( '%s is already running a scan or swap. Try again when it finishes.', 'showfm' ), self::name( $user_id ) )
 		);
 	}
 
@@ -628,7 +696,8 @@ final class Migration_Admin {
 	}
 
 	/**
-	 * Counts all reports of a finished scan by group, and what a swap would change.
+	 * Counts all reports of a finished scan by group, what a swap would change, and the posts
+	 * changed back since.
 	 *
 	 * @param string $run Run UUID.
 	 * @return array<string,mixed>
@@ -640,8 +709,10 @@ final class Migration_Admin {
 		$chosen  = 0;
 		$swap    = 0;
 		$touched = 0;
+		$undone  = 0;
 		$choices = self::choices( $run );
 		foreach ( Migration_Store::reports( $run ) as $report ) {
+			$undone += 'undone' === $report['status'] ? 1 : 0;
 			if ( ! $report['items'] ) {
 				++$counts['review'];
 				continue;
@@ -671,6 +742,7 @@ final class Migration_Admin {
 				'embeds' => $swap,
 				'posts'  => $touched,
 			),
+			'undone' => $undone,
 		);
 	}
 
@@ -681,7 +753,8 @@ final class Migration_Admin {
 	 * @param array<string,mixed> $item   Embed.
 	 */
 	private static function group( array $report, array $item ): string {
-		if ( ! in_array( $report['status'], array( 'scanned', 'swapped' ), true ) ) {
+		// A post changed back holds its old players again, so they count as they were found.
+		if ( ! in_array( $report['status'], array( 'scanned', 'swapped', 'undone' ), true ) ) {
 			return 'review';
 		}
 		$groups = array(
@@ -723,10 +796,17 @@ final class Migration_Admin {
 			'already'   => __( 'Nothing to do', 'showfm' ),
 			'review'    => __( 'Check by hand', 'showfm' ),
 		);
-		$swapped  = 'swapped' === $report['status'] && in_array( $item['embed'], $report['swapped'] ?? array(), true );
+		$status   = $statuses[ $group ];
+		if ( in_array( $item['embed'], $report['swapped'] ?? array(), true ) ) {
+			if ( 'swapped' === $report['status'] ) {
+				$status = __( 'Swapped', 'showfm' );
+			} elseif ( 'undone' === $report['status'] ) {
+				$status = __( 'Changed back', 'showfm' );
+			}
+		}
 		return array(
 			'host'   => 'showfm' === $item['host'] ? __( 'show.fm block', 'showfm' ) : ( self::HOSTS[ $item['host'] ] ?? (string) $item['host'] ),
-			'status' => $swapped ? __( 'Swapped', 'showfm' ) : $statuses[ $group ],
+			'status' => $status,
 			'method' => 'already' === $group ? __( 'None', 'showfm' ) : self::method( (string) $item['method'] ),
 		);
 	}
@@ -767,11 +847,11 @@ final class Migration_Admin {
 			'method'  => $labels['method'],
 			'episode' => 'ready' === $group ? (string) ( $item['candidates'][0]['title'] ?? '' ) : '',
 		);
-		if ( 'swapped' === $report['status'] && in_array( $item['embed'], $report['swapped'] ?? array(), true ) ) {
-			$row['status'] = 'swapped';
+		if ( in_array( $report['status'], array( 'swapped', 'undone' ), true ) && in_array( $item['embed'], $report['swapped'] ?? array(), true ) ) {
+			$row['status'] = $report['status'];
 		}
 		if ( 'review' === $group ) {
-			$row['reason'] = 'ambiguous' === $report['status'] ? __( 'Two players share one block, so this post needs editing by hand.', 'showfm' ) : (string) ( $report['error'] ?? '' );
+			$row['reason'] = self::reason( $report, $item );
 		}
 		if ( 'choose' === $group ) {
 			$row['choice']     = (string) ( $choices[ $post_id ][ $item['embed'] ] ?? '' );
@@ -787,12 +867,29 @@ final class Migration_Admin {
 				$item['candidates']
 			);
 			if ( $row['choice'] ) {
-				$row['status'] = 'swapped' === $row['status'] ? 'swapped' : 'chosen';
+				$row['status'] = in_array( $row['status'], array( 'swapped', 'undone' ), true ) ? $row['status'] : 'chosen';
 			}
 			// Only an embed in a cleanly scanned post can be swapped, so only it is a pick.
 			$row['canChoose'] = 'scanned' === $report['status'];
 		}
 		return $row;
+	}
+
+	/**
+	 * Why an embed is under "Check by hand".
+	 *
+	 * @param array<string,mixed> $report Post report.
+	 * @param array<string,mixed> $item   Embed.
+	 */
+	public static function reason( array $report, array $item ): string {
+		if ( 'ambiguous' === $report['status'] ) {
+			return __( 'Two players share one block, so this post needs editing by hand.', 'showfm' );
+		}
+		if ( 'members_only' === ( $item['status'] ?? '' ) && ! isset( $report['error'] ) ) {
+			/* translators: %s: the old podcast plugin, for example "Seriously Simple Podcasting". */
+			return sprintf( __( '%s shows this player to signed-in members only. A show.fm Player would show to everyone, so this post was left as it is. Add a player by hand if you want one.', 'showfm' ), self::HOSTS[ $item['host'] ] ?? (string) $item['host'] );
+		}
+		return (string) ( $report['error'] ?? '' );
 	}
 
 	/**
@@ -933,17 +1030,22 @@ final class Migration_Admin {
 	}
 
 	/**
-	 * Published posts and pages up to `$upper`, counted up to `$after`, as the scanner sees them.
+	 * Published posts of the run's post types up to `$upper`, counted up to `$after`, as the
+	 * scanner sees them.
 	 *
-	 * @param int $after   Count IDs up to here.
-	 * @param int $upper   The scan's upper bound.
-	 * @param int $post_id Single-post restriction, or zero.
+	 * @param string[] $types   The run's post types (see `Migration_Post_Types`).
+	 * @param int      $after   Count IDs up to here.
+	 * @param int      $upper   The scan's upper bound.
+	 * @param int      $post_id Single-post restriction, or zero.
 	 */
-	private static function count( int $after, int $upper, int $post_id ): int {
+	private static function count( array $types, int $after, int $upper, int $post_id ): int {
 		global $wpdb;
+		if ( ! $types ) {
+			return 0;
+		}
 		$after = min( $after, $upper );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Live progress count, same filter as Migration_Scanner::ids().
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE ID <= %d AND (%d = 0 OR ID = %d) AND post_status = 'publish' AND post_type IN ('post','page')", $after, $post_id, $post_id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Live progress count, same filter as Migration_Scanner::ids(). The list is one %s per post type.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE ID <= %d AND (%d = 0 OR ID = %d) AND post_status = 'publish' AND post_type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ')', array_merge( array( $after, $post_id, $post_id ), $types ) ) );
 	}
 
 	/**

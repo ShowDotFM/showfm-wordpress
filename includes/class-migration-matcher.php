@@ -67,6 +67,13 @@ final class Migration_Matcher {
 				'candidates' => array(),
 			);
 		}
+		if ( ! empty( $embed['members_only'] ) ) {
+			return array(
+				'status'     => 'members_only',
+				'method'     => '',
+				'candidates' => array(),
+			);
+		}
 		if ( ! empty( $embed['show_only'] ) ) {
 			return array(
 				'status'     => 'unmatched',

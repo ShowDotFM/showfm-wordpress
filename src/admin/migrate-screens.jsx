@@ -22,6 +22,7 @@ import {
 	GROUPS,
 	MORE_ROWS,
 	confirmText,
+	emptyText,
 	formatCount,
 	foundText,
 	groupHeading,
@@ -38,6 +39,8 @@ import {
 	swapLabel,
 	swapLine,
 	swappedText,
+	undoLabel,
+	undoNote,
 } from './migrate-view';
 
 /** Dashicons used by the tab. */
@@ -183,7 +186,7 @@ export function Intro( {
 			<CardBody className="showfm-migrate__intro">
 				<p>
 					{ __(
-						'We scan your posts and pages for players from other podcast hosts, then match each one to an episode on your connected shows. You review the matches before anything changes.',
+						'We scan your published posts, pages and custom post types for players from other podcast hosts, then match each one to an episode on your connected shows. You review the matches before anything changes.',
 						'showfm'
 					) }
 				</p>
@@ -221,7 +224,7 @@ export function Intro( {
 							{ __( 'Scan posts', 'showfm' ) }
 						</Button>
 						<span className="showfm-help">
-							{ scanNote( view.posts ) }
+							{ scanNote( view.posts, view.types ) }
 						</span>
 					</>
 				) : (
@@ -389,7 +392,7 @@ export function Swapping( {
 				/>
 				<p className="showfm-muted">
 					{ __(
-						'WordPress saves a revision of each post before we change it. If you leave this page, the swap carries on from here when you come back.',
+						'We save a copy of each post before we change it. If you leave this page, the swap carries on from here when you come back.',
 						'showfm'
 					) }
 				</p>
@@ -822,7 +825,7 @@ export function Report( {
 }
 
 /**
- * Confirm the swap (4d): the count, and that revisions are the undo.
+ * Confirm the swap (4d): the count, and that every change can be undone.
  *
  * @param {Object}     props
  * @param {Object}     props.report    The view's report.
@@ -841,7 +844,7 @@ export function ConfirmSwap( { report, onCancel, onConfirm } ) {
 				<p>{ confirmText( report.swap.posts ) }</p>
 				<p>
 					{ __(
-						'WordPress keeps a revision of every post we change, so you can restore any of them.',
+						'We save a copy of every post before we change it, so you can undo any of them afterwards.',
 						'showfm'
 					) }
 				</p>
@@ -886,7 +889,7 @@ export function ConfirmResume( { swap, onCancel, onConfirm } ) {
 				<p>{ resumeText( swap ) }</p>
 				<p>
 					{ __(
-						'WordPress keeps a revision of every post we change, so you can restore any of them.',
+						'We save a copy of every post before we change it, so you can undo any of them afterwards.',
 						'showfm'
 					) }
 				</p>
@@ -912,13 +915,68 @@ export function ConfirmResume( { swap, onCancel, onConfirm } ) {
 }
 
 /**
- * Results (4e): what changed with links to each post and revision, and what couldn't change.
+ * The Undo cell of a changed post: the button that changes it back, a link to compare
+ * revisions where WordPress keeps them for the post, or that it has been changed back.
+ *
+ * @param {Object}                props
+ * @param {Object}                props.row     Row.
+ * @param {boolean}               props.focus   Whether "Changed back" takes focus, once Undo has gone.
+ * @param {string}                props.undoing Row being changed back, or ''.
+ * @param {(row: Object) => void} props.onUndo  Changes the post back.
+ */
+function UndoCell( { row, focus, undoing, onUndo } ) {
+	const ref = useRef();
+	useEffect( () => {
+		if ( focus ) {
+			ref.current?.focus();
+		}
+	}, [ focus ] );
+	if ( row.undone ) {
+		return (
+			<span
+				ref={ ref }
+				tabIndex={ -1 }
+				className="showfm-migrate__undone"
+			>
+				{ __( 'Changed back', 'showfm' ) }
+			</span>
+		);
+	}
+	return (
+		<span className="showfm-migrate__undo">
+			{ row.canUndo && (
+				<Button
+					variant="secondary"
+					size="compact"
+					aria-label={ undoLabel( row.post.title ) }
+					onClick={ () => onUndo( row ) }
+					isBusy={ undoing === row.id }
+					disabled={ !! undoing }
+					accessibleWhenDisabled
+				>
+					{ __( 'Undo', 'showfm' ) }
+				</Button>
+			) }
+			{ row.revisionUrl && (
+				<a href={ row.revisionUrl }>
+					{ __( 'Compare revisions', 'showfm' ) }
+				</a>
+			) }
+		</span>
+	);
+}
+
+/**
+ * Results (4e): what changed, with a link to each post and its Undo, and what couldn't change.
  *
  * @param {Object}                  props
  * @param {Object}                  props.view       The view.
  * @param {Object}                  props.lists      Rows for `changed` and `failed`.
  * @param {string}                  props.focusRow   Row to focus after Show more.
+ * @param {string}                  props.undoing    Row being changed back, or ''.
+ * @param {string}                  props.undone     Row just changed back, which takes focus.
  * @param {(group: string) => void} props.onMore     Loads more rows.
+ * @param {(row: Object) => void}   props.onUndo     Changes a post back.
  * @param {() => void}              props.onReview   Shows the report.
  * @param {Object}                  props.headingRef Ref the tab focuses.
  */
@@ -926,7 +984,10 @@ export function Results( {
 	view,
 	lists,
 	focusRow,
+	undoing,
+	undone,
 	onMore,
+	onUndo,
 	onReview,
 	headingRef,
 } ) {
@@ -936,17 +997,19 @@ export function Results( {
 	const left = notChangedText( view.report );
 	return (
 		<>
+			{ /* Read out once, without the count of posts changed back: each Undo is read out by itself. */ }
 			<Notice
 				className="showfm-notice"
 				status="success"
 				isDismissible={ false }
+				spokenMessage={ `${ swappedText( swap ) } ${ undoNote( {
+					...swap,
+					undone: 0,
+				} ) }` }
 			>
 				<p>
 					<strong>{ swappedText( swap ) }</strong>{ ' ' }
-					{ __(
-						'WordPress keeps a revision of every post we change.',
-						'showfm'
-					) }
+					{ undoNote( swap ) }
 				</p>
 			</Notice>
 			{ swap.failed > 0 && (
@@ -987,8 +1050,8 @@ export function Results( {
 									<th scope="col">
 										{ __( 'Change', 'showfm' ) }
 									</th>
-									<th scope="col" className="is-revision">
-										{ __( 'Revision', 'showfm' ) }
+									<th scope="col" className="is-undo">
+										{ __( 'Undo', 'showfm' ) }
 									</th>
 								</tr>
 							</thead>
@@ -1021,22 +1084,25 @@ export function Results( {
 											) }
 										>
 											{ row.change }
+											{ ! row.undone && row.note && (
+												<span className="showfm-migrate__note">
+													{ row.note }
+												</span>
+											) }
 										</td>
 										<td
 											data-label={ __(
-												'Revision',
+												'Undo',
 												'showfm'
 											) }
-											className="is-revision"
+											className="is-undo"
 										>
-											{ row.revisionUrl && (
-												<a href={ row.revisionUrl }>
-													{ __(
-														'Compare revisions',
-														'showfm'
-													) }
-												</a>
-											) }
+											<UndoCell
+												row={ row }
+												focus={ undone === row.id }
+												undoing={ undoing }
+												onUndo={ onUndo }
+											/>
 										</td>
 									</tr>
 								) ) }
@@ -1198,16 +1264,7 @@ export function Empty( { view, onScanAgain, headingRef } ) {
 					{ __( 'Nothing to migrate.', 'showfm' ) }
 				</h2>
 				<p className="showfm-empty__text">
-					{ sprintf(
-						/* translators: %s: number of posts and pages. */
-						_n(
-							'We checked %s published post or page and didn’t find embeds from other podcast hosts.',
-							'We checked %s published posts and pages and didn’t find embeds from other podcast hosts.',
-							view.posts,
-							'showfm'
-						),
-						formatCount( view.posts )
-					) }
+					{ emptyText( view.posts, view.types ) }
 				</p>
 				<Button
 					variant="secondary"
@@ -1237,9 +1294,13 @@ export function ProblemNotice( { problem, noticeRef, onAction } ) {
 		refresh: __( 'Check again', 'showfm' ),
 		restart: __( 'Scan again', 'showfm' ),
 	};
-	const status = [ 'stale', 'busy', 'rate_limited' ].includes(
-		problem.reason
-	)
+	const status = [
+		'stale',
+		'busy',
+		'rate_limited',
+		'edited',
+		'trashed',
+	].includes( problem.reason )
 		? 'warning'
 		: 'error';
 	return (

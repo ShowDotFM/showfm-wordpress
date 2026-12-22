@@ -7,11 +7,16 @@ import { describe, expect, it, vi } from 'vitest';
 import MigrateTab from '../../src/admin/migrate-tab';
 import {
 	MIGRATE_PATH,
+	emptyText,
 	notChangedText,
 	percent,
 	problemAction,
 	resumeStep,
+	rowStatus,
+	scanNote,
 	skipNote,
+	typeList,
+	undoNote,
 } from '../../src/admin/migrate-view';
 import { view as connection } from './fixtures';
 
@@ -46,6 +51,7 @@ function migrate( overrides = {} ) {
 			'https://thelongtable.co/wp-admin/options-general.php?page=showfm&tab=connection',
 		hosts: HOSTS,
 		posts: 1280,
+		types: [ 'Posts', 'Pages', 'Episodes' ],
 		lease: null,
 		phase: 'intro',
 		run: '',
@@ -123,6 +129,7 @@ function results( swap = {} ) {
 			embeds: 32,
 			failed: 0,
 			finished: 'Today, 10:42',
+			undone: 0,
 			...swap,
 		},
 	} );
@@ -214,9 +221,15 @@ const ROWS = {
 			date: '',
 		},
 		change: 'Buzzsprout embed → show.fm Player',
-		revisionUrl: `https://thelongtable.co/wp-admin/revision.php?revision=${
-			900 + i
-		}`,
+		// The second post is of a type WordPress keeps no revisions for.
+		revisionUrl:
+			i === 1
+				? ''
+				: `https://thelongtable.co/wp-admin/revision.php?revision=${
+						900 + i
+					}`,
+		canUndo: true,
+		undone: false,
 	} ) ),
 	failed: [
 		{
@@ -336,6 +349,66 @@ describe( 'Migrate tab helpers', () => {
 		expect( problemAction( 'unreachable' ) ).toBe( 'retry' );
 		expect( problemAction( 'busy' ) ).toBe( 'refresh' );
 		expect( problemAction( 'stale' ) ).toBe( '' );
+		expect( problemAction( 'edited' ) ).toBe( '' );
+		expect( problemAction( 'no_copy' ) ).toBe( '' );
+		expect( problemAction( 'trashed' ) ).toBe( '' );
+		expect( rowStatus( 'undone' ) ).toEqual( {
+			label: 'Changed back',
+			tone: 'muted',
+		} );
+	} );
+
+	it( 'names the post types a scan covers, and counts them past four', () => {
+		expect( typeList( [ 'Posts' ] ) ).toBe( 'Posts' );
+		expect( typeList( [ 'Posts', 'Pages' ] ) ).toBe( 'Posts and Pages' );
+		expect( typeList( [ 'Posts', 'Pages', 'Episodes', 'Products' ] ) ).toBe(
+			'Posts, Pages, Episodes and Products'
+		);
+		expect(
+			typeList( [
+				'Posts',
+				'Pages',
+				'Episodes',
+				'Products',
+				'Events',
+				'Recipes',
+			] )
+		).toBe( 'Posts, Pages, Episodes and 3 other post types' );
+		expect( typeList( [] ) ).toBe( '' );
+		expect( typeList( undefined ) ).toBe( '' );
+	} );
+
+	it( 'says what a scan checks and how long it takes, for small and large sites', () => {
+		expect( scanNote( 1, [ 'Episodes' ] ) ).toBe(
+			'Checks 1 published item in Episodes. Usually takes under a minute.'
+		);
+		expect( scanNote( 5000, [ 'Posts', 'Pages' ] ) ).toBe(
+			'Checks 5,000 published items in Posts and Pages. Usually takes under a minute.'
+		);
+		expect( scanNote( 48210, [ 'Posts', 'Pages', 'Products' ] ) ).toBe(
+			'Checks 48,210 published items in Posts, Pages and Products. That can take several minutes. You can stop and carry on later.'
+		);
+		expect( scanNote( 0, [] ) ).toBe(
+			'No post types are included in the scan, so there is nothing to check.'
+		);
+		expect( emptyText( 1, [ 'Posts', 'Pages' ] ) ).toBe(
+			'We checked 1 published item in Posts and Pages and didn’t find embeds from other podcast hosts.'
+		);
+		expect( emptyText( 0, [] ) ).toBe(
+			'No post types are included in the scan, so there was nothing to check.'
+		);
+	} );
+
+	it( 'says every change can be undone, and how many have been', () => {
+		expect( undoNote( { undone: 0 } ) ).toBe(
+			'We saved a copy of each post first, so you can undo any change below unless the post has been edited since.'
+		);
+		expect( undoNote( { undone: 1 } ) ).toBe(
+			'We saved a copy of each post first, so you can undo any change below unless the post has been edited since. 1 post has been changed back.'
+		);
+		expect( undoNote( { undone: 12 } ) ).toMatch(
+			/12 posts have been changed back\.$/
+		);
 	} );
 
 	it( 'carries on only its own, unpaused, untroubled work', () => {
@@ -384,7 +457,13 @@ describe( 'Migrate tab', () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'Checks 1,280 published posts and pages. Usually takes under a minute.'
+				'Checks 1,280 published items in Posts, Pages and Episodes. Usually takes under a minute.'
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'We scan your published posts, pages and custom post types for players from other podcast hosts',
+				{ exact: false }
 			)
 		).toBeInTheDocument();
 		expect(
@@ -681,7 +760,7 @@ describe( 'Migrate tab', () => {
 			'We’ll replace them with show.fm Player blocks in 29 posts. Nothing else in those posts changes, and they stay published.'
 		);
 		expect( dialog ).toHaveTextContent(
-			'WordPress keeps a revision of every post we change, so you can restore any of them.'
+			'We save a copy of every post before we change it, so you can undo any of them afterwards.'
 		);
 		await userEvent.click(
 			within( dialog ).getByRole( 'button', { name: 'Cancel' } )
@@ -690,7 +769,7 @@ describe( 'Migrate tab', () => {
 		await waitFor( () => expect( button ).toHaveFocus() );
 	} );
 
-	it( 'swaps in steps and shows what changed with each revision (4e)', async () => {
+	it( 'swaps in steps and shows what changed with an Undo for each post (4e)', async () => {
 		const calls = serve( reported(), {
 			swap: [
 				migrate( {
@@ -736,7 +815,7 @@ describe( 'Migrate tab', () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'WordPress keeps a revision of every post we change.',
+				'We saved a copy of each post first, so you can undo any change below unless the post has been edited since.',
 				{ exact: false, selector: 'p' }
 			)
 		).toBeInTheDocument();
@@ -757,6 +836,26 @@ describe( 'Migrate tab', () => {
 			'href',
 			'https://thelongtable.co/wp-admin/revision.php?revision=900'
 		);
+		expect(
+			within( post.closest( 'tr' ) ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 0”',
+			} )
+		).toBeEnabled();
+		expect(
+			screen.getByRole( 'columnheader', { name: 'Undo' } )
+		).toBeInTheDocument();
+		// A post of a type without revisions has the same Undo, and no revision to compare.
+		const plain = screen
+			.getByRole( 'link', { name: 'Changed 1' } )
+			.closest( 'tr' );
+		expect(
+			within( plain ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 1”',
+			} )
+		).toBeEnabled();
+		expect(
+			within( plain ).queryByRole( 'link', { name: 'Compare revisions' } )
+		).toBeNull();
 		expect(
 			screen.getByRole( 'button', { name: 'Show all 29 posts' } )
 		).toBeInTheDocument();
@@ -804,6 +903,245 @@ describe( 'Migrate tab', () => {
 		expect(
 			screen.queryByRole( 'button', { name: 'Resume swapping' } )
 		).toBeNull();
+	} );
+
+	it( 'undoes one post, says so and moves focus to where Undo was', async () => {
+		let answer;
+		const calls = serve( results(), {
+			undo: () =>
+				new Promise( ( resolve ) => {
+					answer = resolve;
+				} ),
+		} );
+		render( <MigrateTab connection={ connection() } /> );
+
+		const line = (
+			await screen.findByRole( 'link', { name: 'Changed 1' } )
+		).closest( 'tr' );
+		await userEvent.click(
+			within( line ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 1”',
+			} )
+		);
+		// While one post is changing back, no other Undo starts.
+		await userEvent.click(
+			screen.getByRole( 'button', {
+				name: 'Undo the change to “Changed 0”',
+			} )
+		);
+		expect( steps( calls, 'undo' ) ).toHaveLength( 1 );
+		await act( async () =>
+			answer( { undone: 201, ...results( { undone: 1 } ) } )
+		);
+
+		const done = await within( line ).findByText( 'Changed back' );
+		await waitFor( () => expect( done ).toHaveFocus() );
+		expect( within( line ).queryByRole( 'button' ) ).toBeNull();
+		expect( steps( calls, 'undo' ).map( ( call ) => call.data ) ).toEqual( [
+			{ run: RUN, post: 201 },
+		] );
+		expect( steps( calls, 'undo' )[ 0 ].method ).toBe( 'POST' );
+		expect( speak ).toHaveBeenCalledWith(
+			'“Changed 1” is back as it was before the swap.',
+			'polite'
+		);
+		// The banner isn't read out again with its new count.
+		expect(
+			speak.mock.calls.filter( ( [ text ] ) =>
+				/has been changed back/.test( text )
+			)
+		).toHaveLength( 0 );
+		expect( speak ).toHaveBeenLastCalledWith(
+			'“Changed 1” is back as it was before the swap.',
+			'polite'
+		);
+		expect(
+			screen.getByText( '1 post has been changed back.', {
+				exact: false,
+				selector: 'p',
+			} )
+		).toBeInTheDocument();
+		// The other posts keep their Undo, and the swap's own count stays.
+		expect(
+			screen.getByRole( 'button', {
+				name: 'Undo the change to “Changed 0”',
+			} )
+		).toBeEnabled();
+		expect(
+			screen.getByText( 'Swapped 32 embeds in 29 posts.' )
+		).toBeInTheDocument();
+	} );
+
+	it( 'shows a post already changed back, with no Undo', async () => {
+		ROWS.changed[ 2 ] = {
+			...ROWS.changed[ 2 ],
+			undone: true,
+			canUndo: false,
+		};
+		try {
+			serve( results( { undone: 1 } ) );
+			render( <MigrateTab connection={ connection() } /> );
+
+			const line = (
+				await screen.findByRole( 'link', { name: 'Changed 2' } )
+			).closest( 'tr' );
+			expect( line ).toHaveTextContent( 'Changed back' );
+			expect( within( line ).queryByRole( 'button' ) ).toBeNull();
+			expect(
+				within( line ).queryByRole( 'link', {
+					name: 'Compare revisions',
+				} )
+			).toBeNull();
+		} finally {
+			ROWS.changed[ 2 ] = {
+				...ROWS.changed[ 2 ],
+				undone: false,
+				canUndo: true,
+			};
+		}
+	} );
+
+	it( 'says why a post edited since the swap isn’t changed back, and keeps its Undo', async () => {
+		serve( results(), {
+			undo: refusal(
+				'edited',
+				'This post was edited after the swap, so undoing would overwrite that edit. It wasn’t changed.',
+				results()
+			),
+		} );
+		render( <MigrateTab connection={ connection() } /> );
+
+		const line = (
+			await screen.findByRole( 'link', { name: 'Changed 0' } )
+		).closest( 'tr' );
+		await userEvent.click(
+			within( line ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 0”',
+			} )
+		);
+
+		const notice = await screen.findByText(
+			'This post was edited after the swap, so undoing would overwrite that edit. It wasn’t changed.',
+			{ selector: 'p' }
+		);
+		await waitFor( () =>
+			expect( notice.closest( '.showfm-migrate__problem' ) ).toHaveFocus()
+		);
+		expect(
+			screen.queryByRole( 'button', { name: 'Try again' } )
+		).toBeNull();
+		expect(
+			within( line ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 0”',
+			} )
+		).toBeEnabled();
+		expect( within( line ).queryByText( 'Changed back' ) ).toBeNull();
+		expect( speak ).not.toHaveBeenCalledWith(
+			'“Changed 0” is back as it was before the swap.',
+			'polite'
+		);
+	} );
+
+	it( 'says a post in the Trash must be restored first, as a warning, and keeps its Undo', async () => {
+		serve( results(), {
+			undo: refusal(
+				'trashed',
+				'This post is in the Trash, so it wasn’t changed. Restore it, then undo.',
+				results()
+			),
+		} );
+		render( <MigrateTab connection={ connection() } /> );
+
+		const line = (
+			await screen.findByRole( 'link', { name: 'Changed 0' } )
+		).closest( 'tr' );
+		await userEvent.click(
+			within( line ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 0”',
+			} )
+		);
+
+		const notice = await screen.findByText(
+			'This post is in the Trash, so it wasn’t changed. Restore it, then undo.',
+			{ selector: 'p' }
+		);
+		expect( notice.closest( '.components-notice' ) ).toHaveClass(
+			'is-warning'
+		);
+		expect(
+			screen.queryByRole( 'button', { name: 'Try again' } )
+		).toBeNull();
+		expect(
+			within( line ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 0”',
+			} )
+		).toBeEnabled();
+	} );
+
+	it( 'shows what the admin should know about a changed post, beside its Undo', async () => {
+		const note =
+			'This post was changed, but the request stopped before other plugins had finished saving it. Check the post.';
+		const lost =
+			'This post was changed, but another plugin removed or altered the copy saved before the swap, so it can’t be changed back from here. Review the post.';
+		const kept = [ ROWS.changed[ 0 ], ROWS.changed[ 1 ] ];
+		ROWS.changed[ 0 ] = { ...kept[ 0 ], note };
+		ROWS.changed[ 1 ] = { ...kept[ 1 ], note: lost, canUndo: false };
+		try {
+			serve( results() );
+			render( <MigrateTab connection={ connection() } /> );
+
+			const cut = (
+				await screen.findByRole( 'link', { name: 'Changed 0' } )
+			).closest( 'tr' );
+			expect( cut ).toHaveTextContent( note );
+			expect(
+				within( cut ).getByRole( 'button', {
+					name: 'Undo the change to “Changed 0”',
+				} )
+			).toBeEnabled();
+			const gone = screen
+				.getByRole( 'link', { name: 'Changed 1' } )
+				.closest( 'tr' );
+			expect( gone ).toHaveTextContent( lost );
+			expect( within( gone ).queryByRole( 'button' ) ).toBeNull();
+			const plain = screen
+				.getByRole( 'link', { name: 'Changed 2' } )
+				.closest( 'tr' );
+			expect( plain.querySelector( '.showfm-migrate__note' ) ).toBeNull();
+		} finally {
+			ROWS.changed[ 0 ] = kept[ 0 ];
+			ROWS.changed[ 1 ] = kept[ 1 ];
+		}
+	} );
+
+	it( 'takes Undo away when the saved copy has gone', async () => {
+		serve( results(), {
+			undo: refusal(
+				'no_copy',
+				'This post has no copy saved by a swap, so there is nothing to undo.',
+				results()
+			),
+		} );
+		render( <MigrateTab connection={ connection() } /> );
+
+		const line = (
+			await screen.findByRole( 'link', { name: 'Changed 1' } )
+		).closest( 'tr' );
+		await userEvent.click(
+			within( line ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 1”',
+			} )
+		);
+
+		expect(
+			await screen.findByText(
+				'This post has no copy saved by a swap, so there is nothing to undo.',
+				{ selector: 'p' }
+			)
+		).toBeInTheDocument();
+		await waitFor( () =>
+			expect( within( line ).queryByRole( 'button' ) ).toBeNull()
+		);
 	} );
 
 	it( 'lists posts that couldn’t change, with the reason', async () => {
@@ -883,7 +1221,7 @@ describe( 'Migrate tab', () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'We checked 1,280 published posts and pages and didn’t find embeds from other podcast hosts.'
+				'We checked 1,280 published items in Posts, Pages and Episodes and didn’t find embeds from other podcast hosts.'
 			)
 		).toBeInTheDocument();
 		await userEvent.click(

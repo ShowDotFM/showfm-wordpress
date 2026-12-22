@@ -18,7 +18,12 @@ sync engine and the embed migrator. The editor UI is described in
 
 The engine, the Settings > show.fm > Migrate tab, its REST routes and the
 `wp showfm migrate-embeds` command are documented in [docs-migrator.md](docs-migrator.md),
-including fixtures, undo behaviour and the current server contract gaps.
+including fixtures, undo behaviour and the current server contract gaps. The migration
+covers published posts, pages and custom post types (any type that is public, viewable and
+supports the editor; the `showfm_migrate_post_types` filter changes the list), and has its
+own Undo that works on post types without revisions. For a player an old podcast plugin
+showed automatically, it follows that plugin's own settings: where the plugin showed no
+player none is added, and a members-only player is left for a manual check.
 
 ## Requirements
 
@@ -28,15 +33,15 @@ including fixtures, undo behaviour and the current server contract gaps.
 
 ## Layout
 
-| Path               | What it is                                                                                            |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| `showfm.php`       | Plugin header, constants and bootstrap.                                                               |
-| `uninstall.php`    | Removes the plugin's options, transients, cron events and `_showfm_*` post meta. Never deletes posts. |
-| `includes/`        | One small class per job, in the `ShowFM` namespace, autoloaded from `class-*.php`.                    |
-| `tests/phpunit/`   | PHPUnit tests, run inside `wp-env`.                                                                   |
-| `tests/e2e/`       | Playwright tests, run against `wp-env`.                                                               |
-| `bin/build-zip.sh` | Builds the distribution zip in `dist/`, checked against `bin/release-files.txt`.                      |
-| `.wordpress-org/`  | WordPress.org banners, icons and screenshots, for the SVN `assets/` folder. Never in the zip.         |
+| Path               | What it is                                                                                                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `showfm.php`       | Plugin header, constants and bootstrap.                                                                                                                                          |
+| `uninstall.php`    | Removes the plugin's options, transients, cron events and `_showfm_*` post meta, the migration's undo records among them. Never deletes posts or the copies saved before a swap. |
+| `includes/`        | One small class per job, in the `ShowFM` namespace, autoloaded from `class-*.php`.                                                                                               |
+| `tests/phpunit/`   | PHPUnit tests, run inside `wp-env`.                                                                                                                                              |
+| `tests/e2e/`       | Playwright tests, run against `wp-env`.                                                                                                                                          |
+| `bin/build-zip.sh` | Builds the distribution zip in `dist/`, checked against `bin/release-files.txt`.                                                                                                 |
+| `.wordpress-org/`  | WordPress.org banners, icons and screenshots, for the SVN `assets/` folder. Never in the zip.                                                                                    |
 
 ### Classes
 

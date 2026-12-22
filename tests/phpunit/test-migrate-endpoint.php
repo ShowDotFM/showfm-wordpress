@@ -71,7 +71,7 @@ class Test_Migrate_Endpoint extends WP_UnitTestCase {
 
 	public function test_the_routes_are_registered(): void {
 		$routes = rest_get_server()->get_routes();
-		foreach ( array( '', '/scan', '/stop', '/rows', '/choice', '/swap' ) as $path ) {
+		foreach ( array( '', '/scan', '/stop', '/rows', '/choice', '/swap', '/undo' ) as $path ) {
 			$this->assertArrayHasKey( self::ROUTE . $path, $routes, $path );
 		}
 	}
@@ -245,6 +245,8 @@ class Test_Migrate_Endpoint extends WP_UnitTestCase {
 			),
 			'swap no run'     => array( 'POST', '/swap', array() ),
 			'swap empty run'  => array( 'POST', '/swap', array( 'run' => '' ) ),
+			'undo no run'     => array( 'POST', '/undo', array( 'post' => 1 ) ),
+			'undo no post'    => array( 'POST', '/undo', array( 'run' => $run ) ),
 		);
 	}
 
@@ -258,6 +260,7 @@ class Test_Migrate_Endpoint extends WP_UnitTestCase {
 		$this->assertSame( 'intro', $view['phase'] );
 		$this->assertSame( array( 'Buzzsprout', 'Libsyn', 'Captivate', 'Transistor', 'Spotify', 'Podbean', 'PowerPress', 'Seriously Simple Podcasting' ), $view['hosts'] );
 		$this->assertSame( 1, $view['posts'] );
+		$this->assertSame( array( 'Posts', 'Pages' ), $view['types'] );
 		$this->assertNull( $view['lease'] );
 		$this->assertStringContainsString( 'tab=connection', $view['connectUrl'] );
 	}
@@ -647,6 +650,9 @@ class Test_Migrate_Endpoint extends WP_UnitTestCase {
 		$this->assertSame( 'PowerPress shortcode → show.fm Player', $by_post[ (string) $hello ]['change'] );
 		$this->assertSame( 'Buzzsprout embed → show.fm Player', $by_post[ (string) $bakery ]['change'] );
 		$this->assertStringContainsString( 'revision.php?revision=', $by_post[ (string) $hello ]['revisionUrl'] );
+		$this->assertTrue( $by_post[ (string) $hello ]['canUndo'] );
+		$this->assertFalse( $by_post[ (string) $hello ]['undone'] );
+		$this->assertSame( 0, $view['swap']['undone'] );
 		$this->assertSame( get_permalink( $hello ), $by_post[ (string) $hello ]['post']['url'] );
 
 		$choice = $this->dispatch(

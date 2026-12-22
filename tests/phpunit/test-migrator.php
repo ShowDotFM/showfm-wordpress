@@ -137,6 +137,8 @@ class Test_Migrator extends WP_UnitTestCase {
 	}
 
 	public function test_metadata_only_and_default_shortcodes_are_deduplicated(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		$post = $this->post( 'Before' );
 		update_post_meta( $post->ID, 'audio_file', $this->episode()['audio_url'] );
 		$items = Migration_Detectors::detect( $post );
@@ -145,7 +147,10 @@ class Test_Migrator extends WP_UnitTestCase {
 		$report = $this->scan( $post );
 		$result = Migration_Swap::apply( $this->connection, $report );
 		$this->assertSame( 'swapped', $result['status'] );
-		$this->assertStringStartsWith( "Before\n\n<!-- wp:showfm/player", get_post( $post->ID )->post_content );
+		// Seriously Simple Podcasting shows its player above the content unless told otherwise.
+		$this->assertSame( 'above', $items[0]['placement'] );
+		$this->assertStringStartsWith( '<!-- wp:showfm/player', get_post( $post->ID )->post_content );
+		$this->assertStringEndsWith( " /-->\n\nBefore", get_post( $post->ID )->post_content );
 		$this->assertSame( $this->episode()['audio_url'], get_post_meta( $post->ID, 'audio_file', true ), 'Keep feed metadata intact.' );
 		$this->assertSame( 'Before', get_post( $result['revision_id'] )->post_content );
 	}
@@ -202,7 +207,7 @@ class Test_Migrator extends WP_UnitTestCase {
 		$this->assertStringContainsString( self::SECOND, get_post( $post->ID )->post_content );
 	}
 
-	public function test_stale_report_and_disabled_revisions_refuse_without_content_changes(): void {
+	public function test_stale_report_refuses_without_content_changes_and_disabled_revisions_do_not(): void {
 		$post   = $this->post( '[powerpress]' );
 		$report = $this->scan( $post );
 		wp_update_post(
@@ -214,9 +219,15 @@ class Test_Migrator extends WP_UnitTestCase {
 		$this->assertSame( 'showfm_stale_report', Migration_Swap::apply( $this->connection, $report )->get_error_code() );
 		$this->assertSame( 'New content', get_post( $post->ID )->post_content );
 		$post = $this->post( '[powerpress]' );
+		// The plugin's own undo doesn't need WordPress's revisions, so the swap goes ahead.
 		add_filter( 'wp_revisions_to_keep', '__return_zero' );
 		try {
-			$this->assertSame( 'showfm_revisions_disabled', Migration_Swap::apply( $this->connection, $this->scan( $post ) )->get_error_code() );
+			$result = Migration_Swap::apply( $this->connection, $this->scan( $post ) );
+			$this->assertSame( 'swapped', $result['status'] );
+			$this->assertSame( '', $result['revision_url'] );
+			$this->assertSame( '[powerpress]', get_post( $result['revision_id'] )->post_content );
+			$this->assertNotWPError( $this->engine->undo( $post->ID ) );
+			$this->assertSame( '[powerpress]', get_post( $post->ID )->post_content );
 		} finally {
 			remove_filter( 'wp_revisions_to_keep', '__return_zero' );
 		}
@@ -359,6 +370,8 @@ class Test_Migrator extends WP_UnitTestCase {
 	}
 
 	public function test_legacy_auto_players_are_suppressed_only_while_the_migrated_block_exists(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		$post = $this->post( 'Hello' );
 		update_post_meta( $post->ID, 'audio_file', $this->episode()['audio_url'] );
 		$this->assertTrue( ShowFM\Migration_Legacy::ssp( true, $post ) );

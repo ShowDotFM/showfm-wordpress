@@ -1,6 +1,6 @@
 <?php
 /**
- * Shared migration service for WP-CLI and the future Migrate tab.
+ * Shared migration service for WP-CLI and the Migrate tab.
  *
  * @package ShowFM
  */
@@ -65,14 +65,21 @@ final class Migrator {
 		if ( is_wp_error( $access ) ) {
 			return $access;
 		}
+		$pending = get_option( Migration_Catalogue::PENDING, array() );
+		$restart = $reset || ( $pending && ( $pending['connection'] ?? '' ) !== $this->fingerprint() );
+		// The list is fixed when the scan starts: a pending scan keeps the one it stored.
+		$types = $pending && ! $restart ? Migration_Post_Types::stored( $pending ) : Migration_Post_Types::covered();
 		if ( $post_id > 0 ) {
 			$post = get_post( $post_id );
-			if ( ! $post || 'publish' !== $post->post_status || ! in_array( $post->post_type, array( 'post', 'page' ), true ) || ! current_user_can( 'edit_post', $post_id ) ) {
-				return new \WP_Error( 'showfm_post_unavailable', __( 'Choose a published post or page you can edit.', 'showfm' ) );
+			if ( ! $post || 'publish' !== $post->post_status || ! in_array( $post->post_type, $types, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
+				return new \WP_Error(
+					'showfm_post_unavailable',
+					/* translators: %s: comma-separated post type names, for example "post, page, podcast". */
+					sprintf( __( 'Choose a published post you can edit, of a post type Migrate covers (%s).', 'showfm' ), implode( ', ', $types ) )
+				);
 			}
 		}
-		$pending = get_option( Migration_Catalogue::PENDING, array() );
-		if ( $reset || ( $pending && ( $pending['connection'] ?? '' ) !== $this->fingerprint() ) ) {
+		if ( $restart ) {
 			$this->reset_pending();
 			$pending = array();
 		}
@@ -87,6 +94,7 @@ final class Migrator {
 					'run'        => $run,
 					'connection' => $this->fingerprint(),
 					'post_id'    => $post_id,
+					'post_types' => $types,
 				),
 				false
 			);
@@ -101,8 +109,9 @@ final class Migrator {
 			'connection' => $this->fingerprint(),
 			'pages'      => $pages,
 			'after'      => 0,
-			'upper'      => Migration_Scanner::upper_bound( $post_id ),
+			'upper'      => Migration_Scanner::upper_bound( $types, $post_id ),
 			'post_id'    => $post_id,
+			'post_types' => $types,
 			'complete'   => false,
 			'dry_run'    => true,
 			'created_at' => time(),
@@ -125,16 +134,18 @@ final class Migrator {
 		if ( ! $state || $state['connection'] !== $this->fingerprint() ) {
 			return new \WP_Error( 'showfm_scan_required', __( 'Start a new scan for this connection.', 'showfm' ) );
 		}
-		$ids = Migration_Scanner::ids( $state['after'], $state['upper'], $state['post_id'] );
+		$ids = Migration_Scanner::ids( Migration_Post_Types::stored( $state ), $state['after'], $state['upper'], $state['post_id'] );
 		foreach ( $ids as $id ) {
 			$post = Migration_Scanner::fresh( $id );
 			if ( $post ) {
-				$report = Migration_Scanner::scan(
+				// The run still counts a type that has since gone, but nothing can map its
+				// capabilities, so its posts are listed for a check by hand.
+				$report = post_type_exists( $post->post_type ) ? Migration_Scanner::scan(
 					$post,
 					static function () use ( $state ) {
 						return Migration_Catalogue::matcher( $state['run'], $state['pages'] );
 					}
-				);
+				) : Migration_Scanner::unregistered( $post );
 				if ( $report['items'] || 'error' === $report['status'] ) {
 					Migration_Store::put( $state['run'], $report );
 				}
@@ -173,7 +184,7 @@ final class Migrator {
 		if ( ! $report ) {
 			return new \WP_Error( 'showfm_scan_required', __( 'This post has no migration report.', 'showfm' ) );
 		}
-		$result = Migration_Swap::apply( $this->connection, $report, $choices );
+		$result = Migration_Swap::apply( $this->connection, $report, $choices, Migration_Post_Types::stored( $state ) );
 		if ( ! is_wp_error( $result ) ) {
 			Migration_Store::put( $state['run'], $result );
 		}
@@ -252,6 +263,46 @@ final class Migrator {
 			function () use ( $post_id, $choices, $run ) {
 				return $run && ( Migration_Store::state()['run'] ?? '' ) !== $run ? new \WP_Error( 'showfm_stale_run', __( 'The active scan changed.', 'showfm' ) ) : $this->swap_locked( $post_id, $choices );
 			}
+		);
+	}
+
+	/**
+	 * Put one swapped post back as it was before its latest swap, under the per-site lock.
+	 * It needs a site administrator who can edit the post, but no connection: an admin whose
+	 * key has lapsed can still undo. The post's own record decides (see `Migration_Undo`), so
+	 * this works for a swap from an earlier scan too.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $run     Expected run, or empty for whichever is active.
+	 * @param int    $wait    Seconds to wait for another request's lock.
+	 * @return array{post_id:int,revision_id:int}|\WP_Error
+	 */
+	public function undo( int $post_id, string $run = '', int $wait = 0 ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new \WP_Error( 'showfm_forbidden', __( 'Use --user=<administrator> for a site administrator who can edit these posts.', 'showfm' ) );
+		}
+		return Migration_Store::locked(
+			static function () use ( $post_id, $run ) {
+				$state = Migration_Store::state();
+				if ( $run && ( $state['run'] ?? '' ) !== $run ) {
+					return new \WP_Error( 'showfm_stale_run', __( 'The active scan changed.', 'showfm' ) );
+				}
+				$result = Migration_Undo::restore( $post_id );
+				if ( is_wp_error( $result ) ) {
+					return $result;
+				}
+				// The active report says so, if this is the swap it recorded. An undone post
+				// is not swapped again by this run: a new scan reviews it afresh.
+				$report = isset( $state['run'] ) ? Migration_Store::get( (string) $state['run'], $post_id ) : array();
+				if ( 'swapped' === ( $report['status'] ?? '' ) && (int) ( $report['revision_id'] ?? 0 ) === $result['revision_id'] ) {
+					$report['status'] = 'undone';
+					unset( $report['applied_hash'], $report['warning'] );
+					Migration_Store::put( (string) $state['run'], $report );
+				}
+				clean_post_cache( $post_id );
+				return $result;
+			},
+			$wait
 		);
 	}
 

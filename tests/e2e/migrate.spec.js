@@ -1,10 +1,13 @@
 /**
  * Settings > show.fm > Migrate: the full flow on two seeded posts, a Buzzsprout embed and a
  * PowerPress shortcode. Scan, read the dry run, pick an episode, confirm, then check the
- * results and the changed posts, at 1440px and at 390px.
+ * results and the changed posts, at 1440px and at 390px. Then the same on an episode of a
+ * custom post type without revisions, whose only player is the old plugin's automatic one,
+ * with Undo to change it back.
  *
- * The test-only plugin in tests/e2e/plugin stores a local connection, seeds the posts, and
- * answers the migrator's episode list requests without contacting show.fm.
+ * The test-only plugin in tests/e2e/plugin stores a local connection, seeds the posts,
+ * registers the episode type, and answers the migrator's episode list requests without
+ * contacting show.fm.
  */
 const { test, expect } = require( '@wordpress/e2e-test-utils-playwright' );
 
@@ -27,23 +30,25 @@ async function setState( requestUtils, state ) {
 
 /**
  * Sets up the migration: `reset` clears it, `catalogue` (`up`, `down` or '') sets how the
- * episode lists are answered, and `posts` adds the two posts with old players.
+ * episode lists are answered, `posts` adds the two posts with old players, and `episodes`
+ * registers the episode post type and adds one episode to it.
  *
  * @param {Object}  requestUtils      Request utilities.
  * @param {Object}  options           Options.
  * @param {boolean} options.reset     Clear any migration.
  * @param {string}  options.catalogue How the episode lists are answered.
  * @param {boolean} options.posts     Add the two posts.
+ * @param {boolean} options.episodes  Add the episode type and its episode.
  * @return {Promise<Object>} The seeded post IDs.
  */
 async function setMigrate(
 	requestUtils,
-	{ reset = true, catalogue = '', posts = false }
+	{ reset = true, catalogue = '', posts = false, episodes = false }
 ) {
 	return requestUtils.rest( {
 		method: 'POST',
 		path: '/showfm-e2e/v1/migrate',
-		data: { reset, catalogue, posts },
+		data: { reset, catalogue, posts, episodes },
 	} );
 }
 
@@ -129,9 +134,10 @@ for ( const [ label, width, height ] of [
 				page.getByText( 'Seriously Simple Podcasting' )
 			).toBeVisible();
 			await expect(
-				page.getByText( 'Checks 2 published posts and pages.', {
-					exact: false,
-				} )
+				page.getByText(
+					'Checks 2 published items in Posts and Pages.',
+					{ exact: false }
+				)
 			).toBeVisible();
 			await expectNoSideScroll( page );
 			const scan = await page
@@ -200,7 +206,7 @@ for ( const [ label, width, height ] of [
 				'We’ll replace them with show.fm Player blocks in 2 posts.'
 			);
 			await expect( dialog ).toContainText(
-				'WordPress keeps a revision of every post we change, so you can restore any of them.'
+				'We save a copy of every post before we change it, so you can undo any of them afterwards.'
 			);
 			await dialog
 				.getByRole( 'button', { name: 'Swap 2 embeds' } )
@@ -226,6 +232,11 @@ for ( const [ label, width, height ] of [
 			await expect(
 				powerpress.getByRole( 'link', { name: 'Compare revisions' } )
 			).toHaveAttribute( 'href', /revision\.php\?revision=\d+/ );
+			await expect(
+				powerpress.getByRole( 'button', {
+					name: 'Undo the change to “We’re launching a podcast”',
+				} )
+			).toBeVisible();
 			await expect(
 				page
 					.getByRole( 'link', { name: 'Leftovers, part one' } )
@@ -254,6 +265,179 @@ for ( const [ label, width, height ] of [
 				.getByRole( 'link', { name: 'Compare revisions' } )
 				.click();
 			await expect( page ).toHaveURL( /revision\.php/ );
+
+			// Undo puts a post back as it was, and says so.
+			await admin.visitAdminPage( PAGE, QUERY );
+			const undoRow = page
+				.getByRole( 'link', { name: 'We’re launching a podcast' } )
+				.locator( 'xpath=ancestor::tr' );
+			await undoRow
+				.getByRole( 'button', {
+					name: 'Undo the change to “We’re launching a podcast”',
+				} )
+				.click();
+			await expect( undoRow.getByText( 'Changed back' ) ).toBeFocused();
+			const restored = await requestUtils.rest( {
+				path: `/wp/v2/posts/${ posts[ 0 ] }`,
+				params: { context: 'edit' },
+			} );
+			expect( restored.content.raw ).toBe(
+				'<!-- wp:shortcode -->\n[powerpress url="https://media.example/welcome.mp3"]\n<!-- /wp:shortcode -->'
+			);
+			await expectNoSideScroll( page );
+		} );
+
+		test( 'migrates an episode of a custom post type without revisions, then undoes it', async ( {
+			admin,
+			page,
+			requestUtils,
+		} ) => {
+			await requestUtils.deleteAllPosts();
+			await requestUtils.deleteAllPages();
+			await setState( requestUtils, 'connected' );
+			const { episodes } = await setMigrate( requestUtils, {
+				catalogue: 'up',
+				episodes: true,
+			} );
+			const title = 'Episode one: the starter';
+			const before = await requestUtils.rest( {
+				path: `/wp/v2/podcast/${ episodes[ 0 ] }`,
+				params: { context: 'edit' },
+			} );
+			const front = before.link;
+			await page.setViewportSize( { width, height } );
+
+			// The old plugin shows its own player on the episode; the content holds none.
+			await page.goto( front );
+			await expect(
+				page.locator( '.showfm-e2e-old-player' )
+			).toHaveCount( 1 );
+			expect( before.content.raw ).not.toContain( 'wp:showfm/player' );
+
+			// The intro counts the episode and names its post type.
+			await admin.visitAdminPage( PAGE, QUERY );
+			await expect(
+				page.getByText(
+					'Checks 1 published item in Posts, Pages and Episodes.',
+					{ exact: false }
+				)
+			).toBeVisible();
+			await expectNoSideScroll( page );
+
+			// The dry run reports one player, found in the episode's audio field.
+			await page.getByRole( 'button', { name: 'Scan posts' } ).click();
+			await expect(
+				page.getByRole( 'heading', {
+					name: 'Dry run · 1 embed in 1 post',
+				} )
+			).toBeFocused();
+			const ready = page
+				.getByRole( 'link', { name: title } )
+				.locator( 'xpath=ancestor::tr' );
+			await expect( ready ).toContainText(
+				'Seriously Simple Podcasting'
+			);
+			await expect( ready ).toContainText( 'audio_file field' );
+			await expect( ready ).toContainText( 'Welcome to The Long Table' );
+			await expect( ready ).toContainText( 'Ready' );
+
+			// The swap adds one Player block, above the notes, and nothing else changes.
+			await page.getByRole( 'button', { name: 'Swap 1 embed' } ).click();
+			await page
+				.getByRole( 'dialog', { name: 'Swap 1 embed?' } )
+				.getByRole( 'button', { name: 'Swap 1 embed' } )
+				.click();
+			await expect(
+				page.getByRole( 'heading', { name: 'What changed' } )
+			).toBeFocused();
+			await expect(
+				page.getByText( 'Swapped 1 embed in 1 post.', { exact: true } )
+			).toBeVisible();
+			const changed = page
+				.getByRole( 'link', { name: title } )
+				.locator( 'xpath=ancestor::tr' );
+			await expect( changed ).toContainText(
+				'Seriously Simple Podcasting episode file → show.fm Player'
+			);
+			// WordPress has no revision screen for this type, so there is no link to one.
+			await expect(
+				changed.getByRole( 'link', { name: 'Compare revisions' } )
+			).toHaveCount( 0 );
+			const undo = changed.getByRole( 'button', {
+				name: `Undo the change to “${ title }”`,
+			} );
+			await expect( undo ).toBeVisible();
+			const box = await undo.boundingBox();
+			expect( box.height ).toBeGreaterThanOrEqual(
+				width < 600 ? 44 : 32
+			);
+			await expectNoSideScroll( page );
+			const swapped = await requestUtils.rest( {
+				path: `/wp/v2/podcast/${ episodes[ 0 ] }`,
+				params: { context: 'edit' },
+			} );
+			expect(
+				swapped.content.raw.match( /<!-- wp:showfm\/player /g )
+			).toHaveLength( 1 );
+			expect(
+				swapped.content.raw.startsWith( '<!-- wp:showfm/player ' )
+			).toBe( true );
+			expect( swapped.content.raw.endsWith( before.content.raw ) ).toBe(
+				true
+			);
+
+			// The old automatic player is no longer output.
+			await page.goto( front );
+			await expect(
+				page.getByText( 'Starter, flour and patience.' )
+			).toBeVisible();
+			await expect(
+				page.locator( '.showfm-e2e-old-player' )
+			).toHaveCount( 0 );
+
+			// Undo: the episode is byte for byte what it was, and the old player is back.
+			await admin.visitAdminPage( PAGE, QUERY );
+			await page
+				.getByRole( 'button', {
+					name: `Undo the change to “${ title }”`,
+				} )
+				.click();
+			await expect(
+				page
+					.getByRole( 'link', { name: title } )
+					.locator( 'xpath=ancestor::tr' )
+					.getByText( 'Changed back' )
+			).toBeFocused();
+			await expect(
+				page.locator( '.showfm-notice p' ).filter( {
+					hasText: '1 post has been changed back.',
+				} )
+			).toBeVisible();
+			// The Undo is what is read out, not the whole banner again.
+			await expect( page.locator( '#a11y-speak-polite' ) ).toHaveText(
+				`“${ title }” is back as it was before the swap.`
+			);
+			await expect(
+				page.getByRole( 'button', { name: /^Undo the change/ } )
+			).toHaveCount( 0 );
+			await expectNoSideScroll( page );
+			const after = await requestUtils.rest( {
+				path: `/wp/v2/podcast/${ episodes[ 0 ] }`,
+				params: { context: 'edit' },
+			} );
+			expect( after.content.raw ).toBe( before.content.raw );
+			await page.goto( front );
+			await expect(
+				page.locator( '.showfm-e2e-old-player' )
+			).toHaveCount( 1 );
+
+			// A reload keeps the row as changed back, with nothing left to undo.
+			await admin.visitAdminPage( PAGE, QUERY );
+			await expect(
+				page
+					.getByRole( 'link', { name: title } )
+					.locator( 'xpath=ancestor::tr' )
+			).toContainText( 'Changed back' );
 		} );
 
 		test( 'says show.fm is unreachable, survives a reload, then finds nothing to migrate', async ( {
@@ -305,7 +489,7 @@ for ( const [ label, width, height ] of [
 			await expect( empty ).toBeFocused();
 			await expect(
 				page.getByText(
-					'We checked 1 published post or page and didn’t find embeds from other podcast hosts.'
+					'We checked 1 published item in Posts and Pages and didn’t find embeds from other podcast hosts.'
 				)
 			).toBeVisible();
 			await expectNoSideScroll( page );

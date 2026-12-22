@@ -1,10 +1,11 @@
 /**
  * Settings > show.fm > Migrate. Only shown while a connection is stored.
  *
- * Scans published posts and pages for players from other podcast hosts, shows a dry-run
- * report, lets the admin pick an episode where more than one could match, then swaps the
- * matched embeds for show.fm Player blocks. Each scan and swap step is one short request;
- * the tab keeps stepping while the page is open, and a reload carries on from the last step.
+ * Scans published posts, pages and custom post types for players from other podcast hosts,
+ * shows a dry-run report, lets the admin pick an episode where more than one could match,
+ * then swaps the matched embeds for show.fm Player blocks, and can change any swapped post
+ * back. Each scan and swap step is one short request; the tab keeps stepping while the page
+ * is open, and a reload carries on from the last step.
  */
 import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
@@ -34,6 +35,7 @@ import {
 	problemFrom,
 	progressText,
 	resumeStep,
+	undoneText,
 } from './migrate-view';
 
 /** How often the tab checks on a scan or swap another admin is running, in ms. */
@@ -58,6 +60,8 @@ export default function MigrateTab( { connection } ) {
 	const [ resuming, setResuming ] = useState( false );
 	const [ saving, setSaving ] = useState( 0 );
 	const [ refocus, setRefocus ] = useState( 0 );
+	const [ undoing, setUndoing ] = useState( '' );
+	const [ undone, setUndone ] = useState( '' );
 	const headingRef = useRef();
 	const picks = useRef( {} );
 	const latest = useRef( null );
@@ -314,6 +318,7 @@ export default function MigrateTab( { connection } ) {
 	useEffect( () => {
 		setLists( {} );
 		setFocusRow( '' );
+		setUndone( '' );
 	}, [ listKey ] );
 
 	useEffect( () => {
@@ -399,6 +404,60 @@ export default function MigrateTab( { connection } ) {
 			if ( mounted.current ) {
 				showPick( row.id, entry.stored );
 				setSaving( ( count ) => count - 1 );
+			}
+		}
+	};
+
+	// Shows what an undo did to a changed post's row.
+	const showUndo = ( id, changes ) =>
+		setLists( ( current ) =>
+			current.changed
+				? {
+						...current,
+						changed: {
+							...current.changed,
+							items: current.changed.items.map( ( item ) =>
+								item.id === id ? { ...item, ...changes } : item
+							),
+						},
+					}
+				: current
+		);
+
+	// Changes one swapped post back to the copy saved before the swap. One at a time.
+	const undo = async ( row ) => {
+		if ( undoing ) {
+			return;
+		}
+		setUndoing( row.id );
+		setProblem( null );
+		try {
+			const next = await apiFetch( {
+				path: `${ MIGRATE_PATH }/undo`,
+				method: 'POST',
+				data: { run: view.run, post: row.post.id },
+			} );
+			if ( ! mounted.current ) {
+				return;
+			}
+			take( next );
+			showUndo( row.id, { undone: true, canUndo: false } );
+			setUndone( row.id );
+			speak( undoneText( row.post.title ), 'polite' );
+		} catch ( error ) {
+			if ( mounted.current ) {
+				if ( error?.data?.view ) {
+					setView( error.data.view );
+				}
+				// The saved copy has gone, so the button would only fail again.
+				if ( error?.data?.reason === 'no_copy' ) {
+					showUndo( row.id, { canUndo: false } );
+				}
+				setProblem( problemFrom( error ) );
+			}
+		} finally {
+			if ( mounted.current ) {
+				setUndoing( '' );
 			}
 		}
 	};
@@ -530,7 +589,10 @@ export default function MigrateTab( { connection } ) {
 					view={ view }
 					lists={ lists }
 					focusRow={ focusRow }
+					undoing={ undoing }
+					undone={ undone }
 					onMore={ more }
+					onUndo={ undo }
 					onReview={ () => setReviewing( true ) }
 					headingRef={ headingRef }
 				/>

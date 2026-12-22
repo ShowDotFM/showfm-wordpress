@@ -42,10 +42,12 @@ showfm/includes/class-migration-cli.php
 showfm/includes/class-migration-detectors.php
 showfm/includes/class-migration-legacy.php
 showfm/includes/class-migration-matcher.php
+showfm/includes/class-migration-post-types.php
 showfm/includes/class-migration-scanner.php
 showfm/includes/class-migration-store.php
 showfm/includes/class-migration-swap.php
 showfm/includes/class-migration-tokens.php
+showfm/includes/class-migration-undo.php
 showfm/includes/class-migration-url.php
 showfm/includes/class-migrator.php
 showfm/includes/class-notices.php
