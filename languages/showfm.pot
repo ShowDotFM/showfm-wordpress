@@ -2,46 +2,46 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-22T12:05:26+00:00\n"
 "Project-Id-Version: show.fm Podcast Player 1.0.4\n"
 "Report-Msgid-Bugs-To: https://github.com/ShowDotFM/showfm-wordpress/issues\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-14T17:46:56+00:00\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: showfm\n"
+"X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: showfm.php
+#: showfm.php:3
 #: includes/class-privacy.php:27
 msgid "show.fm Podcast Player"
 msgstr ""
 
 #. Plugin URI of the plugin
-#: showfm.php
+#: showfm.php:4
 msgid "https://github.com/ShowDotFM/showfm-wordpress"
 msgstr ""
 
 #. Description of the plugin
-#: showfm.php
+#: showfm.php:5
 msgid "Podcast player, episode lists and auto-posting for show.fm shows."
 msgstr ""
 
 #. Author of the plugin
-#: showfm.php
+#: showfm.php:9
 #: includes/class-admin.php:87
 #: includes/class-admin.php:88
 #: includes/class-admin.php:216
-#: build/admin.js:52
+#: build/admin.js:58
 #: build/index.js:20
 msgid "show.fm"
 msgstr ""
 
 #. Author URI of the plugin
-#: showfm.php
+#: showfm.php:10
 msgid "https://show.fm"
 msgstr ""
 
@@ -187,7 +187,6 @@ msgstr ""
 msgid "Key: %s"
 msgstr ""
 
-#. translators: %s: masked site key.
 #: includes/class-cli.php:174
 msgid "unreadable"
 msgstr ""
@@ -198,7 +197,6 @@ msgstr ""
 msgid "Key expires: %s"
 msgstr ""
 
-#. translators: %s: date and time.
 #: includes/class-cli.php:176
 msgid "unknown"
 msgstr ""
@@ -466,135 +464,141 @@ msgid "No blocking configuration or server contract problem is recorded for this
 msgstr ""
 
 #. translators: %s: the name of the admin who started the swap.
-#: includes/class-migration-admin.php:187
+#: includes/class-migration-admin.php:188
 #, php-format
 msgid "%s started this swap. Confirm to carry it on."
 msgstr ""
 
-#: includes/class-migration-admin.php:188
+#: includes/class-migration-admin.php:189
 msgid "Confirm the swap first."
 msgstr ""
 
-#: includes/class-migration-admin.php:238
+#: includes/class-migration-admin.php:239
 msgid "You can’t edit this post, so it wasn’t changed."
 msgstr ""
 
-#: includes/class-migration-admin.php:279
+#: includes/class-migration-admin.php:280
 msgid "The swap has started, so choices can’t change. Scan again to review the rest."
 msgstr ""
 
-#: includes/class-migration-admin.php:289
+#: includes/class-migration-admin.php:290
 msgid "Choose one of the episodes listed for this embed."
 msgstr ""
 
-#: includes/class-migration-admin.php:499
+#: includes/class-migration-admin.php:539
 msgid "The connection to show.fm was lost part way through. Nothing else has changed. Reconnect, then carry on."
 msgstr ""
 
-#: includes/class-migration-admin.php:499
+#: includes/class-migration-admin.php:539
 msgid "Connect this site to show.fm to swap old embeds. Matching needs your connected shows."
 msgstr ""
 
-#: includes/class-migration-admin.php:501
+#: includes/class-migration-admin.php:541
 msgid "Only a site administrator who can edit these posts can migrate embeds."
 msgstr ""
 
-#: includes/class-migration-admin.php:503
+#: includes/class-migration-admin.php:543
 msgid "Another scan or swap is running on this site, perhaps from WP-CLI. Try again when it finishes."
 msgstr ""
 
-#: includes/class-migration-admin.php:512
+#: includes/class-migration-admin.php:556
 msgid "show.fm no longer accepts this site’s key. Reconnect, then scan again."
 msgstr ""
 
 #. translators: %s: time of day, for example "10:42".
-#: includes/class-migration-admin.php:519
+#: includes/class-migration-admin.php:563
 #, php-format
 msgid "show.fm is limiting requests from this site. Your progress is saved. Try again after %s."
 msgstr ""
 
-#: includes/class-migration-admin.php:523
+#: includes/class-migration-admin.php:567
 msgid "We couldn’t reach show.fm to list your episodes. Your progress is saved. Try again in a moment."
 msgstr ""
 
 #. translators: %s: the name of the admin running the scan or swap.
-#: includes/class-migration-admin.php:570
+#: includes/class-migration-admin.php:648
 #, php-format
 msgid "%s is already running a scan or swap. Try again when it finishes."
 msgstr ""
 
-#: includes/class-migration-admin.php:611
+#: includes/class-migration-admin.php:675
 msgid "Done, but another request held the site lock, so other admins may have to wait up to two minutes to start a scan."
 msgstr ""
 
-#: includes/class-migration-admin.php:703
+#: includes/class-migration-admin.php:772
 msgid "Audio file"
 msgstr ""
 
-#: includes/class-migration-admin.php:704
+#: includes/class-migration-admin.php:773
 msgid "Episode ID"
 msgstr ""
 
-#: includes/class-migration-admin.php:705
+#: includes/class-migration-admin.php:774
 msgid "Title and date"
 msgstr ""
 
-#: includes/class-migration-admin.php:707
-#: includes/class-migration-admin.php:730
-#: build/admin.js:51
+#: includes/class-migration-admin.php:776
+#: includes/class-migration-admin.php:806
+#: build/admin.js:57
 msgid "None"
 msgstr ""
 
-#: includes/class-migration-admin.php:720
-#: build/admin.js:33
+#: includes/class-migration-admin.php:789
+#: build/admin.js:38
 msgid "Ready"
 msgstr ""
 
-#: includes/class-migration-admin.php:721
-#: build/admin.js:33
+#: includes/class-migration-admin.php:790
+#: build/admin.js:38
 msgid "Choose one"
 msgstr ""
 
-#: includes/class-migration-admin.php:722
-#: build/admin.js:33
+#: includes/class-migration-admin.php:791
+#: build/admin.js:38
 msgid "Left as is"
 msgstr ""
 
-#: includes/class-migration-admin.php:723
-#: build/admin.js:33
+#: includes/class-migration-admin.php:792
+#: build/admin.js:38
 msgid "Nothing to do"
 msgstr ""
 
-#: includes/class-migration-admin.php:724
-#: includes/class-migration-cli.php:292
-#: build/admin.js:33
-#: build/admin.js:35
+#: includes/class-migration-admin.php:793
+#: includes/class-migration-cli.php:350
+#: build/admin.js:38
+#: build/admin.js:40
 msgid "Check by hand"
 msgstr ""
 
-#: includes/class-migration-admin.php:728
-msgid "show.fm block"
-msgstr ""
-
-#: includes/class-migration-admin.php:729
-#: build/admin.js:33
+#: includes/class-migration-admin.php:798
+#: build/admin.js:38
 msgid "Swapped"
 msgstr ""
 
-#: includes/class-migration-admin.php:745
+#: includes/class-migration-admin.php:800
+#: build/admin.js:38
+#: build/admin.js:42
+msgid "Changed back"
+msgstr ""
+
+#: includes/class-migration-admin.php:804
+msgid "show.fm block"
+msgstr ""
+
+#: includes/class-migration-admin.php:821
 msgid "You can’t edit this post."
 msgstr ""
 
-#: includes/class-migration-admin.php:745
+#: includes/class-migration-admin.php:821
 msgid "This post couldn’t be checked."
 msgstr ""
 
-#: includes/class-migration-admin.php:774
+#: includes/class-migration-admin.php:850
 msgid "Two players share one block, so this post needs editing by hand."
 msgstr ""
 
 #. translators: %d: number of embeds, always more than one.
-#: includes/class-migration-admin.php:807
+#: includes/class-migration-admin.php:883
 #, php-format
 msgid "%d embed → show.fm Player"
 msgid_plural "%d embeds → show.fm Player"
@@ -602,66 +606,66 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: podcast host, for example "PowerPress".
-#: includes/class-migration-admin.php:814
+#: includes/class-migration-admin.php:890
 #, php-format
 msgid "%s episode file → show.fm Player"
 msgstr ""
 
 #. translators: %s: podcast host, for example "PowerPress".
-#: includes/class-migration-admin.php:818
+#: includes/class-migration-admin.php:894
 #, php-format
 msgid "%s shortcode → show.fm Player"
 msgstr ""
 
 #. translators: %s: podcast host, for example "Seriously Simple Podcasting".
-#: includes/class-migration-admin.php:822
+#: includes/class-migration-admin.php:898
 #, php-format
 msgid "%s player → show.fm Player"
 msgstr ""
 
 #. translators: %s: podcast host, for example "Buzzsprout".
-#: includes/class-migration-admin.php:825
+#: includes/class-migration-admin.php:901
 #, php-format
 msgid "%s embed → show.fm Player"
 msgstr ""
 
-#: includes/class-migration-admin.php:828
+#: includes/class-migration-admin.php:904
 msgid "Embed → show.fm Player"
 msgstr ""
 
 #. translators: %s: post field name, for example "enclosure".
-#: includes/class-migration-admin.php:843
+#: includes/class-migration-admin.php:919
 #, php-format
 msgid "%s field"
 msgstr ""
 
 #. translators: %d: post ID.
-#: includes/class-migration-admin.php:893
+#: includes/class-migration-admin.php:969
 #, php-format
 msgid "Deleted post %d"
 msgstr ""
 
 #. translators: %d: post ID.
-#: includes/class-migration-admin.php:902
+#: includes/class-migration-admin.php:978
 #, php-format
 msgid "Untitled post %d"
 msgstr ""
 
-#: includes/class-migration-admin.php:914
+#: includes/class-migration-admin.php:990
 msgctxt "migration report date"
 msgid "j M Y"
 msgstr ""
 
-#: includes/class-migration-admin.php:1013
+#: includes/class-migration-admin.php:1095
 msgid "The scan changed in another tab or by another admin. This is the latest."
 msgstr ""
 
-#: includes/class-migration-admin.php:1018
-#: includes/class-migrator.php:170
+#: includes/class-migration-admin.php:1100
+#: includes/class-migrator.php:181
 msgid "This site reconnected to show.fm after the scan. Scan again before swapping."
 msgstr ""
 
-#: includes/class-migration-admin.php:1028
+#: includes/class-migration-admin.php:1110
 msgid "Another admin"
 msgstr ""
 
@@ -677,165 +681,219 @@ msgstr ""
 msgid "The catalogue is incomplete. The episode list must expose provenance fingerprints. Saved pages and the previous report are retained; resume the dry run after backoff."
 msgstr ""
 
-#: includes/class-migration-cli.php:90
+#: includes/class-migration-cli.php:104
 msgid "Use --reset alone or with --dry-run; it cannot apply or resume an existing report."
 msgstr ""
 
-#: includes/class-migration-cli.php:104
+#: includes/class-migration-cli.php:118
 msgid "Pending catalogue pages discarded. The active report, posts and revisions are unchanged."
 msgstr ""
 
-#: includes/class-migration-cli.php:118
+#: includes/class-migration-cli.php:132
 msgid "Some posts could not be migrated. Review the report."
 msgstr ""
 
-#: includes/class-migration-cli.php:129
+#: includes/class-migration-cli.php:143
 msgid "Use --dry-run to review or --yes to replace matched embeds."
 msgstr ""
 
-#: includes/class-migration-cli.php:134
+#: includes/class-migration-cli.php:148
 msgid "Use --format=table or --format=json."
 msgstr ""
 
-#: includes/class-migration-cli.php:139
+#: includes/class-migration-cli.php:153
 msgid "Post and batch limits must be positive integers."
 msgstr ""
 
-#: includes/class-migration-cli.php:152
+#: includes/class-migration-cli.php:166
 msgid "Complete a dry run before using --yes. Only that saved report can be applied."
 msgstr ""
 
-#: includes/class-migration-cli.php:163
+#: includes/class-migration-cli.php:177
 msgid "There is no scan to resume."
 msgstr ""
 
-#: includes/class-migration-cli.php:167
+#: includes/class-migration-cli.php:181
 msgid "The post restriction differs from the saved scan. Start a new scan."
 msgstr ""
 
-#: includes/class-migration-cli.php:190
+#: includes/class-migration-cli.php:204
 msgid "Each choice must name an ambiguous embed and one of its reported candidates."
 msgstr ""
 
-#: includes/class-migration-cli.php:232
+#: includes/class-migration-cli.php:246
 msgid "Scan paused. Continue with --resume; no posts have been changed."
 msgstr ""
 
-#: includes/class-migration-cli.php:252
+#: includes/class-migration-cli.php:260
+msgid "Use --undo on its own. It cannot be combined with a scan, a swap or --reset."
+msgstr ""
+
+#: includes/class-migration-cli.php:266
+msgid "Use --undo=<post ID>, or several post IDs separated by commas."
+msgstr ""
+
+#: includes/class-migration-cli.php:272
+#: includes/class-migrator.php:47
+#: includes/class-migrator.php:282
+msgid "Use --user=<administrator> for a site administrator who can edit these posts."
+msgstr ""
+
+#. translators: 1: post ID, 2: why the post wasn't changed back.
+#: includes/class-migration-cli.php:282
+#, php-format
+msgid "Post %1$d: %2$s"
+msgstr ""
+
+#. translators: %d: post ID.
+#: includes/class-migration-cli.php:286
+#, php-format
+msgid "Post %d: changed back to the copy saved before the swap."
+msgstr ""
+
+#: includes/class-migration-cli.php:289
+msgid "Some posts could not be changed back."
+msgstr ""
+
+#: includes/class-migration-cli.php:292
+msgid "The posts are as they were before the swap."
+msgstr ""
+
+#: includes/class-migration-cli.php:310
 msgid "Couldn’t give the run back because another request held the site lock. Other admins may wait up to two minutes."
 msgstr ""
 
-#: includes/class-migration-cli.php:278
+#: includes/class-migration-cli.php:336
 msgid "Use --choose=post:embed:episode-uuid, with one choice per ambiguous embed."
 msgstr ""
 
-#: includes/class-migration-detectors.php:27
+#: includes/class-migration-detectors.php:28
 msgid "The scan exceeded the 10,000-token limit (candidate < and [ starts). No embeds from this post were accepted. Shorten or split the content before rescanning."
 msgstr ""
 
-#: includes/class-migration-detectors.php:29
+#: includes/class-migration-detectors.php:30
 msgid "The content could not be scanned safely. Review the malformed or oversized embed markup."
 msgstr ""
 
-#: includes/class-migration-scanner.php:90
+#: includes/class-migration-scanner.php:100
 msgid "Matching failed safely. Check the content encoding and PHP regular expression limits."
+msgstr ""
+
+#. translators: %s: post type name, for example "podcast".
+#: includes/class-migration-scanner.php:120
+#, php-format
+msgid "This post’s type (%s) is no longer registered, so it couldn’t be checked. Activate the plugin that adds it, then scan again."
 msgstr ""
 
 #: includes/class-migration-store.php:171
 msgid "Another migration request is active. Resume when it finishes."
 msgstr ""
 
-#: includes/class-migration-swap.php:26
+#: includes/class-migration-swap.php:33
+#: includes/class-migration-undo.php:102
+#: includes/class-migration-undo.php:109
 msgid "Use a site administrator who can edit this post."
 msgstr ""
 
-#: includes/class-migration-swap.php:29
+#: includes/class-migration-swap.php:36
 #: includes/class-migrator.php:50
 msgid "Connect this site to show.fm before migrating embeds."
 msgstr ""
 
-#: includes/class-migration-swap.php:33
-msgid "The published post or page is no longer available."
+#: includes/class-migration-swap.php:42
+msgid "This post is no longer published, or its post type isn’t one this scan covered. It wasn’t changed."
 msgstr ""
 
-#: includes/class-migration-swap.php:39
+#: includes/class-migration-swap.php:48
 msgid "This post has no safe, reviewed embed ranges. Start a new scan."
 msgstr ""
 
-#: includes/class-migration-swap.php:42
+#: includes/class-migration-swap.php:51
 msgid "The post or source player changed after scanning. Start a new scan."
 msgstr ""
 
-#: includes/class-migration-swap.php:47
+#: includes/class-migration-swap.php:56
 msgid "This embed has no matching scan evidence. Start a new scan."
 msgstr ""
 
-#: includes/class-migration-swap.php:50
+#: includes/class-migration-swap.php:59
 msgid "The embed ranges overlap or changed. This post needs manual review."
 msgstr ""
 
-#: includes/class-migration-swap.php:67
+#: includes/class-migration-swap.php:76
 msgid "Choose an episode from this ambiguous embed's candidates."
 msgstr ""
 
-#: includes/class-migration-swap.php:72
+#: includes/class-migration-swap.php:81
 msgid "The episode identifiers are invalid. Start a new scan."
 msgstr ""
 
-#: includes/class-migration-swap.php:100
+#: includes/class-migration-swap.php:109
 msgid "The chosen embed does not exist in this report."
 msgstr ""
 
-#: includes/class-migration-swap.php:106
-msgid "Enable WordPress revisions before migrating so the change can be undone."
+#: includes/class-migration-swap.php:145
+#: includes/class-migration-swap.php:164
+msgid "Could not save a copy of the post to undo to. The post has not been changed."
 msgstr ""
 
-#: includes/class-migration-swap.php:135
-msgid "Could not save the undo revision. The post has not been changed."
-msgstr ""
-
-#: includes/class-migration-swap.php:139
+#: includes/class-migration-swap.php:158
 msgid "The post or source player changed during migration. Start a new scan."
 msgstr ""
 
-#: includes/class-migration-swap.php:146
+#: includes/class-migration-swap.php:173
 msgid "The post changed at write time. The migration was refused."
 msgstr ""
 
-#: includes/class-migration-swap.php:177
-msgid "The post was migrated, but another save callback removed or changed its undo revision. Review the post before continuing."
+#: includes/class-migration-swap.php:204
+msgid "The post was migrated, but another save callback removed or changed the copy saved to undo to. Review the post before continuing."
 msgstr ""
 
-#: includes/class-migrator.php:47
-msgid "Use --user=<administrator> for a site administrator who can edit these posts."
+#: includes/class-migration-undo.php:106
+msgid "This post no longer exists, or its post type is no longer registered, so it can’t be changed back."
 msgstr ""
 
-#: includes/class-migrator.php:71
-msgid "Choose a published post or page you can edit."
+#: includes/class-migration-undo.php:113
+msgid "This post has no copy saved by a swap, so there is nothing to undo."
 msgstr ""
 
-#: includes/class-migrator.php:81
+#: includes/class-migration-undo.php:128
+msgid "The copy saved before the swap no longer exists, so this post can’t be changed back. Nothing was changed."
+msgstr ""
+
+#: includes/class-migration-undo.php:178
+msgid "This post was edited after the swap, so undoing would overwrite that edit. It wasn’t changed."
+msgstr ""
+
+#. translators: %s: comma-separated post type names, for example "post, page, podcast".
+#: includes/class-migrator.php:78
+#, php-format
+msgid "Choose a published post you can edit, of a post type Migrate covers (%s)."
+msgstr ""
+
+#: includes/class-migrator.php:88
 msgid "Resume the pending catalogue or use --dry-run --reset to change the post restriction."
 msgstr ""
 
-#: includes/class-migrator.php:126
+#: includes/class-migrator.php:135
 msgid "Start a new scan for this connection."
 msgstr ""
 
-#: includes/class-migrator.php:165
+#: includes/class-migrator.php:176
 msgid "Complete a scan for this connection before swapping."
 msgstr ""
 
-#: includes/class-migrator.php:174
+#: includes/class-migrator.php:185
 msgid "This post has no migration report."
 msgstr ""
 
-#: includes/class-migrator.php:209
+#: includes/class-migrator.php:220
 msgid "Use --user=<administrator> to reset pending migration data."
 msgstr ""
 
-#: includes/class-migrator.php:237
-#: includes/class-migrator.php:253
+#: includes/class-migrator.php:248
+#: includes/class-migrator.php:264
+#: includes/class-migrator.php:288
 msgid "The active scan changed."
 msgstr ""
 
@@ -892,7 +950,7 @@ msgstr ""
 #. translators: %d: number of days.
 #: includes/class-notices.php:240
 #: build/admin.js:11
-#, php-format,js-format
+#, js-format,php-format
 msgid "Your show.fm connection expires in %d day."
 msgid_plural "Your show.fm connection expires in %d days."
 msgstr[0] ""
@@ -938,7 +996,7 @@ msgstr ""
 
 #: includes/class-publishing.php:88
 #: build/admin.js:15
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "The settings couldn’t be saved. Try again."
 msgstr ""
 
@@ -966,7 +1024,6 @@ msgstr ""
 msgid "Posted"
 msgstr ""
 
-#. translators: %s: date and time the post goes live, for example "14 October at 09:00".
 #: includes/class-sync-activity.php:197
 #, php-format
 msgid "Scheduled for %s"
@@ -1056,7 +1113,6 @@ msgctxt "recent activity: date, then time"
 msgid "%1$s, %2$s"
 msgstr ""
 
-#. translators: 1: date, for example "5 Oct", 2: time of day.
 #: includes/class-sync-activity.php:285
 msgctxt "recent activity date"
 msgid "j M"
@@ -1068,7 +1124,6 @@ msgstr ""
 msgid "%1$s at %2$s"
 msgstr ""
 
-#. translators: 1: date, for example "14 October", 2: time of day.
 #: includes/class-sync-activity.php:295
 msgctxt "scheduled post date"
 msgid "j F"
@@ -1127,7 +1182,7 @@ msgid "Blocks keep playing public episodes. You can reconnect at any time."
 msgstr ""
 
 #: build/admin.js:3
-#: build/admin.js:37
+#: build/admin.js:42
 #: build/index.js:13
 msgid "Cancel"
 msgstr ""
@@ -1158,7 +1213,7 @@ msgid "Any public show. Type its address into the block."
 msgstr ""
 
 #: build/admin.js:3
-#: build/admin.js:30
+#: build/admin.js:35
 #: build/index.js:10
 msgid "Connect to show.fm"
 msgstr ""
@@ -1305,7 +1360,7 @@ msgid "show.fm tells this site straight away when an episode changes."
 msgstr ""
 
 #: build/admin.js:10
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Connection"
 msgstr ""
 
@@ -1338,7 +1393,7 @@ msgid "Open Connected sites in show.fm"
 msgstr ""
 
 #: build/admin.js:10
-#: build/admin.js:47
+#: build/admin.js:52
 #: build/index.js:9
 #: build/index.js:11
 #: build/index.js:12
@@ -1455,17 +1510,17 @@ msgid "Applies to every show.fm block. Colours set on a block still win."
 msgstr ""
 
 #: build/admin.js:15
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Settings saved."
 msgstr ""
 
 #: build/admin.js:15
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Save changes"
 msgstr ""
 
 #: build/admin.js:15
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "Ready to swap"
 msgstr ""
 
@@ -1474,12 +1529,12 @@ msgid "Need your choice"
 msgstr ""
 
 #: build/admin.js:15
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "No match"
 msgstr ""
 
 #: build/admin.js:15
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "Already show.fm"
 msgstr ""
 
@@ -1575,224 +1630,297 @@ msgstr ""
 msgid "Changed %1$s of %2$s posts"
 msgstr ""
 
-#: build/admin.js:28
+#. translators: %s: number of post types, two or more.
+#: build/admin.js:29
+#, js-format
+msgid "%s other post type"
+msgid_plural "%s other post types"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: what the scan checks, for example "Checks 1,280 published items in Posts, Pages and Episodes.", 2: how long that takes.
+#: build/admin.js:30
+#, js-format
+msgctxt "migrate: what is scanned, then how long"
+msgid "%1$s %2$s"
+msgstr ""
+
+#. translators: 1: number of published posts of every covered type, 2: the post types, for example "Posts, Pages and Episodes".
+#: build/admin.js:31
+#, js-format
+msgid "Checks %1$s published item in %2$s."
+msgid_plural "Checks %1$s published items in %2$s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin.js:31
+msgid "That can take several minutes. You can stop and carry on later."
+msgstr ""
+
+#: build/admin.js:31
+msgid "Usually takes under a minute."
+msgstr ""
+
+#: build/admin.js:31
+msgid "No post types are included in the scan, so there is nothing to check."
+msgstr ""
+
+#. translators: 1: number of published posts of every covered type, 2: the post types, for example "Posts, Pages and Episodes".
+#: build/admin.js:32
+#, js-format
+msgid "We checked %1$s published item in %2$s and didn’t find embeds from other podcast hosts."
+msgid_plural "We checked %1$s published items in %2$s and didn’t find embeds from other podcast hosts."
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin.js:32
+msgid "No post types are included in the scan, so there was nothing to check."
+msgstr ""
+
+#: build/admin.js:32
+msgid "We saved a copy of each post first, so you can undo any change below unless the post has been edited since."
+msgstr ""
+
+#. translators: 1: "We saved a copy of each post first…", 2: how many posts were changed back.
+#: build/admin.js:33
+#, js-format
+msgctxt "migrate: undo is available, then how many undone"
+msgid "%1$s %2$s"
+msgstr ""
+
+#. translators: %s: number of posts.
+#: build/admin.js:34
+#, js-format
+msgid "%s post has been changed back."
+msgid_plural "%s posts have been changed back."
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin.js:34
 msgid "Something went wrong. Your progress is saved. Try again."
 msgstr ""
 
 #. translators: 1: the admin who started the swap, 2: posts left, 3: posts in the swap.
-#: build/admin.js:29
+#: build/admin.js:35
 #, js-format
 msgid "%1$s started this swap. %2$s of %3$s posts are still to change."
 msgstr ""
 
-#: build/admin.js:29
+#: build/admin.js:35
 msgid "Embeds we detect"
 msgstr ""
 
-#: build/admin.js:29
+#: build/admin.js:35
 msgid "Swap old podcast embeds for show.fm blocks"
 msgstr ""
 
-#: build/admin.js:29
-msgid "We scan your posts and pages for players from other podcast hosts, then match each one to an episode on your connected shows. You review the matches before anything changes."
+#: build/admin.js:35
+msgid "We scan your published posts, pages and custom post types for players from other podcast hosts, then match each one to an episode on your connected shows. You review the matches before anything changes."
 msgstr ""
 
-#: build/admin.js:29
+#: build/admin.js:35
 msgid "Nothing changes until you confirm."
 msgstr ""
 
-#: build/admin.js:29
+#: build/admin.js:35
 msgid "Connect this site to show.fm to swap old embeds. Matching needs your connected shows, so it can’t run without a connection."
 msgstr ""
 
-#: build/admin.js:29
+#: build/admin.js:35
 msgid "Scan posts"
 msgstr ""
 
-#. translators: %s: number of posts and pages.
-#: build/admin.js:30
-#, js-format
-msgid "Checks %s published post or page. Usually takes under a minute."
-msgid_plural "Checks %s published posts and pages. Usually takes under a minute."
-msgstr[0] ""
-msgstr[1] ""
-
-#: build/admin.js:30
-#: build/admin.js:47
+#: build/admin.js:35
+#: build/admin.js:52
 msgid "Reconnect to show.fm"
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 msgid "You’ll sign in on show.fm, then come back here."
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 msgid "Scanning your posts"
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 msgid "Scan paused"
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 msgid "Scan progress"
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 msgid "Stop scanning"
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 msgid "Resume scanning"
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 msgid "Swapping embeds"
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 msgid "Swap progress"
 msgstr ""
 
-#: build/admin.js:30
-msgid "WordPress saves a revision of each post before we change it. If you leave this page, the swap carries on from here when you come back."
+#: build/admin.js:35
+msgid "We save a copy of each post before we change it. If you leave this page, the swap carries on from here when you come back."
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 msgid "Resume swapping"
 msgstr ""
 
-#: build/admin.js:30
+#: build/admin.js:35
 #: build/index.js:20
 msgid "Choose an episode"
 msgstr ""
 
 #. translators: 1: episode title, 2: date published.
-#: build/admin.js:31
+#: build/admin.js:36
 #, js-format
 msgid "%1$s (%2$s)"
 msgstr ""
 
 #. translators: %s: post title.
-#: build/admin.js:32
+#: build/admin.js:37
 #, js-format
 msgid "Episode for “%s”"
 msgstr ""
 
 #. translators: %s: number of episodes.
-#: build/admin.js:33
+#: build/admin.js:38
 #, js-format
 msgid "%s possible match"
 msgid_plural "%s possible matches"
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin.js:33
+#: build/admin.js:38
 msgid "Already a show.fm block"
 msgstr ""
 
-#: build/admin.js:33
+#: build/admin.js:38
 msgid "No matching episode"
 msgstr ""
 
 #. translators: %s: how long ago, for example "2 minutes ago".
-#: build/admin.js:34
+#: build/admin.js:39
 #, js-format
 msgid "Scanned %s"
 msgstr ""
 
 #. translators: %s: how long ago, for example "2 minutes ago".
-#: build/admin.js:35
+#: build/admin.js:40
 #, js-format
 msgid "Scanned %s · nothing has changed yet"
 msgstr ""
 
-#: build/admin.js:35
-#: build/admin.js:43
-#: build/admin.js:45
+#: build/admin.js:40
+#: build/admin.js:49
 #: build/admin.js:51
+#: build/admin.js:57
 msgid "Post"
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "Current embed"
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "Matched episode"
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "How it matched"
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "Status"
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "One clear match each."
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "Needs your choice"
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "More than one episode could match. Pick one, or leave it and it’s skipped."
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "We couldn’t find these episodes on your connected shows. They stay as they are."
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "These already use a show.fm block."
 msgstr ""
 
-#: build/admin.js:35
+#: build/admin.js:40
 msgid "We couldn’t check these safely, so they stay as they are."
 msgstr ""
 
 #. translators: %s: number of rows.
-#: build/admin.js:36
-#: build/admin.js:45
-#: build/admin.js:46
+#: build/admin.js:41
+#: build/admin.js:51
+#: build/admin.js:52
 #, js-format
 msgid "Show %s more"
 msgstr ""
 
-#: build/admin.js:36
+#: build/admin.js:41
 msgid "Back to the results"
 msgstr ""
 
-#: build/admin.js:36
-#: build/admin.js:47
+#: build/admin.js:41
+#: build/admin.js:52
 msgid "Scan again"
 msgstr ""
 
 #. translators: %s: number of posts.
-#: build/admin.js:37
+#: build/admin.js:42
 #, js-format
 msgid "We’ll replace them with show.fm Player blocks in %s post. Nothing else in it changes, and it stays published."
 msgid_plural "We’ll replace them with show.fm Player blocks in %s posts. Nothing else in those posts changes, and they stay published."
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin.js:37
-msgid "WordPress keeps a revision of every post we change, so you can restore any of them."
+#: build/admin.js:42
+msgid "We save a copy of every post before we change it, so you can undo any of them afterwards."
 msgstr ""
 
-#: build/admin.js:37
+#: build/admin.js:42
 msgid "Carry on swapping?"
 msgstr ""
 
-#: build/admin.js:37
+#: build/admin.js:42
 msgid "Carry on swapping"
 msgstr ""
 
+#. translators: %s: post title.
+#: build/admin.js:43
+#, js-format
+msgid "Undo the change to “%s”"
+msgstr ""
+
+#: build/admin.js:43
+#: build/admin.js:49
+msgid "Undo"
+msgstr ""
+
+#: build/admin.js:43
+msgid "Compare revisions"
+msgstr ""
+
 #. translators: %s: number of embeds.
-#: build/admin.js:38
+#: build/admin.js:44
 #, js-format
 msgid "%s embed that needed a choice"
 msgid_plural "%s embeds that needed a choice"
@@ -1800,277 +1928,263 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of embeds.
-#: build/admin.js:39
+#: build/admin.js:45
 #, js-format
 msgid "%s with no match"
 msgstr ""
 
 #. translators: %s: number of embeds.
-#: build/admin.js:40
+#: build/admin.js:46
 #, js-format
 msgid "%s already on show.fm"
 msgstr ""
 
 #. translators: %s: number of embeds or posts.
-#: build/admin.js:41
+#: build/admin.js:47
 #, js-format
 msgid "%s to check by hand"
 msgstr ""
 
 #. translators: %s: list, for example "3 embeds that needed a choice, 2 with no match and 6 already on show.fm".
-#: build/admin.js:42
+#: build/admin.js:48
 #, js-format
 msgid "Not changed: %s."
 msgstr ""
 
-#: build/admin.js:42
-msgid "WordPress keeps a revision of every post we change."
-msgstr ""
-
 #. translators: %s: number of posts.
-#: build/admin.js:43
+#: build/admin.js:49
 #, js-format
 msgid "%s post couldn’t be changed. It’s listed below with the reason."
 msgid_plural "%s posts couldn’t be changed. They’re listed below with the reasons."
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin.js:43
+#: build/admin.js:49
 msgid "What changed"
 msgstr ""
 
-#: build/admin.js:43
+#: build/admin.js:49
 #: build/index.js:12
 msgid "Change"
 msgstr ""
 
-#: build/admin.js:43
-msgid "Revision"
-msgstr ""
-
-#: build/admin.js:43
-msgid "Compare revisions"
-msgstr ""
-
 #. translators: %s: number of posts.
-#: build/admin.js:44
+#: build/admin.js:50
 #, js-format
 msgid "Show all %s posts"
 msgstr ""
 
-#: build/admin.js:45
+#: build/admin.js:51
 msgid "No posts were changed."
 msgstr ""
 
-#: build/admin.js:45
+#: build/admin.js:51
 msgid "Review them"
 msgstr ""
 
-#: build/admin.js:45
+#: build/admin.js:51
 msgid "Not changed"
 msgstr ""
 
-#: build/admin.js:45
+#: build/admin.js:51
 msgid "Why it wasn’t changed"
 msgstr ""
 
-#: build/admin.js:46
+#: build/admin.js:52
 msgid "Nothing to migrate."
 msgstr ""
 
-#. translators: %s: number of posts and pages.
-#: build/admin.js:47
-#, js-format
-msgid "We checked %s published post or page and didn’t find embeds from other podcast hosts."
-msgid_plural "We checked %s published posts and pages and didn’t find embeds from other podcast hosts."
-msgstr[0] ""
-msgstr[1] ""
-
-#: build/admin.js:47
+#: build/admin.js:52
 msgid "Check again"
 msgstr ""
 
 #. translators: 1: per cent done, 2: posts changed so far.
-#: build/admin.js:48
+#: build/admin.js:53
 #, js-format
 msgid "Swap %1$s%% done. %2$s posts changed so far."
 msgstr ""
 
 #. translators: 1: per cent done, 2: embeds found so far.
-#: build/admin.js:49
+#: build/admin.js:54
 #, js-format
 msgid "Scan %1$s%% done. %2$s embeds found so far."
 msgstr ""
 
-#: build/admin.js:49
+#. translators: %s: post title.
+#: build/admin.js:55
+#, js-format
+msgid "“%s” is back as it was before the swap."
+msgstr ""
+
+#: build/admin.js:55
 msgid "The migration couldn’t be loaded. Reload the page to try again."
 msgstr ""
 
 #. translators: %s: the name of the admin running the scan or swap.
-#: build/admin.js:50
+#: build/admin.js:56
 #, js-format
 msgid "%s is running a scan or swap. This page follows their progress."
 msgstr ""
 
-#: build/admin.js:50
+#: build/admin.js:56
 msgid "Post type"
 msgstr ""
 
-#: build/admin.js:50
+#: build/admin.js:56
 msgid "Any public post type that supports the block editor."
 msgstr ""
 
-#: build/admin.js:50
+#: build/admin.js:56
 msgid "Category"
 msgstr ""
 
-#: build/admin.js:50
+#: build/admin.js:56
 msgid "Added to every new episode post."
 msgstr ""
 
 #. translators: %s: post type name, for example "Pages".
-#: build/admin.js:51
+#: build/admin.js:57
 #, js-format
 msgid "%s don’t have categories."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Default category"
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Author"
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Shown as the post’s author."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Nobody on this site can publish this post type."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Post template"
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "From your theme. Default uses the normal post template."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Recent activity"
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Last 20 events"
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Time"
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 #: build/index.js:13
 #: build/index.js:16
 msgid "Episode"
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "What happened"
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "No episodes posted yet."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "The next episode you publish on show.fm will appear here, with a link to its post."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Sync is one way, from show.fm to WordPress."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "If you edit a synced post here, show.fm then only updates its date and status."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Unpublished episodes go back to draft."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Deleted episodes go to the bin."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "How sync works"
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "The publishing settings couldn’t be loaded. Reload the page to try again."
 msgstr ""
 
-#: build/admin.js:51
+#: build/admin.js:57
 msgid "Auto-posting"
 msgstr ""
 
 #. translators: %s: show names, for example "The Long Table and Second Helpings".
-#: build/admin.js:52
+#: build/admin.js:58
 #, js-format
 msgid "Applies to %s."
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Post new episodes automatically"
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "When an episode is published on show.fm, a post is created here. Scheduled episodes become scheduled posts."
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "New episodes aren’t posted here. Posts that already exist keep updating."
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Include the transcript"
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Adds the transcript under the player, so search engines and screen readers can use it. It starts on until show.fm has told this site whether you approved transcripts when you connected."
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Adds the transcript under the player, so search engines and screen readers can use it. It starts the way you chose when you approved the connection."
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Adds the transcript under the player, so search engines and screen readers can use it."
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Use the episode artwork as the featured image"
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Falls back to the show artwork when an episode has none."
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Publishing"
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Display"
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "Migrate"
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:58
 msgid "The show.fm settings couldn’t be loaded. Reload the page to try again."
 msgstr ""
 
