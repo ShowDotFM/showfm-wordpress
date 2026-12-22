@@ -278,7 +278,10 @@ class Test_Migration_Review extends WP_UnitTestCase {
 		$saved = get_post( $post->ID );
 		$this->assertStringNotContainsString( 'secret', $saved->post_content );
 		$this->assertStringNotContainsString( 'media.example', $saved->post_content );
-		$this->assertLessThan( strpos( $saved->post_content, $second['id'] ), strpos( $saved->post_content, self::EPISODE ) );
+		// Each block goes where its old player was: Seriously Simple Podcasting's above the
+		// content by default, PowerPress's below.
+		$this->assertLessThan( strpos( $saved->post_content, 'Intro' ), strpos( $saved->post_content, $second['id'] ) );
+		$this->assertLessThan( strpos( $saved->post_content, self::EPISODE ), strpos( $saved->post_content, 'Intro' ) );
 		$calls  = 0;
 		$parser = static function ( $parser_class ) use ( &$calls ) {
 			++$calls;
@@ -458,18 +461,20 @@ class Test_Migration_Review extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_revisions_disabled_refuses_swap_without_a_write(): void {
-		$post      = $this->post( '[powerpress url="https://media.example/a.mp3"]' );
-		$report    = $this->scan( $post );
-		$revisions = wp_get_post_revisions( $post->ID );
+	public function test_revisions_disabled_swaps_with_a_saved_copy_and_no_revision_link(): void {
+		$post   = $this->post( '[powerpress url="https://media.example/a.mp3"]' );
+		$report = $this->scan( $post );
 		add_filter( 'wp_revisions_to_keep', '__return_zero' );
 		try {
 			$result = Migration_Swap::apply( $this->connection, $report );
-			$this->assertWPError( $result );
-			$this->assertSame( 'showfm_revisions_disabled', $result->get_error_code() );
-			$this->assertStringContainsString( 'undone', $result->get_error_message() );
-			$this->assertSame( $post->post_content, get_post( $post->ID )->post_content );
-			$this->assertEquals( $revisions, wp_get_post_revisions( $post->ID ) );
+			$this->assertNotWPError( $result );
+			$this->assertSame( 'swapped', $result['status'] );
+			$this->assertSame( '', $result['revision_url'], 'WordPress opens no revision screen while revisions are off.' );
+			$this->assertStringContainsString( '<!-- wp:showfm/player', get_post( $post->ID )->post_content );
+			$copy = get_post( $result['revision_id'] );
+			$this->assertSame( 'revision', $copy->post_type );
+			$this->assertSame( $post->post_content, $copy->post_content, 'The exact copy is saved all the same.' );
+			$this->assertTrue( ShowFM\Migration_Undo::has( $post->ID ) );
 		} finally {
 			remove_filter( 'wp_revisions_to_keep', '__return_zero' );
 		}

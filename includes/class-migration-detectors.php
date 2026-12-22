@@ -14,7 +14,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** Recognises player syntax without running shortcodes, scripts, oEmbed or HTTP. */
 final class Migration_Detectors {
 	/**
-	 * Detect embeds, then metadata-only players that have no content location.
+	 * Detect embeds, then metadata-only players, which have no bytes in the content and are
+	 * placed above or below it as the old plugin placed its own player.
 	 *
 	 * @param \WP_Post $post Published source post.
 	 * @return array<int,array<string,mixed>>|\WP_Error
@@ -83,7 +84,8 @@ final class Migration_Detectors {
 			'enclosure'  => 'powerpress',
 			'audio_file' => 'ssp',
 		) as $key => $host ) {
-			$covered = Migration_Legacy::coverage( $post, $host );
+			$covered   = Migration_Legacy::coverage( $post, $host );
+			$placement = Migration_Legacy::placement( $host );
 			foreach ( Migration_Scanner::meta( $post->ID, $key ) as $value ) {
 				$url    = is_string( $value ) ? (string) strtok( $value, "\r\n" ) : '';
 				$normal = Migration_Url::normalise( $url );
@@ -97,12 +99,16 @@ final class Migration_Detectors {
 					}
 				}
 				if ( ! $duplicate ) {
+					// No bytes to replace: the block goes where the old plugin showed its
+					// player. The placement is evidence, so a changed setting makes the
+					// report stale rather than moving the block unreviewed.
 					$items[] = self::hints( $post ) + array(
 						'host'      => $host,
 						'source'    => $key,
-						'offset'    => strlen( $content ),
+						'offset'    => 'above' === $placement ? 0 : strlen( $content ),
 						'length'    => 0,
 						'audio_url' => $url,
+						'placement' => $placement,
 					);
 				}
 			}

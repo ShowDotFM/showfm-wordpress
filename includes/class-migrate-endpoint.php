@@ -28,6 +28,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - `POST admin/migrate/swap`: one bounded swap step of the reviewed run. `confirm` says the
  *   admin confirmed in the dialog; it is needed to start a swap, or to carry on one another
  *   admin started.
+ * - `POST admin/migrate/undo`: puts one swapped post back as it was before the swap. The
+ *   admin must be able to edit the post. Refused, with the reason, when the post was edited
+ *   after the swap. Answers with the view and `undone`, the post's ID.
  *
  * Steps answer with the view. A refused step is an error with `data.reason` (see
  * `Migration_Admin::explain()`) and `data.view`, the fresh view to show. Only one admin can
@@ -183,6 +186,23 @@ final class Migrate_Endpoint {
 				),
 			)
 		);
+		register_rest_route(
+			Admin_Endpoint::NAMESPACE,
+			self::ROUTE . '/undo',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'undo' ),
+				'permission_callback' => $manage,
+				'args'                => array(
+					'run'  => $needed,
+					'post' => array(
+						'type'     => 'integer',
+						'minimum'  => 1,
+						'required' => true,
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -223,6 +243,20 @@ final class Migrate_Endpoint {
 	 */
 	public function swap( \WP_REST_Request $request ) {
 		return $this->answer( $this->admin->swap( strtolower( (string) $request['run'] ), (bool) $request['confirm'] ), true );
+	}
+
+	/**
+	 * Puts one swapped post back as it was. `Migration_Undo` checks the admin can edit it.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function undo( \WP_REST_Request $request ) {
+		$undone = $this->admin->undo( strtolower( (string) $request['run'] ), (int) $request['post'] );
+		if ( is_wp_error( $undone ) ) {
+			return $this->refuse( $undone, false );
+		}
+		return self::response( array( 'undone' => $undone ) + $this->admin->view() );
 	}
 
 	/**

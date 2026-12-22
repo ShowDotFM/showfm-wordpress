@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** Revisions undo this behaviour too: no migration marker means no suppression. */
+/** Undoing a swap undoes this behaviour too: no migration marker means no suppression. */
 final class Migration_Legacy {
 	/** Register local-only filters, without loading either legacy plugin. */
 	public static function register(): void {
@@ -51,6 +51,27 @@ final class Migration_Legacy {
 			return $settings;
 		}
 		return $settings;
+	}
+
+	/**
+	 * Where the old plugin is set to show its automatic player: `above` or `below` the
+	 * content. The replacement block for a metadata-only player goes in the same place. Only
+	 * the local option is read, and neither plugin needs to be active.
+	 *
+	 * - Seriously Simple Podcasting: `ss_podcasting_player_content_location` is `above` (its
+	 *   default) or `below`.
+	 * - PowerPress: `display_player` in `powerpress_general` is 1 for below (its default),
+	 *   2 for above and 0 for no automatic player, which leaves the block at the end.
+	 *
+	 * @param string $host Legacy provider: `ssp` or `powerpress`.
+	 */
+	public static function placement( string $host ): string {
+		if ( 'ssp' === $host ) {
+			return 'below' === get_option( 'ss_podcasting_player_content_location', 'above' ) ? 'below' : 'above';
+		}
+		$general = get_option( 'powerpress_general', array() );
+		$display = is_array( $general ) && is_scalar( $general['display_player'] ?? null ) ? (int) $general['display_player'] : 1;
+		return 2 === $display ? 'above' : 'below';
 	}
 
 	/**

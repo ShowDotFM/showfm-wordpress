@@ -1,6 +1,6 @@
 <?php
 /**
- * Surgical content replacement with a WordPress revision as the undo.
+ * Surgical content replacement, with an exact copy saved first as the undo.
  *
  * @package ShowFM
  */
@@ -19,18 +19,27 @@ final class Migration_Swap {
 	 * @param Connection          $connection Connection.
 	 * @param array<string,mixed> $report     Stored post report.
 	 * @param array<int,string>   $choices    Embed number to candidate episode UUID.
+	 * @param string[]|null       $post_types The post types the reviewed run covers. The engine
+	 *                                        passes the run's stored list; null means the types
+	 *                                        Migrate covers now.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public static function apply( Connection $connection, array $report, array $choices = array() ) {
-		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_post', $report['post_id'] ) ) {
+	public static function apply( Connection $connection, array $report, array $choices = array(), ?array $post_types = null ) {
+		$post = Migration_Scanner::fresh( $report['post_id'] );
+		// A post type that is no longer registered has no capabilities to check: it is refused
+		// below as unavailable, without asking WordPress to map `edit_post` for it.
+		$registered = $post && post_type_exists( $post->post_type );
+		if ( ! current_user_can( 'manage_options' ) || ( ( ! $post || $registered ) && ! current_user_can( 'edit_post', $report['post_id'] ) ) ) {
 			return new \WP_Error( 'showfm_forbidden', __( 'Use a site administrator who can edit this post.', 'showfm' ) );
 		}
 		if ( ! $connection->is_connected() ) {
 			return new \WP_Error( 'showfm_not_connected', __( 'Connect this site to show.fm before migrating embeds.', 'showfm' ) );
 		}
-		$post = Migration_Scanner::fresh( $report['post_id'] );
-		if ( ! $post || 'publish' !== $post->post_status || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
-			return new \WP_Error( 'showfm_post_unavailable', __( 'The published post or page is no longer available.', 'showfm' ) );
+		// A type the dry run never reviewed is out of reach, and so is one whose plugin has
+		// gone: its save hooks went with it.
+		$post_types = null === $post_types ? Migration_Post_Types::covered() : $post_types;
+		if ( ! $post || 'publish' !== $post->post_status || ! in_array( $post->post_type, $post_types, true ) || ! $registered ) {
+			return new \WP_Error( 'showfm_post_unavailable', __( 'This post is no longer published, or its post type isn’t one this scan covered. It wasn’t changed.', 'showfm' ) );
 		}
 		if ( ! $choices && isset( $report['applied_hash'] ) && hash_equals( $report['applied_hash'], Migration_Scanner::hash( $post ) ) ) {
 			return $report;
@@ -102,20 +111,21 @@ final class Migration_Swap {
 		if ( ! $replacements ) {
 			return $report;
 		}
-		if ( ! wp_revisions_enabled( $post ) || ! post_type_supports( $post->post_type, 'revisions' ) ) {
-			return new \WP_Error( 'showfm_revisions_disabled', __( 'Enable WordPress revisions before migrating so the change can be undone.', 'showfm' ) );
-		}
 		$content = $post->post_content;
+		// From the end backwards, so earlier offsets stay true. Where a metadata-only player
+		// shares offset zero with a player in the content, the content's range goes first.
 		usort(
 			$replacements,
 			static function ( $a, $b ) {
-				$order = $b['offset'] <=> $a['offset'];
-				return 0 !== $order ? $order : $b['embed'] <=> $a['embed'];
+				return array( $b['offset'], $b['length'], $b['embed'] ) <=> array( $a['offset'], $a['length'], $a['embed'] );
 			}
 		);
 		foreach ( $replacements as $replacement ) {
-			$block   = $replacement['block'];
-			$block   = 0 === $replacement['length'] ? "\n\n" . $block : $block;
+			$block = $replacement['block'];
+			if ( 0 === $replacement['length'] ) {
+				// A metadata-only player goes where the old plugin showed its own.
+				$block = 'above' === ( $replacement['placement'] ?? 'below' ) ? $block . "\n\n" : "\n\n" . $block;
+			}
 			$content = substr_replace( $content, $block, $replacement['offset'], $replacement['length'] );
 		}
 		// Force a byte-exact pre-edit revision, even if core's whitespace comparison sees no change.
@@ -132,17 +142,34 @@ final class Migration_Swap {
 			remove_filter( 'wp_insert_post_data', $original, PHP_INT_MAX );
 		}
 		if ( is_wp_error( $revision ) || ! $revision ) {
-			return new \WP_Error( 'showfm_revision_failed', __( 'Could not save the undo revision. The post has not been changed.', 'showfm' ) );
+			return new \WP_Error( 'showfm_revision_failed', __( 'Could not save a copy of the post to undo to. The post has not been changed.', 'showfm' ) );
 		}
-		$fresh = Migration_Scanner::fresh( $post->ID );
+		// Where WordPress keeps no revisions, nothing would ever show or prune a copy left
+		// behind by a refused swap, so it goes when the swap doesn't happen.
+		$visible = wp_revisions_enabled( $post );
+		$discard = static function () use ( $revision, $visible ): void {
+			if ( ! $visible ) {
+				wp_delete_post_revision( $revision );
+			}
+		};
+		$fresh   = Migration_Scanner::fresh( $post->ID );
 		if ( ! $fresh || ! self::unchanged( $fresh, $report ) ) {
+			$discard();
 			return new \WP_Error( 'showfm_stale_report', __( 'The post or source player changed during migration. Start a new scan.', 'showfm' ) );
+		}
+		// Written before the post, so a swapped post always has its undo record.
+		$undo_row = Migration_Undo::record( $post, (int) $revision, $content );
+		if ( null === $undo_row ) {
+			$discard();
+			return new \WP_Error( 'showfm_revision_failed', __( 'Could not save a copy of the post to undo to. The post has not been changed.', 'showfm' ) );
 		}
 		global $wpdb;
 		// Atomic comparison at the write, not a cached read followed by an unconditional update.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Compare-and-swap protects concurrent editor writes; caches are cleaned below.
 		$changed = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->posts} SET post_content = %s, post_modified = %s, post_modified_gmt = %s WHERE ID = %d AND BINARY post_content = BINARY %s AND BINARY post_title = BINARY %s AND BINARY post_excerpt = BINARY %s AND post_status = %s AND post_date_gmt = %s AND post_modified_gmt = %s", $content, current_time( 'mysql' ), current_time( 'mysql', true ), $post->ID, $post->post_content, $post->post_title, $post->post_excerpt, $post->post_status, $post->post_date_gmt, $post->post_modified_gmt ) );
 		if ( 1 !== $changed ) {
+			Migration_Undo::forget( $undo_row );
+			$discard();
 			return new \WP_Error( 'showfm_stale_report', __( 'The post changed at write time. The migration was refused.', 'showfm' ) );
 		}
 		clean_post_cache( $post->ID );
@@ -174,11 +201,13 @@ final class Migration_Swap {
 		}
 		$undo = Migration_Scanner::fresh( (int) $revision );
 		if ( ! $undo || 'revision' !== $undo->post_type || $undo->post_parent !== $post->ID || $undo->post_content !== $post->post_content ) {
-			return new \WP_Error( 'showfm_revision_missing', __( 'The post was migrated, but another save callback removed or changed its undo revision. Review the post before continuing.', 'showfm' ) );
+			return new \WP_Error( 'showfm_revision_missing', __( 'The post was migrated, but another save callback removed or changed the copy saved to undo to. Review the post before continuing.', 'showfm' ) );
 		}
 
-		$report['revision_id']  = $revision;
-		$report['revision_url'] = admin_url( 'revision.php?revision=' . $revision );
+		$report['revision_id'] = $revision;
+		// WordPress opens its revision screen only where revisions are on for this post. The
+		// plugin's own Undo (see Migration_Undo) works everywhere.
+		$report['revision_url'] = $visible ? admin_url( 'revision.php?revision=' . $revision ) : '';
 		$report['status']       = 'swapped';
 		$report['swapped']      = array_column( $replacements, 'embed' );
 		return $report;

@@ -1,6 +1,6 @@
 <?php
 /**
- * Keyset scanner of published posts and pages.
+ * Keyset scanner of published posts of the post types Migrate covers.
  *
  * @package ShowFM
  */
@@ -18,29 +18,39 @@ final class Migration_Scanner {
 	/**
 	 * Last eligible ID at scan start, excluding posts published later.
 	 *
-	 * @param int $post_id Optional single post.
+	 * @param string[] $types   The run's post types (see `Migration_Post_Types`).
+	 * @param int      $post_id Optional single post.
 	 */
-	public static function upper_bound( int $post_id = 0 ): int {
+	public static function upper_bound( array $types, int $post_id = 0 ): int {
 		global $wpdb;
 		if ( $post_id > 0 ) {
 			return $post_id;
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Bounded keyset scan, no cacheable query result.
-		return (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ('post','page')" );
+		if ( ! $types ) {
+			return 0;
+		}
+		$in = Migration_Post_Types::placeholders( $types );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Bounded keyset scan, no cacheable query result. $in is one %s per post type.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(ID) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ($in)", $types ) );
 	}
 
 	/**
 	 * Eligible IDs after the last completed post.
 	 *
-	 * @param int $after   Last processed ID.
-	 * @param int $upper   Initial upper bound.
-	 * @param int $post_id Single-post restriction, or zero.
+	 * @param string[] $types   The run's post types (see `Migration_Post_Types`).
+	 * @param int      $after   Last processed ID.
+	 * @param int      $upper   Initial upper bound.
+	 * @param int      $post_id Single-post restriction, or zero.
 	 * @return int[]
 	 */
-	public static function ids( int $after, int $upper, int $post_id = 0 ): array {
+	public static function ids( array $types, int $after, int $upper, int $post_id = 0 ): array {
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Keyset pagination avoids a growing OFFSET or full post cache.
-		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND ID <= %d AND (%d = 0 OR ID = %d) AND post_status = 'publish' AND post_type IN ('post','page') ORDER BY ID LIMIT %d", $after, $upper, $post_id, $post_id, self::BATCH_SIZE ) );
+		if ( ! $types ) {
+			return array();
+		}
+		$in = Migration_Post_Types::placeholders( $types );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Keyset pagination avoids a growing OFFSET or full post cache. $in is one %s per post type.
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND ID <= %d AND (%d = 0 OR ID = %d) AND post_status = 'publish' AND post_type IN ($in) ORDER BY ID LIMIT %d", array_merge( array( $after, $upper, $post_id, $post_id ), $types, array( self::BATCH_SIZE ) ) ) );
 		return array_map( 'intval', $ids );
 	}
 
@@ -90,6 +100,25 @@ final class Migration_Scanner {
 			$report['error']  = __( 'Matching failed safely. Check the content encoding and PHP regular expression limits.', 'showfm' );
 		}
 		return $report;
+	}
+
+	/**
+	 * The report for a post whose type stopped being registered after the scan started, for
+	 * example because its plugin was deactivated. Nothing is read from the post.
+	 *
+	 * @param \WP_Post $post Source.
+	 * @return array<string,mixed>
+	 */
+	public static function unregistered( \WP_Post $post ): array {
+		return array(
+			'post_id'     => $post->ID,
+			'hash'        => '',
+			'items'       => array(),
+			'revision_id' => 0,
+			'status'      => 'error',
+			/* translators: %s: post type name, for example "podcast". */
+			'error'       => sprintf( __( 'This post’s type (%s) is no longer registered, so it couldn’t be checked. Activate the plugin that adds it, then scan again.', 'showfm' ), $post->post_type ),
+		);
 	}
 
 	/**

@@ -1,6 +1,6 @@
 <?php
 /**
- * Embed migration command, without an admin interface.
+ * Embed migration command: the engine the Migrate tab drives, from WP-CLI.
  *
  * @package ShowFM
  */
@@ -37,11 +37,16 @@ final class Migration_Cli {
 	}
 
 	/**
-	 * Scan or replace podcast embeds in published posts and pages.
+	 * Scan or replace podcast embeds in published posts, pages and custom post types.
 	 *
 	 * A dry run stores a report for review. Use --resume --yes to apply that report;
-	 * a post edited since scanning is refused. Revisions provide the undo. On multisite,
-	 * use --url to select the site. --user must be a site administrator.
+	 * a post edited since scanning is refused. A copy of each post is saved before it is
+	 * changed, and --undo puts a post back as it was. On multisite, use --url to select
+	 * the site. --user must be a site administrator.
+	 *
+	 * The scan covers every public post type that has the editor, such as posts, pages
+	 * and a podcast plugin's episodes. The showfm_migrate_post_types filter adds or
+	 * removes types.
 	 *
 	 * ## OPTIONS
 	 *
@@ -52,7 +57,7 @@ final class Migration_Cli {
 	 * : Replace matched embeds and explicitly chosen ambiguous embeds.
 	 *
 	 * [--post=<id>]
-	 * : Scan only this published post or page.
+	 * : Scan only this published post, of any post type the scan covers.
 	 *
 	 * [--choose=<choices>]
 	 * : Comma-separated post:embed:episode UUID choices from ambiguous candidates.
@@ -75,16 +80,25 @@ final class Migration_Cli {
 	 * [--batches=<number>]
 	 * : Stop after this many batches of 50; continue with --resume.
 	 *
+	 * [--undo=<ids>]
+	 * : Put swapped posts back as they were: one post ID, or several separated by commas.
+	 * A post edited since the swap is refused. Use on its own.
+	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp showfm migrate-embeds --dry-run --user=admin
 	 *     wp showfm migrate-embeds --resume --yes --user=admin
 	 *     wp showfm migrate-embeds --dry-run --post=42 --format=json --user=admin
+	 *     wp showfm migrate-embeds --undo=42 --user=admin
 	 *
 	 * @param string[]                  $args       Positional arguments.
 	 * @param array<string,string|bool> $assoc_args Named arguments.
 	 */
 	public function __invoke( array $args, array $assoc_args ): void {
+		if ( isset( $assoc_args['undo'] ) ) {
+			$this->undo( $assoc_args );
+			return;
+		}
 		if ( ! empty( $assoc_args['reset'] ) ) {
 			if ( ! empty( $assoc_args['yes'] ) || ! empty( $assoc_args['resume'] ) || ! empty( $assoc_args['choose'] ) ) {
 				\WP_CLI::error( __( 'Use --reset alone or with --dry-run; it cannot apply or resume an existing report.', 'showfm' ) );
@@ -232,6 +246,50 @@ final class Migration_Cli {
 			\WP_CLI::line( __( 'Scan paused. Continue with --resume; no posts have been changed.', 'showfm' ) );
 		}
 		$this->failed = $failed;
+	}
+
+	/**
+	 * `--undo`: puts each named post back as it was before its latest swap. It needs a site
+	 * administrator who can edit the post, but no connection and no dry run. Each post is
+	 * one step under the site lock, refused while another admin's scan or swap is live.
+	 *
+	 * @param array<string,string|bool> $assoc_args Named arguments.
+	 */
+	private function undo( array $assoc_args ): void {
+		if ( array_diff( array_keys( $assoc_args ), array( 'undo', 'user', 'url' ) ) ) {
+			\WP_CLI::error( __( 'Use --undo on its own. It cannot be combined with a scan, a swap or --reset.', 'showfm' ) );
+			return;
+		}
+		$ids = array();
+		foreach ( is_string( $assoc_args['undo'] ) ? explode( ',', $assoc_args['undo'] ) : array( '' ) as $id ) {
+			if ( ! ctype_digit( $id ) || (int) $id < 1 ) {
+				\WP_CLI::error( __( 'Use --undo=<post ID>, or several post IDs separated by commas.', 'showfm' ) );
+				return;
+			}
+			$ids[ (int) $id ] = (int) $id;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			\WP_CLI::error( __( 'Use --user=<administrator> for a site administrator who can edit these posts.', 'showfm' ) );
+			return;
+		}
+		$failed = false;
+		foreach ( $ids as $id ) {
+			$free   = Migration_Admin::free();
+			$result = is_wp_error( $free ) ? $free : $this->migrator->undo( $id );
+			if ( is_wp_error( $result ) ) {
+				$failed = true;
+				/* translators: 1: post ID, 2: why the post wasn't changed back. */
+				\WP_CLI::warning( sprintf( __( 'Post %1$d: %2$s', 'showfm' ), $id, self::terminal( $result->get_error_message() ) ) );
+				continue;
+			}
+			/* translators: %d: post ID. */
+			\WP_CLI::line( sprintf( __( 'Post %d: changed back to the copy saved before the swap.', 'showfm' ), $id ) );
+		}
+		if ( $failed ) {
+			\WP_CLI::error( __( 'Some posts could not be changed back.', 'showfm' ) );
+			return;
+		}
+		\WP_CLI::success( __( 'The posts are as they were before the swap.', 'showfm' ) );
 	}
 
 	/**
