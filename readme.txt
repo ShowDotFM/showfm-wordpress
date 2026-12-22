@@ -4,7 +4,7 @@ Tags: podcast, podcasting, audio, player, episodes
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.4
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -182,7 +182,7 @@ The plugin's settings, cache, scheduled events and its own post meta. Your posts
 
 == Changelog ==
 
-= Unreleased =
+= 1.1.0 =
 * Embed migration covers custom post types as well as posts and pages: every published post of a type that is public, can be viewed and uses the editor, such as the episodes of Seriously Simple Podcasting. The Migrate tab names the post types it checks, and the `showfm_migrate_post_types` filter adds or leaves out a type.
 * The migration has its own Undo, in the results list, in WP-CLI (`wp showfm migrate-embeds --undo=<post ID>`) and as a REST route. It works on every post type, including ones without revisions, restores the post exactly, and leaves a post alone if it was edited after the swap. A site with revisions switched off can now be migrated.
 * Where PowerPress or Seriously Simple Podcasting showed its player automatically, the Player block now goes above or below the content, wherever that plugin was set to show its player. It used to go at the end.
@@ -223,6 +223,9 @@ The plugin's settings, cache, scheduled events and its own post meta. Your posts
 * Bundles @showfm/embed 1.6.1. Every element carries `platform="wordpress"`, so with the credit setting off, no show displays "Powered by show.fm".
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Embed migration now covers custom post types and has its own Undo. If you saved a dry run with an earlier version, scan again before you swap.
 
 = 1.0.4 =
 Renames the two licence files. Nothing else changes.
