@@ -21,7 +21,9 @@ The engine, the Settings > show.fm > Migrate tab, its REST routes and the
 including fixtures, undo behaviour and the current server contract gaps. The migration
 covers published posts, pages and custom post types (any type that is public, viewable and
 supports the editor; the `showfm_migrate_post_types` filter changes the list), and has its
-own Undo that works on post types without revisions.
+own Undo that works on post types without revisions. For a player an old podcast plugin
+showed automatically, it follows that plugin's own settings: where the plugin showed no
+player none is added, and a members-only player is left for a manual check.
 
 ## Requirements
 

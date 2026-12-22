@@ -190,9 +190,19 @@ itself held.
 as the swap. It restores only while the post still holds exactly what the swap wrote. If
 the post was edited since, including an edit that lands at the moment of the write, Undo
 refuses and says "This post was edited after the swap, so undoing would overwrite that
-edit. It wasn’t changed." Taking the edit out again makes Undo work. Two swaps of one post
-undo one at a time, latest first. The record belongs to the post, not to a scan, so Undo
-still works after a new scan has replaced the report.
+edit. It wasn’t changed." Taking the edit out again makes Undo work. The record belongs to
+the post, not to a scan, so Undo still works after a new scan has replaced the report.
+
+Several swaps of one post undo one at a time, latest first, back to the post as it was
+before the first of them. Each swap keeps the earlier records that form an unbroken chain
+back from the content the post holds now: the latest wrote what the post holds, the one
+before it wrote what the latest replaced, and so on. A record outside that chain can never
+be undone, because the post was edited in between, so a later swap removes it.
+
+Undo refuses a post in the Trash, as WordPress refuses to edit one: "This post is in the
+Trash, so it wasn’t changed. Restore it, then undo." Nothing is written and no save
+notification fires. The record and the copy stay, so Undo works once the post is restored.
+A post that is a draft, pending or private can be undone.
 
 Undo is offered for every post type, in three places:
 
@@ -206,6 +216,30 @@ because the block that replaced it has gone. Undo fires the usual save notificat
 (`post_updated`, `save_post_{type}`, `save_post`, `wp_insert_post`), so page caches clear
 as they do after the swap. A post that was changed back is not swapped again from the same
 report, in the tab or with `--yes --resume`; a new scan reviews it afresh.
+
+### A swap that is cut short
+
+The post is written before WordPress's save notifications run, and the report is stored
+after them. Another plugin's save callback can fail in between, or the request can run out
+of time. The post is then changed and has its undo record, but its report still says
+`scanned`.
+
+The record carries the scan's hash of the post and the embeds the swap replaced. When the
+swap is carried on (Resume in the tab), `Migration_Swap::apply()` recognises a post that
+holds exactly what this report's swap wrote, and stores the report as `swapped` without
+writing to the post or running the save notifications a second time. The post is listed
+under "What changed" with its Undo and the note "This post was changed, but the request
+stopped before other plugins had finished saving it. Check the post." It counts as changed,
+not as failed.
+
+If a save callback removes or alters the saved copy during the swap, the post is still
+reported as `swapped`, because it was changed, with the note "This post was changed, but
+another plugin removed or altered the copy saved before the swap, so it can’t be changed
+back from here. Review the post." Its undo record is removed, so no Undo is offered for it.
+
+In both cases `wp showfm migrate-embeds` prints the note as a warning and exits non-zero.
+In the tab, Undo is offered wherever the post has an undo record, whatever the swap's
+outcome was.
 
 ### WordPress behaviour this relies on
 
@@ -233,8 +267,14 @@ screen was the undo.
 ### What happens to the saved copies
 
 - **Where WordPress keeps revisions for the post**, the copy is ordinary history. It shows
-  on the revision screen, stays after an Undo, and follows the site's retention: a later
-  save may prune it, and Undo then says the copy no longer exists and changes nothing.
+  on the revision screen and stays after an Undo. On a site with a revision limit, the
+  plugin keeps a copy that an undo record names out of WordPress's pruning
+  (`Migration_Undo::keep()`, on `wp_save_post_revision_revisions_before_deletion`), so a
+  later save can't remove it while Undo could still use it. The limit applies to the
+  post's other revisions as usual, and to the copy too once it has been restored or its
+  record has gone. WordPress asks that filter only when it is about to prune, and the
+  records are read from the post's metadata cache, so a post without one costs no query.
+  If something else deletes the copy, Undo says it no longer exists and changes nothing.
 - **Where it doesn't** (a type without `revisions`, or revisions switched off), WordPress
   never lists or prunes the copy. The plugin deletes it once it can't be used any more:
   after an Undo, or when a later swap of the same post finds the earlier one can no longer
@@ -246,11 +286,59 @@ screen was the undo.
   that go when their post is deleted. After an uninstall the plugin's Undo is no longer
   available, so undo first if that is what you want.
 
-## Placement
+## Metadata-only players
 
-A metadata-only player has no markup in the post, so the swap has to choose where the block
-goes. It reads the old plugin's own setting from the local options table, with no request,
-and puts the block where that plugin showed its player:
+A metadata-only player has no markup in the post: the old plugin adds it to the content by
+itself, from a post meta field (`audio_file` for Seriously Simple Podcasting, `enclosure`
+for PowerPress). Before Migrate offers to swap one, it reads that plugin's own settings from
+the local options table, with no request, to see whether the plugin shows a player in the
+content at all, to whom, and where. Neither plugin needs to be active.
+
+### Whether the old plugin shows a player
+
+`Migration_Legacy::audience()` answers `all`, `members` or `none`:
+
+- **`none`: no player is reported or placed.** Migrate never adds a player where the old
+  plugin showed none.
+- **`members`: listed under "Check by hand", never swapped.** The old plugin shows the
+  player to signed-in members only, and a show.fm Player block would show to everyone. The
+  row says so: "Seriously Simple Podcasting shows this player to signed-in members only. A
+  show.fm Player would show to everyone, so this post was left as it is. Add a player by
+  hand if you want one." The old player keeps showing as before.
+- **`all`: offered for a swap.**
+
+The answer is part of the report's evidence, so a setting changed between the scan and the
+swap makes the report stale.
+
+| Plugin                      | Shows no player in the content when                                                                                                                                                                                                                                                                                                                      | Members only when                                                                                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Seriously Simple Podcasting | the post's type is not one of its episode types (`podcast`, plus the types in `ss_podcasting_use_post_types` and any its `ssp_podcast_post_types` filter adds), or `ss_podcasting_player_locations` is stored without `content`                                                                                                                          | `ss_podcasting_player_content_visibility` is `membersonly`                                                                                                 |
+| PowerPress                  | in `powerpress_general`: `disable_appearance` is set, `display_player` is neither 1 nor 2, `player_function` is 0 or 3 (links only), or the `podcast` feed is in `disable_player`; the episode's own enclosure is saved with `no_player`; or, with `posttype_podcasting`, a custom post type's `powerpress_posttype_{type}` settings leave out `podcast` | with `posttype_podcasting` and `premium_caps`, the `podcast` feed in a custom post type's `powerpress_posttype_{type}` settings has a `premium` capability |
+
+A player inside the content (a shortcode or a block) is not affected by these settings: it
+is in the post, so it is found and swapped as before.
+
+Seriously Simple Podcasting saves each episode's audio file twice: in `audio_file`, and as
+an `enclosure` in WordPress's "address, size, type" form. On a post of one of its episode
+types, an `enclosure` whose address is also in `audio_file` is therefore that plugin's own
+copy, and is never credited to PowerPress. One block stands for the file, and it silences
+both plugins' automatic players for it, in case both are active.
+
+One case is left alone: with both plugins active and Seriously Simple Podcasting's content
+location off, PowerPress still shows a player from that plugin's `enclosure` copy on an
+episode. Migrate reports no player there and changes nothing, so that player stays as it is.
+
+`wp showfm migrate-embeds` lists a members-only player as "Check by hand" and prints the
+same reason as a warning.
+
+PowerPress runs on its defaults until its settings are first saved, and WordPress then has
+no stored `powerpress_general` option to filter. The plugin also answers
+`default_option_powerpress_general` while PowerPress filters the content, so PowerPress's
+player is off for a migrated post on such a site too.
+
+### Placement
+
+The block goes where the old plugin showed its player:
 
 | Plugin                      | Setting                                                   | Start of the post     | End of the post           |
 | --------------------------- | --------------------------------------------------------- | --------------------- | ------------------------- |
@@ -259,15 +347,20 @@ and puts the block where that plugin showed its player:
 
 Seriously Simple Podcasting shows its player above the content unless the option is
 `below`, so anything else means the start. PowerPress shows it below unless the value is 2;
-0 means it adds no player to the page, and the block then goes at the end.
+0 means it adds no player to the page, so there is none to swap (see above).
 
 The placement (`above` or `below`) is part of the report's evidence and each item carries it,
 so the dry run shows where the block will go and a setting changed between the scan and the
-swap makes the report stale. A block placed at the start is followed by a blank line; one
+swap makes the report stale. A report saved by an earlier version of the plugin has no
+placement for such a player, so the swap refuses it and changes nothing: "This report was
+saved by an earlier version of the plugin, so it can’t be used for this post. Start a new
+scan." A block placed at the start is followed by a blank line; one
 placed at the end is preceded by one. Two metadata-only players on the same side keep their
 order, and a block placed at the start goes before a player that begins the content.
 
-I checked the option names and values against the plugins' published releases:
+I checked the option names and values against the plugins' published releases, and ran the
+whole flow once against both plugins installed on a local site (each setting above, with
+the front end checked before the swap, after it and after Undo):
 
 - Seriously Simple Podcasting 3.18.1:
   `php/classes/controllers/class-frontend-controller.php:406-415` reads
@@ -276,11 +369,23 @@ I checked the option names and values against the plugins' published releases:
   with the values `above` and `below`; line 383 of the controller applies
   `ssp_show_media_player_in_content`; and
   `php/classes/handlers/class-cpt-podcast-handler.php:101-111` registers `podcast` with
-  the editor and without revisions.
+  the editor and without revisions. Lines 97-99 add the content filter only when
+  `ss_podcasting_player_locations` includes `content` (the settings screen stores an empty
+  string when nothing is ticked); lines 389-400 show the player to signed-in users only
+  when `ss_podcasting_player_content_visibility` is `membersonly`; line 400 limits it to
+  `ssp_post_types()`, which `php/includes/ssp-functions.php:554-585` builds from
+  `ss_podcasting_use_post_types`, `podcast` and the `ssp_podcast_post_types` filter; and
+  `php/classes/controllers/class-podcast-post-types-controller.php:577-649` writes the
+  `enclosure` copy of the audio file.
 - PowerPress 11.19.0: `powerpress.php:227` reads `powerpress_general`, lines 342-343
   default `display_player` to 1, line 350 shows nothing for 0, and lines 443-450 put the
   player below for 1 and above for 2; `views/settings_tab_appearance.php:133-147` offers
-  the values 1, 2 and 0.
+  the values 1, 2 and 0. Line 230 returns early for `disable_appearance`; lines 307-327
+  drop the `podcast` feed for a custom post type whose settings leave it out; lines 362
+  and 405 take the `podcast` feed out when it is in `disable_player`; line 407 shows the
+  premium message, not the player, when `premium_caps` is on and
+  `powerpress_premium_content_authorized()` (lines 6262-6297) says no; line 410 adds no
+  player for `player_function` 0 or 3; and line 413 honours the episode's `no_player`.
 
 ## Migrate tab
 
@@ -322,7 +427,7 @@ during a scan or swap), `busy` (another admin's run, or another request on the s
 `invalid_choice`, `swapped` (choices are fixed once the swap starts), `confirm` (the swap
 needs a confirm first), `unreleased` (the run finished but the lease couldn't be given
 back), `edited` (Undo found the post edited since the swap), `no_copy` (Undo found no
-saved copy to restore) and `forbidden`.
+saved copy to restore), `trashed` (Undo found the post in the Trash) and `forbidden`.
 
 Undo runs under the same per-site lock as a scan or swap step. It is refused as `busy`
 while another admin's scan or swap holds the lease, and as `stale` when the screen shows a
@@ -330,8 +435,10 @@ run that has since been replaced.
 
 Rows carry the post's title, link and date, the host, a short reference, how it matched,
 the status, and for a pick the candidates' IDs, titles and dates. A changed post's row also
-says whether Undo is available (`canUndo`), whether it was changed back (`undone`), and its
-revision link where WordPress keeps revisions for it. Rows never carry the key,
+says whether Undo is available (`canUndo`, true while the post has an undo record), whether
+it was changed back (`undone`), its revision link where WordPress keeps revisions for it,
+and a `note` when the swap was cut short or the saved copy was lost (see Undo). A "Check by
+hand" row carries its `reason`. Rows never carry the key,
 byte offsets, provenance fingerprints or legacy audio URLs: the reference is the player
 address and episode ID, or the audio file's name, never a whole URL with its query.
 

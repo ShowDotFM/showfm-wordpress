@@ -142,9 +142,11 @@ Every published post of a post type that is public, can be viewed on the site an
 
 Where an old podcast plugin showed its player automatically, with no player in the post itself, the swap adds the show.fm Player block above or below the content, wherever that plugin was set to show its player, and the old automatic player stops showing on that post.
 
+The migration follows that plugin's own settings. Where it was set to show no player in the content, no player is added. Where its player was for signed-in members only, the post is listed under "Check by hand" and left as it is, because a show.fm Player would show to everyone.
+
 = Can I undo a swap? =
 
-Yes. The plugin saves an exact copy of each post before it changes it. The results in Settings > show.fm > Migrate have an Undo button for every changed post, on every post type, including ones where WordPress keeps no revisions. Undo puts the post back exactly as it was, and an old plugin's automatic player comes back with it. If the post was edited after the swap, Undo leaves it alone and says so, so that edit is never overwritten. From the command line, run `wp showfm migrate-embeds --undo=<post ID> --user=<administrator>`. Where WordPress keeps revisions for the post, the results also link to its revision screen.
+Yes. The plugin saves an exact copy of each post before it changes it. The results in Settings > show.fm > Migrate have an Undo button for every changed post, on every post type, including ones where WordPress keeps no revisions. Undo puts the post back exactly as it was, and an old plugin's automatic player comes back with it. If the post was edited after the swap, Undo leaves it alone and says so, so that edit is never overwritten. A post in the Trash has to be restored before it can be undone. From the command line, run `wp showfm migrate-embeds --undo=<post ID> --user=<administrator>`. Where WordPress keeps revisions for the post, the results also link to its revision screen.
 
 = What do the admin notices mean? =
 
@@ -184,6 +186,9 @@ The plugin's settings, cache, scheduled events and its own post meta. Your posts
 * Embed migration covers custom post types as well as posts and pages: every published post of a type that is public, can be viewed and uses the editor, such as the episodes of Seriously Simple Podcasting. The Migrate tab names the post types it checks, and the `showfm_migrate_post_types` filter adds or leaves out a type.
 * The migration has its own Undo, in the results list, in WP-CLI (`wp showfm migrate-embeds --undo=<post ID>`) and as a REST route. It works on every post type, including ones without revisions, restores the post exactly, and leaves a post alone if it was edited after the swap. A site with revisions switched off can now be migrated.
 * Where PowerPress or Seriously Simple Podcasting showed its player automatically, the Player block now goes above or below the content, wherever that plugin was set to show its player. It used to go at the end.
+* The migration follows more of those plugins' settings. Where the plugin was set to show no player in the content, none is added. Where its player was for signed-in members only, the post is listed under "Check by hand" and left as it is. For Seriously Simple Podcasting, its audio field counts only on a post type that plugin uses for episodes, and an episode is one player, credited to that plugin.
+* PowerPress's automatic player now stops showing on a migrated post on sites where PowerPress's settings were never saved.
+* A dry-run report saved by an earlier version can't be used to swap a player that an old plugin showed automatically. The swap says so and changes nothing: scan again.
 
 = 1.0.4 =
 * The plugin's licence and the bundled player's MIT licence are now `license.txt` and `assets/showfm-embed-license.txt`, so every file in the plugin has a standard file type. Nothing else changes.
