@@ -1236,6 +1236,45 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 		$this->assertSame( 'nothing', Migration_Undo::keep( 'nothing', $post ), 'Anything that isn’t a list of revisions passes through.' );
 	}
 
+	public function test_a_save_of_a_post_without_an_undo_record_runs_no_extra_query(): void {
+		$keep = static function (): int {
+			return 2;
+		};
+		add_filter( 'wp_revisions_to_keep', $keep );
+		$post = self::factory()->post->create( array( 'post_content' => 'Version 0' ) );
+		// One real save on a site that keeps two revisions, once it has revisions to prune.
+		$save = static function ( int $version ) use ( $post ): int {
+			global $wpdb;
+			$queries = $wpdb->num_queries;
+			wp_update_post(
+				array(
+					'ID'           => $post,
+					'post_content' => 'Version ' . $version,
+				)
+			);
+			return $wpdb->num_queries - $queries;
+		};
+		foreach ( array( 1, 2, 3, 4 ) as $version ) {
+			$save( $version );
+		}
+		$this->assertCount( 2, wp_get_post_revisions( $post ) );
+		$this->assertSame( PHP_INT_MAX, has_filter( 'wp_save_post_revision_revisions_before_deletion', array( Migration_Undo::class, 'keep' ) ) );
+
+		try {
+			$with = $save( 5 );
+			remove_filter( 'wp_save_post_revision_revisions_before_deletion', array( Migration_Undo::class, 'keep' ), PHP_INT_MAX );
+			$without = $save( 6 );
+			Migration_Undo::register();
+			$again = $save( 7 );
+		} finally {
+			Migration_Undo::register();
+			remove_filter( 'wp_revisions_to_keep', $keep );
+		}
+		$this->assertCount( 2, wp_get_post_revisions( $post ), 'Each of those saves pruned a revision.' );
+		$this->assertSame( $without, $with, 'Keeping saved copies adds no query to a save of a post that has none.' );
+		$this->assertSame( $without, $again );
+	}
+
 	public function test_undo_refuses_a_post_in_the_trash_and_works_once_it_is_restored(): void {
 		$this->register_types();
 		$episode = $this->entry( 'podcast', 'Notes', array( 'audio_file' => self::AUDIO ) );

@@ -272,8 +272,10 @@ screen was the undo.
   (`Migration_Undo::keep()`, on `wp_save_post_revision_revisions_before_deletion`), so a
   later save can't remove it while Undo could still use it. The limit applies to the
   post's other revisions as usual, and to the copy too once it has been restored or its
-  record has gone. WordPress asks that filter only when it is about to prune, and the
-  records are read from the post's metadata cache, so a post without one costs no query.
+  record has gone. WordPress applies that filter only on a site with a revision limit,
+  after it has saved a new revision, and by then it has loaded the post's metadata itself.
+  The records are read from that cache, so a post without one costs no query: a test
+  counts the queries of a real save with the filter on and off.
   If something else deletes the copy, Undo says it no longer exists and changes nothing.
 - **Where it doesn't** (a type without `revisions`, or revisions switched off), WordPress
   never lists or prunes the copy. The plugin deletes it once it can't be used any more:
