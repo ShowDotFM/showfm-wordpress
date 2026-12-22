@@ -94,8 +94,8 @@ final class Migration_Legacy {
 	 * `display_player` is neither 1 nor 2, `player_function` is 0 or 3 (links only), the
 	 * `podcast` feed is in `disable_player`, or the episode itself is saved with `no_player`.
 	 * With `posttype_podcasting`, a custom post type whose settings leave out the `podcast`
-	 * feed shows none, and one whose `podcast` feed has a `premium` capability, with
-	 * `premium_caps` on, is for members.
+	 * feed shows none (posts and pages always keep it), and any type but `post` whose
+	 * `podcast` feed has a `premium` capability, with `premium_caps` on, is for members.
 	 *
 	 * @param string   $host  Legacy provider: `ssp` or `powerpress`.
 	 * @param \WP_Post $post  Post.
@@ -128,13 +128,15 @@ final class Migration_Legacy {
 		if ( 1 === preg_match( '~s:9:"no_player";(?:i:-?[1-9]|b:1|d:[^0;]|s:[1-9]\d*:"(?!0";))~', $extra ) ) {
 			return 'none';
 		}
-		if ( ! empty( $general['posttype_podcasting'] ) && ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+		// PowerPress reads a post type's own settings for every type but `post`.
+		if ( ! empty( $general['posttype_podcasting'] ) && 'post' !== $post->post_type ) {
 			$feeds = get_option( 'powerpress_posttype_' . $post->post_type, array() );
 			if ( is_array( $feeds ) && $feeds ) {
-				if ( empty( $feeds['podcast'] ) ) {
+				// A page keeps the default feed whatever its settings leave out.
+				if ( 'page' !== $post->post_type && empty( $feeds['podcast'] ) ) {
 					return 'none';
 				}
-				if ( ! empty( $general['premium_caps'] ) && is_array( $feeds['podcast'] ) && ! empty( $feeds['podcast']['premium'] ) ) {
+				if ( ! empty( $general['premium_caps'] ) && is_array( $feeds['podcast'] ?? null ) && ! empty( $feeds['podcast']['premium'] ) ) {
 					return 'members';
 				}
 			}

@@ -1599,6 +1599,46 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $other ), array( 'not' => 'text' ) ) );
 	}
 
+	public function test_powerpress_premium_content_makes_a_page_members_only_too_and_never_a_post(): void {
+		$value = self::AUDIO . "\n123\naudio/mpeg";
+		$page  = $this->entry( 'page', 'Notes', array( 'enclosure' => $value ) );
+		$post  = $this->entry( 'post', 'Notes', array( 'enclosure' => $value ) );
+		$main  = array(
+			'podcast' => array(
+				'title'   => 'Main',
+				'premium' => 'read',
+			),
+		);
+		update_option(
+			'powerpress_general',
+			array(
+				'posttype_podcasting' => 1,
+				'premium_caps'        => 1,
+			)
+		);
+
+		// A page keeps the default feed whatever its settings leave out, as a post does.
+		update_option( 'powerpress_posttype_page', array( 'other' => array( 'title' => 'Other' ) ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $page ), $value ) );
+
+		// PowerPress checks the capability on every post type but `post`.
+		update_option( 'powerpress_posttype_page', $main );
+		update_option( 'powerpress_posttype_post', $main );
+		$this->assertSame( 'members', Migration_Legacy::audience( 'powerpress', get_post( $page ), $value ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $post ), $value ) );
+
+		$report = $this->report( $page );
+		$this->assertSame( 'members_only', $report['items'][0]['status'] );
+		$this->assertStringStartsWith( 'PowerPress shows this player to signed-in members only.', Migration_Admin::reason( $report, $report['items'][0] ) );
+		$this->assertSame( 'scanned', Migration_Swap::apply( Plugin::connection(), $report )['status'] );
+		$this->assertSame( 'Notes', Migration_Scanner::fresh( $page )->post_content, 'No public player is put on the page.' );
+		$this->assertSame( 'matched', $this->report( $post )['items'][0]['status'], 'The post is offered for a swap as usual.' );
+
+		// With premium content off, the page's player is for everyone.
+		update_option( 'powerpress_general', array( 'posttype_podcasting' => 1 ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $page ), $value ) );
+	}
+
 	public function test_powerpress_post_type_podcasting_can_leave_a_custom_type_out_or_make_it_members_only(): void {
 		$this->register_types();
 		register_post_type(
