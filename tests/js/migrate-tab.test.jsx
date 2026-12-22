@@ -351,6 +351,7 @@ describe( 'Migrate tab helpers', () => {
 		expect( problemAction( 'stale' ) ).toBe( '' );
 		expect( problemAction( 'edited' ) ).toBe( '' );
 		expect( problemAction( 'no_copy' ) ).toBe( '' );
+		expect( problemAction( 'trashed' ) ).toBe( '' );
 		expect( rowStatus( 'undone' ) ).toEqual( {
 			label: 'Changed back',
 			tone: 'muted',
@@ -1039,6 +1040,78 @@ describe( 'Migrate tab', () => {
 			'“Changed 0” is back as it was before the swap.',
 			'polite'
 		);
+	} );
+
+	it( 'says a post in the Trash must be restored first, as a warning, and keeps its Undo', async () => {
+		serve( results(), {
+			undo: refusal(
+				'trashed',
+				'This post is in the Trash, so it wasn’t changed. Restore it, then undo.',
+				results()
+			),
+		} );
+		render( <MigrateTab connection={ connection() } /> );
+
+		const line = (
+			await screen.findByRole( 'link', { name: 'Changed 0' } )
+		).closest( 'tr' );
+		await userEvent.click(
+			within( line ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 0”',
+			} )
+		);
+
+		const notice = await screen.findByText(
+			'This post is in the Trash, so it wasn’t changed. Restore it, then undo.',
+			{ selector: 'p' }
+		);
+		expect( notice.closest( '.components-notice' ) ).toHaveClass(
+			'is-warning'
+		);
+		expect(
+			screen.queryByRole( 'button', { name: 'Try again' } )
+		).toBeNull();
+		expect(
+			within( line ).getByRole( 'button', {
+				name: 'Undo the change to “Changed 0”',
+			} )
+		).toBeEnabled();
+	} );
+
+	it( 'shows what the admin should know about a changed post, beside its Undo', async () => {
+		const note =
+			'This post was changed, but the request stopped before other plugins had finished saving it. Check the post.';
+		const lost =
+			'This post was changed, but another plugin removed or altered the copy saved before the swap, so it can’t be changed back from here. Review the post.';
+		const kept = [ ROWS.changed[ 0 ], ROWS.changed[ 1 ] ];
+		ROWS.changed[ 0 ] = { ...kept[ 0 ], note };
+		ROWS.changed[ 1 ] = { ...kept[ 1 ], note: lost, canUndo: false };
+		try {
+			serve( results() );
+			render( <MigrateTab connection={ connection() } /> );
+
+			const cut = (
+				await screen.findByRole( 'link', { name: 'Changed 0' } )
+			).closest( 'tr' );
+			expect( cut ).toHaveTextContent( note );
+			expect(
+				within( cut ).getByRole( 'button', {
+					name: 'Undo the change to “Changed 0”',
+				} )
+			).toBeEnabled();
+			const gone = screen
+				.getByRole( 'link', { name: 'Changed 1' } )
+				.closest( 'tr' );
+			expect( gone ).toHaveTextContent( lost );
+			expect( within( gone ).queryByRole( 'button' ) ).toBeNull();
+			const plain = screen
+				.getByRole( 'link', { name: 'Changed 2' } )
+				.closest( 'tr' );
+			expect( plain.querySelector( '.showfm-migrate__note' ) ).toBeNull();
+		} finally {
+			ROWS.changed[ 0 ] = kept[ 0 ];
+			ROWS.changed[ 1 ] = kept[ 1 ];
+		}
 	} );
 
 	it( 'takes Undo away when the saved copy has gone', async () => {

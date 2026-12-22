@@ -496,7 +496,9 @@ final class Migration_Admin {
 							'change'      => self::change( $report ),
 							'revisionUrl' => (string) ( $report['revision_url'] ?? '' ),
 							'undone'      => 'undone' === $report['status'],
-							'canUndo'     => 'swapped' === $report['status'] && Migration_Undo::has( (int) $report['post_id'] ),
+							// From the post's own undo record, not from how the swap ended.
+							'canUndo'     => 'undone' !== $report['status'] && Migration_Undo::has( (int) $report['post_id'] ),
+							'note'        => 'swapped' === $report['status'] ? (string) ( $report['warning'] ?? '' ) : '',
 						)
 					);
 				}
@@ -523,8 +525,8 @@ final class Migration_Admin {
 	/**
 	 * Turns an engine or step error into one the tab can explain, with an HTTP status and a
 	 * `reason`: not_connected, connection_lost, busy, stale, rate_limited, unreachable,
-	 * reconnected, swapped, invalid_choice, confirm, unreleased, forbidden, edited, no_copy
-	 * or failed.
+	 * reconnected, swapped, invalid_choice, confirm, unreleased, forbidden, edited, no_copy,
+	 * trashed or failed.
 	 *
 	 * @param \WP_Error $error   Error.
 	 * @param bool      $running Whether a scan or swap was under way.
@@ -545,6 +547,8 @@ final class Migration_Admin {
 				return self::error( 'edited', 409, $error->get_error_message() );
 			case 'showfm_undo_missing':
 				return self::error( 'no_copy', 409, $error->get_error_message() );
+			case 'showfm_undo_trashed':
+				return self::error( 'trashed', 409, $error->get_error_message() );
 			case 'showfm_stale_run':
 			case 'showfm_scan_required':
 			case 'showfm_pending_scan':

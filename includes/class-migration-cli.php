@@ -229,7 +229,9 @@ final class Migration_Cli {
 					$report = $result;
 				}
 			}
-			$failed = $failed || 'error' === $report['status'];
+			// A post that was changed but can't be changed back, or whose save was cut short,
+			// carries a warning: the command says so and exits non-zero.
+			$failed = $failed || 'error' === $report['status'] || isset( $report['warning'] );
 			if ( 'json' === $format ) {
 				\WP_CLI::line( ( $first ? '' : ',' ) . wp_json_encode( $report ) );
 			} else {
@@ -361,6 +363,9 @@ final class Migration_Cli {
 		}
 		if ( isset( $report['error'] ) ) {
 			\WP_CLI::warning( self::terminal( $report['error'] ) );
+		}
+		if ( isset( $report['warning'] ) ) {
+			\WP_CLI::warning( self::terminal( $report['post_id'] . ': ' . $report['warning'] ) );
 		}
 	}
 	/**

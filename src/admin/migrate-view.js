@@ -599,6 +599,7 @@ export function problemAction( reason ) {
 		case 'unreleased':
 		case 'edited':
 		case 'no_copy':
+		case 'trashed':
 			return '';
 		default:
 			return 'retry';

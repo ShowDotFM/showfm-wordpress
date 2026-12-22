@@ -1084,6 +1084,11 @@ export function Results( {
 											) }
 										>
 											{ row.change }
+											{ ! row.undone && row.note && (
+												<span className="showfm-migrate__note">
+													{ row.note }
+												</span>
+											) }
 										</td>
 										<td
 											data-label={ __(
@@ -1289,9 +1294,13 @@ export function ProblemNotice( { problem, noticeRef, onAction } ) {
 		refresh: __( 'Check again', 'showfm' ),
 		restart: __( 'Scan again', 'showfm' ),
 	};
-	const status = [ 'stale', 'busy', 'rate_limited', 'edited' ].includes(
-		problem.reason
-	)
+	const status = [
+		'stale',
+		'busy',
+		'rate_limited',
+		'edited',
+		'trashed',
+	].includes( problem.reason )
 		? 'warning'
 		: 'error';
 	return (

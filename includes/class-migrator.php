@@ -296,7 +296,7 @@ final class Migrator {
 				$report = isset( $state['run'] ) ? Migration_Store::get( (string) $state['run'], $post_id ) : array();
 				if ( 'swapped' === ( $report['status'] ?? '' ) && (int) ( $report['revision_id'] ?? 0 ) === $result['revision_id'] ) {
 					$report['status'] = 'undone';
-					unset( $report['applied_hash'] );
+					unset( $report['applied_hash'], $report['warning'] );
 					Migration_Store::put( (string) $state['run'], $report );
 				}
 				clean_post_cache( $post_id );

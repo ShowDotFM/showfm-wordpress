@@ -33,6 +33,8 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 	const SECOND  = '21111111-2222-4333-8444-555555555555';
 	const AUDIO   = 'https://media.example/Hello.mp3';
 	const AUDIO2  = 'https://media.example/Second.mp3';
+	const THIRD   = '41111111-2222-4333-8444-555555555555';
+	const AUDIO3  = 'https://media.example/Third.mp3';
 	const NOTES   = "<p>Show notes \\ &amp; <b>été</b></p>\r\n<script>var keep = 1;</script>\n";
 	const LEGACY  = '<div class="legacy-ssp-player"></div>';
 
@@ -949,6 +951,306 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '[powerpress', Migration_Scanner::fresh( $post )->post_content );
 	}
 
+	public function test_three_swaps_of_one_post_undo_back_to_the_original_bytes(): void {
+		$this->register_types();
+		$episode = $this->entry( 'podcast', self::NOTES, array( 'enclosure' => self::AUDIO . "\n123\naudio/mpeg" ) );
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+		$once = Migration_Scanner::fresh( $episode )->post_content;
+
+		// Two later scans each find another player on the same post, with no edit between.
+		add_post_meta( $episode, 'audio_file', self::AUDIO2 );
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+		$twice = Migration_Scanner::fresh( $episode )->post_content;
+		add_post_meta( $episode, 'enclosure', self::AUDIO3 . "\n123\naudio/mpeg" );
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+		$this->assertSame( 3, substr_count( Migration_Scanner::fresh( $episode )->post_content, '<!-- wp:showfm/player ' ) );
+
+		$this->assertCount( 3, get_post_meta( $episode, Migration_Undo::META, false ), 'Every swap in the unbroken chain keeps its record.' );
+		$this->assertCount( 3, $this->copies( $episode ), 'And its copy, the first being the post before any migration.' );
+
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertSame( $twice, Migration_Scanner::fresh( $episode )->post_content );
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertSame( $once, Migration_Scanner::fresh( $episode )->post_content );
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertSame( self::NOTES, Migration_Scanner::fresh( $episode )->post_content, 'Back to the original, byte for byte.' );
+
+		$this->assertSame( 'showfm_undo_missing', $this->engine->undo( $episode )->get_error_code() );
+		$this->assertSame( array(), $this->copies( $episode ) );
+	}
+
+	public function test_an_edit_in_the_middle_of_three_swaps_drops_only_the_records_before_it(): void {
+		$this->register_types();
+		$episode = $this->entry( 'podcast', 'Notes', array( 'enclosure' => self::AUDIO . "\n123\naudio/mpeg" ) );
+		Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) );
+		$edited = Migration_Scanner::fresh( $episode )->post_content . "\n\nA correction.";
+		$this->store( $episode, $edited );
+		add_post_meta( $episode, 'audio_file', self::AUDIO2 );
+		Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) );
+		add_post_meta( $episode, 'enclosure', self::AUDIO3 . "\n123\naudio/mpeg" );
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+
+		$this->assertCount( 2, get_post_meta( $episode, Migration_Undo::META, false ), 'The two swaps since the edit; the one before it can never be undone.' );
+		$this->assertCount( 2, $this->copies( $episode ) );
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertSame( $edited, Migration_Scanner::fresh( $episode )->post_content, 'Undo stops at the edit and keeps it.' );
+		$this->assertSame( 'showfm_undo_missing', $this->engine->undo( $episode )->get_error_code() );
+	}
+
+	public function test_a_swap_interrupted_by_a_save_callback_is_listed_as_changed_with_its_undo(): void {
+		$this->register_types();
+		$episode = $this->entry( 'podcast', self::NOTES, array( 'audio_file' => self::AUDIO ) );
+		$this->catalogue();
+		$run = $this->scan_until( 'report' )['run'];
+
+		// Another plugin's save callback fails once, after the post is written.
+		$thrown = 0;
+		$throw  = static function () use ( &$thrown ): void {
+			if ( 0 === $thrown++ ) {
+				throw new RuntimeException( 'A save callback failed.' );
+			}
+		};
+		add_action( 'save_post_podcast', $throw );
+		try {
+			$this->dispatch(
+				'POST',
+				'/swap',
+				array(
+					'run'     => $run,
+					'confirm' => true,
+				)
+			);
+			$this->fail( 'The callback must stop the request.' );
+		} catch ( RuntimeException $error ) {
+			$this->assertSame( 'A save callback failed.', $error->getMessage() );
+		}
+		$swapped = Migration_Scanner::fresh( $episode )->post_content;
+		$this->assertStringStartsWith( '<!-- wp:showfm/player ', $swapped, 'The post was written before the callback ran.' );
+		$this->assertSame( 'scanned', Migration_Store::get( $run, $episode )['status'], 'The report was never stored as swapped.' );
+		$this->assertCount( 1, get_post_meta( $episode, Migration_Undo::META, false ) );
+
+		// The admin carries the swap on.
+		$view = $this->step( '/swap', array( 'run' => $run ) );
+		$this->assertSame( 'results', $view['phase'] );
+		$this->assertSame( 1, $view['swap']['posts'], 'The post counts as changed, because it was.' );
+		$this->assertSame( 1, $view['swap']['embeds'] );
+		$this->assertSame( 0, $view['swap']['failed'] );
+		$this->assertSame( 0, $this->rows( $run, 'failed' )['total'], 'It is not listed as a post that couldn’t be changed.' );
+		$changed = $this->rows( $run, 'changed' )['rows'];
+		$this->assertCount( 1, $changed );
+		$this->assertSame( $episode, $changed[0]['post']['id'] );
+		$this->assertTrue( $changed[0]['canUndo'], 'Undo is offered from the post’s undo record.' );
+		$this->assertFalse( $changed[0]['undone'] );
+		$this->assertStringContainsString( 'This post was changed, but the request stopped', $changed[0]['note'] );
+		$this->assertSame( $swapped, Migration_Scanner::fresh( $episode )->post_content, 'Carrying on writes nothing more to the post.' );
+		$this->assertSame( 1, $thrown, 'The save callbacks are not run a second time for it.' );
+
+		$response = $this->dispatch(
+			'POST',
+			'/undo',
+			array(
+				'run'  => $run,
+				'post' => $episode,
+			)
+		);
+		$this->assertSame( 200, $response->get_status(), wp_json_encode( $response->get_data() ) );
+		$this->assertSame( self::NOTES, Migration_Scanner::fresh( $episode )->post_content, 'Byte for byte.' );
+		$this->assertSame( array(), get_post_meta( $episode, Migration_Undo::META, false ) );
+		$row = $this->rows( $run, 'changed' )['rows'][0];
+		$this->assertTrue( $row['undone'] );
+		$this->assertSame( '', $row['note'] );
+	}
+
+	public function test_a_copy_removed_by_another_save_callback_is_reported_as_changed_with_no_undo(): void {
+		$this->register_types();
+		$episode = $this->entry( 'podcast', self::NOTES, array( 'audio_file' => self::AUDIO ) );
+		$this->catalogue();
+		$run    = $this->scan_until( 'report' )['run'];
+		$remove = function ( $post_id ): void {
+			foreach ( $this->copies( (int) $post_id ) as $copy ) {
+				wp_delete_post_revision( $copy );
+			}
+		};
+		add_action( 'save_post_podcast', $remove );
+
+		$view = $this->step(
+			'/swap',
+			array(
+				'run'     => $run,
+				'confirm' => true,
+			)
+		);
+		remove_action( 'save_post_podcast', $remove );
+
+		$this->assertSame( 'results', $view['phase'] );
+		$this->assertSame( 1, $view['swap']['posts'], 'The post was changed, so it counts as changed.' );
+		$this->assertSame( 0, $view['swap']['failed'] );
+		$this->assertStringStartsWith( '<!-- wp:showfm/player ', Migration_Scanner::fresh( $episode )->post_content );
+		$report = Migration_Store::get( $run, $episode );
+		$this->assertSame( 'swapped', $report['status'] );
+		$this->assertSame( 0, $report['revision_id'] );
+		$changed = $this->rows( $run, 'changed' )['rows'][0];
+		$this->assertFalse( $changed['canUndo'], 'No Undo is offered where there is nothing to undo to.' );
+		$this->assertStringContainsString( 'can’t be changed back from here', $changed['note'] );
+		$this->assertFalse( Migration_Undo::has( $episode ) );
+
+		$response = $this->dispatch(
+			'POST',
+			'/undo',
+			array(
+				'run'  => $run,
+				'post' => $episode,
+			)
+		);
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'no_copy', $response->get_data()['data']['reason'] ?? $response->get_data()['reason'] ?? '' );
+	}
+
+	public function test_wp_cli_warns_and_fails_when_a_changed_post_cannot_be_changed_back(): void {
+		$this->register_types();
+		$episode = $this->entry( 'podcast', self::NOTES, array( 'audio_file' => self::AUDIO ) );
+		$this->catalogue();
+		add_action(
+			'save_post_podcast',
+			function ( $post_id ): void {
+				foreach ( $this->copies( (int) $post_id ) as $copy ) {
+					wp_delete_post_revision( $copy );
+				}
+			}
+		);
+		$cli = new Migration_Cli( $this->engine );
+		$cli(
+			array(),
+			array(
+				'dry-run' => true,
+				'post'    => (string) $episode,
+			)
+		);
+		WP_CLI::$output = array();
+		try {
+			$cli(
+				array(),
+				array(
+					'yes'    => true,
+					'resume' => true,
+				)
+			);
+			$this->fail( 'A changed post with no copy must fail the command.' );
+		} catch ( ShowFM_Cli_Halt $halt ) {
+			$output = implode( "\n", array_column( WP_CLI::$output, 1 ) );
+			$this->assertStringContainsString( "\tSeriously Simple Podcasting\tSwapped\tAudio file\t", $output );
+			$this->assertStringContainsString( $episode . ': This post was changed, but another plugin removed or altered the copy', $output );
+		}
+	}
+
+	public function test_a_report_saved_before_placement_was_recorded_is_refused_and_says_to_scan_again(): void {
+		$this->register_types();
+		$episode = $this->entry( 'podcast', self::NOTES, array( 'audio_file' => self::AUDIO ) );
+		$report  = $this->report( $episode );
+		// As the released version stored a metadata-only player: no placement.
+		unset( $report['evidence'][0]['placement'], $report['items'][0]['placement'] );
+
+		$result = Migration_Swap::apply( Plugin::connection(), $report );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'showfm_stale_report', $result->get_error_code() );
+		$this->assertSame( 'This report was saved by an earlier version of the plugin, so it can’t be used for this post. Start a new scan.', $result->get_error_message() );
+		$this->assertSame( self::NOTES, Migration_Scanner::fresh( $episode )->post_content );
+		$this->assertSame( array(), $this->copies( $episode ) );
+		$this->assertFalse( Migration_Undo::has( $episode ) );
+	}
+
+	public function test_a_revision_limit_never_prunes_a_saved_copy_while_its_record_stands(): void {
+		$limit = static function () {
+			return 1;
+		};
+		add_filter( 'wp_revisions_to_keep', $limit );
+		$this->assertSame( PHP_INT_MAX, has_filter( 'wp_save_post_revision_revisions_before_deletion', array( Migration_Undo::class, 'keep' ) ) );
+		$post   = $this->entry( 'post', 'Before', array( 'enclosure' => self::AUDIO . "\n123\naudio/mpeg" ) );
+		$result = Migration_Swap::apply( Plugin::connection(), $this->report( $post ) );
+		$this->assertSame( 'swapped', $result['status'] );
+		$swapped = Migration_Scanner::fresh( $post )->post_content;
+
+		// Two saves that change only the title: each adds a revision and prunes to the limit.
+		wp_update_post(
+			array(
+				'ID'         => $post,
+				'post_title' => 'A new title',
+			)
+		);
+		wp_update_post(
+			array(
+				'ID'         => $post,
+				'post_title' => 'Another title',
+			)
+		);
+
+		$this->assertSame( $swapped, Migration_Scanner::fresh( $post )->post_content );
+		$copies = $this->copies( $post );
+		$this->assertContains( $result['revision_id'], $copies, 'The copy the undo record names is kept.' );
+		$this->assertCount( 2, $copies, 'The limit still applies to every other revision.' );
+		$this->assertNotWPError( $this->engine->undo( $post ) );
+		$this->assertSame( 'Before', Migration_Scanner::fresh( $post )->post_content );
+
+		// With its record gone, the copy is ordinary history again and is pruned like any other.
+		wp_update_post(
+			array(
+				'ID'         => $post,
+				'post_title' => 'A third title',
+			)
+		);
+		$this->assertNotContains( $result['revision_id'], $this->copies( $post ) );
+		remove_filter( 'wp_revisions_to_keep', $limit );
+	}
+
+	public function test_keeping_copies_costs_a_post_without_an_undo_record_nothing(): void {
+		$post = self::factory()->post->create( array( 'post_content' => 'One' ) );
+		wp_update_post(
+			array(
+				'ID'           => $post,
+				'post_content' => 'Two',
+			)
+		);
+		$revisions = wp_get_post_revisions( $post, array( 'order' => 'ASC' ) );
+		$this->assertNotEmpty( $revisions );
+		update_meta_cache( 'post', array( $post ) );
+		global $wpdb;
+		$queries = $wpdb->num_queries;
+
+		$this->assertSame( $revisions, Migration_Undo::keep( $revisions, $post ) );
+
+		$this->assertSame( $queries, $wpdb->num_queries, 'The records come from the metadata WordPress has already loaded.' );
+		$this->assertSame( 'nothing', Migration_Undo::keep( 'nothing', $post ), 'Anything that isn’t a list of revisions passes through.' );
+	}
+
+	public function test_undo_refuses_a_post_in_the_trash_and_works_once_it_is_restored(): void {
+		$this->register_types();
+		$episode = $this->entry( 'podcast', 'Notes', array( 'audio_file' => self::AUDIO ) );
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+		$swapped = Migration_Scanner::fresh( $episode )->post_content;
+		wp_trash_post( $episode );
+		$this->assertSame( $swapped, Migration_Scanner::fresh( $episode )->post_content );
+		$saves = did_action( 'save_post_podcast' );
+
+		$undo = $this->engine->undo( $episode );
+
+		$this->assertWPError( $undo );
+		$this->assertSame( 'showfm_undo_trashed', $undo->get_error_code() );
+		$this->assertSame( 'This post is in the Trash, so it wasn’t changed. Restore it, then undo.', $undo->get_error_message() );
+		$this->assertSame( $swapped, Migration_Scanner::fresh( $episode )->post_content );
+		$this->assertSame( $saves, did_action( 'save_post_podcast' ), 'No save callback runs for a post in the Trash.' );
+		$this->assertTrue( Migration_Undo::has( $episode ), 'The record and the copy stay.' );
+		$this->assertCount( 1, $this->copies( $episode ) );
+		$explained = Migration_Admin::explain( $undo );
+		$this->assertSame( 'trashed', $explained->get_error_data()['reason'] );
+		$this->assertSame( 409, $explained->get_error_data()['status'] );
+
+		wp_untrash_post( $episode );
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertSame( 'Notes', Migration_Scanner::fresh( $episode )->post_content );
+	}
+
 	/**
 	 * Registers the episode type as Seriously Simple Podcasting does, and three types the
 	 * rule leaves out.
@@ -1063,6 +1365,7 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 				return array(
 					$this->episode( self::HELLO, 'Hello', self::AUDIO ),
 					$this->episode( self::SECOND, 'Second', self::AUDIO2 ),
+					$this->episode( self::THIRD, 'Third', self::AUDIO3 ),
 				);
 			}
 		);

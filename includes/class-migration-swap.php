@@ -47,6 +47,22 @@ final class Migration_Swap {
 		if ( 'scanned' !== $report['status'] || ! isset( $report['evidence'] ) ) {
 			return new \WP_Error( 'showfm_unsafe_report', __( 'This post has no safe, reviewed embed ranges. Start a new scan.', 'showfm' ) );
 		}
+		// The swap this report describes may already be in the post: a save callback failed,
+		// or the request ran out of time, after the write and before the report was stored.
+		// The post was changed, so the report says so, and its Undo is offered. The save
+		// callbacks are not run a second time: one of them is what stopped the first run.
+		$written = Migration_Undo::written( $post, (string) $report['hash'] );
+		if ( null !== $written ) {
+			$report['applied_hash'] = Migration_Scanner::hash( $post );
+			return self::finished( $report, $post, $written, __( 'This post was changed, but the request stopped before other plugins had finished saving it. Check the post.', 'showfm' ) );
+		}
+		// Since this version a player that exists only as post metadata records where its block
+		// goes. A report saved before that can't be checked against the post, whatever it holds.
+		foreach ( $report['evidence'] as $found ) {
+			if ( is_array( $found ) && 'content' !== ( $found['source'] ?? 'content' ) && ! isset( $found['placement'] ) ) {
+				return new \WP_Error( 'showfm_stale_report', __( 'This report was saved by an earlier version of the plugin, so it can’t be used for this post. Start a new scan.', 'showfm' ) );
+			}
+		}
 		if ( ! self::unchanged( $post, $report ) ) {
 			return new \WP_Error( 'showfm_stale_report', __( 'The post or source player changed after scanning. Start a new scan.', 'showfm' ) );
 		}
@@ -158,7 +174,7 @@ final class Migration_Swap {
 			return new \WP_Error( 'showfm_stale_report', __( 'The post or source player changed during migration. Start a new scan.', 'showfm' ) );
 		}
 		// Written before the post, so a swapped post always has its undo record.
-		$undo_row = Migration_Undo::record( $post, (int) $revision, $content );
+		$undo_row = Migration_Undo::record( $post, (int) $revision, $content, (string) $report['hash'], array_column( $replacements, 'embed' ) );
 		if ( null === $undo_row ) {
 			$discard();
 			return new \WP_Error( 'showfm_revision_failed', __( 'Could not save a copy of the post to undo to. The post has not been changed.', 'showfm' ) );
@@ -174,44 +190,55 @@ final class Migration_Swap {
 		}
 		clean_post_cache( $post->ID );
 		$updated = Migration_Scanner::fresh( $post->ID );
-		// Core and third-party save callbacks may prune revisions while notifying integrations.
-		$keep_undo = static function ( $revisions ) use ( $revision ) {
-			return array_filter(
-				$revisions,
-				static function ( $saved ) use ( $revision ) {
-					return (int) $saved->ID !== (int) $revision;
-				}
-			);
-		};
-		add_filter( 'wp_save_post_revision_revisions_before_deletion', $keep_undo, PHP_INT_MAX );
-		try {
-			if ( $updated ) {
-				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core post-update notifications after the atomic write.
-				do_action( 'post_updated', $post->ID, $updated, $post );
-				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core post-update notifications after the atomic write.
-				do_action( "save_post_{$post->post_type}", $post->ID, $updated, true );
-				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core post-update notifications after the atomic write.
-				do_action( 'save_post', $post->ID, $updated, true );
-				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core post-update notifications after the atomic write.
-				do_action( 'wp_insert_post', $post->ID, $updated, true );
-				$report['applied_hash'] = Migration_Scanner::hash( $updated );
-			}
-		} finally {
-			remove_filter( 'wp_save_post_revision_revisions_before_deletion', $keep_undo, PHP_INT_MAX );
+		// Core and third-party save callbacks may prune revisions while notifying integrations;
+		// Migration_Undo::keep() holds the copy back, because its record is already written.
+		if ( $updated ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core post-update notifications after the atomic write.
+			do_action( 'post_updated', $post->ID, $updated, $post );
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core post-update notifications after the atomic write.
+			do_action( "save_post_{$post->post_type}", $post->ID, $updated, true );
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core post-update notifications after the atomic write.
+			do_action( 'save_post', $post->ID, $updated, true );
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core post-update notifications after the atomic write.
+			do_action( 'wp_insert_post', $post->ID, $updated, true );
+			$report['applied_hash'] = Migration_Scanner::hash( $updated );
 		}
-		$undo = Migration_Scanner::fresh( (int) $revision );
-		if ( ! $undo || 'revision' !== $undo->post_type || $undo->post_parent !== $post->ID || $undo->post_content !== $post->post_content ) {
-			return new \WP_Error( 'showfm_revision_missing', __( 'The post was migrated, but another save callback removed or changed the copy saved to undo to. Review the post before continuing.', 'showfm' ) );
-		}
+		return self::finished( $report, $post, $undo_row );
+	}
 
-		$report['revision_id'] = $revision;
-		// WordPress opens its revision screen only where revisions are on for this post. The
-		// plugin's own Undo (see Migration_Undo) works everywhere.
-		$report['revision_url'] = $visible ? admin_url( 'revision.php?revision=' . $revision ) : '';
-		$report['status']       = 'swapped';
-		$report['swapped']      = array_column( $replacements, 'embed' );
+	/**
+	 * The report of a post the swap has changed. It is `swapped` whatever happened after the
+	 * write, because the post was changed. Where the saved copy has gone or been altered by
+	 * another save callback, the post can't be changed back: the record goes, so no Undo is
+	 * offered, and the report carries a warning that says so.
+	 *
+	 * @param array<string,mixed>                                   $report  Report.
+	 * @param \WP_Post                                              $post    The post.
+	 * @param array{id:int,revision:int,before:string,embeds:int[]} $row     The swap's undo record.
+	 * @param string                                                $warning What the admin should know, if anything.
+	 * @return array<string,mixed>
+	 */
+	private static function finished( array $report, \WP_Post $post, array $row, string $warning = '' ): array {
+		$report['revision_id']  = $row['revision'];
+		$report['revision_url'] = '';
+		if ( ! Migration_Undo::intact( $post->ID, $row ) ) {
+			Migration_Undo::forget( $row );
+			$report['revision_id'] = 0;
+			$warning               = __( 'This post was changed, but another plugin removed or altered the copy saved before the swap, so it can’t be changed back from here. Review the post.', 'showfm' );
+		} elseif ( wp_revisions_enabled( $post ) ) {
+			// WordPress opens its revision screen only where revisions are on for this post.
+			// The plugin's own Undo (see Migration_Undo) works everywhere.
+			$report['revision_url'] = admin_url( 'revision.php?revision=' . $row['revision'] );
+		}
+		$report['status']  = 'swapped';
+		$report['swapped'] = $row['embeds'];
+		unset( $report['warning'] );
+		if ( '' !== $warning ) {
+			$report['warning'] = $warning;
+		}
 		return $report;
 	}
+
 	/**
 	 * Compare the complete evidence, including fields that have disappeared.
 	 *

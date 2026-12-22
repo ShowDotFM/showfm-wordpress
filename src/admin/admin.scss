@@ -836,6 +836,15 @@ span.showfm-migrate__post:focus {
 	align-items: center;
 }
 
+// What the admin should know about a changed post: its save was cut short, or its copy has gone.
+.showfm-migrate__note {
+	display: block;
+	margin-top: 4px;
+	color: #8a6100;
+	font-size: 12px;
+	line-height: 1.5;
+}
+
 .showfm-migrate__undone {
 	color: $showfm-muted;
 
