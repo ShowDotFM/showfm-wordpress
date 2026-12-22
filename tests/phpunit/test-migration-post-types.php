@@ -393,7 +393,14 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 		$this->assertStringStartsWith( '<!-- wp:showfm/player ', Migration_Scanner::fresh( $episode )->post_content );
 
 		WP_CLI::$output = array();
-		$cli( array(), array( 'undo' => (string) $episode ) );
+		// As WP-CLI calls the command: it fills in the default of --format on every call.
+		$cli(
+			array(),
+			array(
+				'undo'   => (string) $episode,
+				'format' => 'table',
+			)
+		);
 		$this->assertSame( self::NOTES, Migration_Scanner::fresh( $episode )->post_content );
 		$this->assertSame( array( 'line', 'Post ' . $episode . ': changed back to the copy saved before the swap.' ), WP_CLI::$output[0] );
 		$this->assertSame( 'success', WP_CLI::$output[1][0] );
@@ -460,6 +467,13 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 				array(
 					'undo' => '12',
 					'yes'  => true,
+				),
+				'--undo on its own',
+			),
+			'as JSON'      => array(
+				array(
+					'undo'   => '12',
+					'format' => 'json',
 				),
 				'--undo on its own',
 			),

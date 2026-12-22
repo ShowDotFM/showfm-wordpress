@@ -256,7 +256,12 @@ final class Migration_Cli {
 	 * @param array<string,string|bool> $assoc_args Named arguments.
 	 */
 	private function undo( array $assoc_args ): void {
-		if ( array_diff( array_keys( $assoc_args ), array( 'undo', 'user', 'url' ) ) ) {
+		$others = array_diff_key( $assoc_args, array_flip( array( 'undo', 'user', 'url' ) ) );
+		// WP-CLI fills in the default of --format on every call, so "table" was not asked for.
+		if ( 'table' === ( $others['format'] ?? '' ) ) {
+			unset( $others['format'] );
+		}
+		if ( $others ) {
 			\WP_CLI::error( __( 'Use --undo on its own. It cannot be combined with a scan, a swap or --reset.', 'showfm' ) );
 			return;
 		}
