@@ -29,6 +29,12 @@ export const FIRST_ROWS = {
 /** Rows each "Show more" adds. */
 export const MORE_ROWS = 50;
 
+/** Post types named in full before the rest are counted: "… and 3 other post types". */
+export const NAMED_TYPES = 3;
+
+/** Above this many posts, the intro stops promising a scan of under a minute. */
+export const QUICK_SCAN = 5000;
+
 /**
  * A count with the site's digit grouping: 1,280.
  *
@@ -145,6 +151,8 @@ export function rowStatus( status ) {
 			return { label: __( 'Choose one', 'showfm' ), tone: 'warning' };
 		case 'swapped':
 			return { label: __( 'Swapped', 'showfm' ), tone: 'success' };
+		case 'undone':
+			return { label: __( 'Changed back', 'showfm' ), tone: 'muted' };
 		case 'already':
 			return { label: __( 'Nothing to do', 'showfm' ), tone: 'done' };
 		case 'review':
@@ -392,21 +400,156 @@ export function swapLine( swap ) {
 }
 
 /**
- * The intro's note beside Scan posts.
+ * The post types a scan covers, in a sentence: "Posts and Pages", or past four of them,
+ * "Posts, Pages, Episodes and 2 other post types". Empty when no type is covered.
  *
- * @param {number} posts Published posts and pages.
+ * @param {string[]} types Post type names, as the site labels them.
+ * @return {string} The list.
+ */
+export function typeList( types ) {
+	const names = ( types ?? [] ).filter( Boolean );
+	if ( names.length <= NAMED_TYPES + 1 ) {
+		return listNames( names );
+	}
+	const others = names.length - NAMED_TYPES;
+	return listNames( [
+		...names.slice( 0, NAMED_TYPES ),
+		sprintf(
+			/* translators: %s: number of post types, two or more. */
+			_n( '%s other post type', '%s other post types', others, 'showfm' ),
+			formatCount( others )
+		),
+	] );
+}
+
+/**
+ * The intro's note beside Scan posts: how much the scan checks, in which post types, and
+ * roughly how long that takes.
+ *
+ * @param {number}   posts Published posts of the types the scan covers.
+ * @param {string[]} types Those post types' names.
  * @return {string} Note.
  */
-export function scanNote( posts ) {
+export function scanNote( posts, types ) {
+	const list = typeList( types );
+	if ( ! list ) {
+		return __(
+			'No post types are included in the scan, so there is nothing to check.',
+			'showfm'
+		);
+	}
 	return sprintf(
-		/* translators: %s: number of posts and pages. */
+		/* translators: 1: what the scan checks, for example "Checks 1,280 published items in Posts, Pages and Episodes.", 2: how long that takes. */
+		_x( '%1$s %2$s', 'migrate: what is scanned, then how long', 'showfm' ),
+		sprintf(
+			/* translators: 1: number of published posts of every covered type, 2: the post types, for example "Posts, Pages and Episodes". */
+			_n(
+				'Checks %1$s published item in %2$s.',
+				'Checks %1$s published items in %2$s.',
+				posts,
+				'showfm'
+			),
+			formatCount( posts ),
+			list
+		),
+		posts > QUICK_SCAN
+			? __(
+					'That can take several minutes. You can stop and carry on later.',
+					'showfm'
+				)
+			: __( 'Usually takes under a minute.', 'showfm' )
+	);
+}
+
+/**
+ * The nothing-to-migrate text: what was checked, and that nothing was found.
+ *
+ * @param {number}   posts Published posts of the types the scan covered.
+ * @param {string[]} types Those post types' names.
+ * @return {string} Text.
+ */
+export function emptyText( posts, types ) {
+	const list = typeList( types );
+	if ( ! list ) {
+		return __(
+			'No post types are included in the scan, so there was nothing to check.',
+			'showfm'
+		);
+	}
+	return sprintf(
+		/* translators: 1: number of published posts of every covered type, 2: the post types, for example "Posts, Pages and Episodes". */
 		_n(
-			'Checks %s published post or page. Usually takes under a minute.',
-			'Checks %s published posts and pages. Usually takes under a minute.',
+			'We checked %1$s published item in %2$s and didn’t find embeds from other podcast hosts.',
+			'We checked %1$s published items in %2$s and didn’t find embeds from other podcast hosts.',
 			posts,
 			'showfm'
 		),
-		formatCount( posts )
+		formatCount( posts ),
+		list
+	);
+}
+
+/**
+ * The results banner's second sentence: that every change can be undone, and how many
+ * have been.
+ *
+ * @param {Object} swap The view's swap.
+ * @return {string} Text.
+ */
+export function undoNote( swap ) {
+	const saved = __(
+		'We saved a copy of each post first, so you can undo any change below unless the post has been edited since.',
+		'showfm'
+	);
+	if ( ! swap.undone ) {
+		return saved;
+	}
+	return sprintf(
+		/* translators: 1: "We saved a copy of each post first…", 2: how many posts were changed back. */
+		_x(
+			'%1$s %2$s',
+			'migrate: undo is available, then how many undone',
+			'showfm'
+		),
+		saved,
+		sprintf(
+			/* translators: %s: number of posts. */
+			_n(
+				'%s post has been changed back.',
+				'%s posts have been changed back.',
+				swap.undone,
+				'showfm'
+			),
+			formatCount( swap.undone )
+		)
+	);
+}
+
+/**
+ * The Undo button's full name, for a screen reader: which post it changes back.
+ *
+ * @param {string} title Post title.
+ * @return {string} Label.
+ */
+export function undoLabel( title ) {
+	return sprintf(
+		/* translators: %s: post title. */
+		__( 'Undo the change to “%s”', 'showfm' ),
+		title
+	);
+}
+
+/**
+ * What is read out when a post has been changed back.
+ *
+ * @param {string} title Post title.
+ * @return {string} Text.
+ */
+export function undoneText( title ) {
+	return sprintf(
+		/* translators: %s: post title. */
+		__( '“%s” is back as it was before the swap.', 'showfm' ),
+		title
 	);
 }
 
@@ -454,6 +597,8 @@ export function problemAction( reason ) {
 		case 'swapped':
 		case 'confirm':
 		case 'unreleased':
+		case 'edited':
+		case 'no_copy':
 			return '';
 		default:
 			return 'retry';

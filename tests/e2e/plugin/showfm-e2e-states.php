@@ -346,10 +346,56 @@ add_filter(
 );
 
 /**
+ * While a Migrate test has set `showfm_e2e_episodes`, the site has an episode post type
+ * registered the way a podcast plugin registers one: public, with the editor and without
+ * revisions. Other tests never see it.
+ */
+add_action(
+	'init',
+	static function () {
+		if ( ! get_option( 'showfm_e2e_episodes' ) ) {
+			return;
+		}
+		register_post_type(
+			'podcast',
+			array(
+				'labels'       => array(
+					'name'          => 'Episodes',
+					'singular_name' => 'Episode',
+				),
+				'public'       => true,
+				'show_in_rest' => true,
+				'supports'     => array( 'title', 'editor', 'excerpt', 'thumbnail', 'comments', 'author', 'custom-fields' ),
+			)
+		);
+	}
+);
+
+/**
+ * Stands in for that plugin's automatic player: an episode with an `audio_file` field gets
+ * a player above its content, unless `ssp_show_media_player_in_content` says not to.
+ */
+add_filter(
+	'the_content',
+	static function ( $content ) {
+		$post = get_post();
+		if ( ! get_option( 'showfm_e2e_episodes' ) || ! $post instanceof WP_Post || '' === (string) get_post_meta( $post->ID, 'audio_file', true ) ) {
+			return $content;
+		}
+		if ( ! apply_filters( 'ssp_show_media_player_in_content', true, $post, $content ) ) {
+			return $content;
+		}
+		return '<div class="showfm-e2e-old-player">Old plugin player</div>' . $content;
+	}
+);
+
+/**
  * Sets up a Migrate test. `reset` clears any migration; `catalogue` (`up`, `down` or '')
  * sets how the episode lists are answered; `posts` adds two posts with old players: a
  * PowerPress shortcode that matches by its audio file, and a Buzzsprout embed whose title
- * and date match two episodes, so it needs a pick.
+ * and date match two episodes, so it needs a pick. `episodes` registers the episode post
+ * type from the next request on and adds one episode whose only player is the automatic
+ * one, from its `audio_file` field; without it the type and its episodes are removed.
  *
  * @param WP_REST_Request $request Request.
  */
@@ -362,8 +408,43 @@ function showfm_e2e_set_migrate( WP_REST_Request $request ) {
 		delete_option( \ShowFM\Api_Client::RATE_LIMIT_OPTION );
 	}
 	update_option( 'showfm_e2e_catalogue', (string) $request->get_param( 'catalogue' ), false );
+	$episodes = array();
+	if ( (bool) get_option( 'showfm_e2e_episodes' ) !== (bool) $request->get_param( 'episodes' ) ) {
+		// The episode type's permalinks come, or go, when the next request rebuilds the rules.
+		delete_option( 'rewrite_rules' );
+	}
+	foreach ( get_posts(
+		array(
+			'post_type'   => 'podcast',
+			'post_status' => 'any',
+			'numberposts' => -1,
+			'fields'      => 'ids',
+		)
+	) as $old ) {
+		wp_delete_post( $old, true );
+	}
+	if ( $request->get_param( 'episodes' ) ) {
+		update_option( 'showfm_e2e_episodes', 1 );
+		$episode = wp_insert_post(
+			array(
+				'post_type'     => 'podcast',
+				'post_title'    => 'Episode one: the starter',
+				'post_status'   => 'publish',
+				'post_date'     => '2026-04-16 09:00:00',
+				'post_date_gmt' => '2026-04-16 09:00:00',
+				'post_content'  => "<!-- wp:paragraph -->\n<p>Starter, flour and patience.</p>\n<!-- /wp:paragraph -->",
+			)
+		);
+		update_post_meta( $episode, 'audio_file', 'https://media.example/welcome.mp3' );
+		$episodes[] = $episode;
+	} else {
+		delete_option( 'showfm_e2e_episodes' );
+	}
 	if ( ! $request->get_param( 'posts' ) ) {
-		return array( 'posts' => array() );
+		return array(
+			'posts'    => array(),
+			'episodes' => $episodes,
+		);
 	}
 	$posts = array(
 		array( 'We’re launching a podcast', '2026-04-16 09:00:00', '<!-- wp:shortcode -->' . "\n" . '[powerpress url="https://media.example/welcome.mp3"]' . "\n" . '<!-- /wp:shortcode -->' ),
@@ -384,5 +465,8 @@ function showfm_e2e_set_migrate( WP_REST_Request $request ) {
 		clean_post_cache( $id );
 		$ids[] = $id;
 	}
-	return array( 'posts' => $ids );
+	return array(
+		'posts'    => $ids,
+		'episodes' => $episodes,
+	);
 }
