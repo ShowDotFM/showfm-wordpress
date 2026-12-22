@@ -29,9 +29,8 @@ final class Migration_Scanner {
 		if ( ! $types ) {
 			return 0;
 		}
-		$in = Migration_Post_Types::placeholders( $types );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Bounded keyset scan, no cacheable query result. $in is one %s per post type.
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(ID) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ($in)", $types ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Bounded keyset scan, no cacheable query result. The list is one %s per post type.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(ID) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ')', $types ) );
 	}
 
 	/**
@@ -48,9 +47,8 @@ final class Migration_Scanner {
 		if ( ! $types ) {
 			return array();
 		}
-		$in = Migration_Post_Types::placeholders( $types );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Keyset pagination avoids a growing OFFSET or full post cache. $in is one %s per post type.
-		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND ID <= %d AND (%d = 0 OR ID = %d) AND post_status = 'publish' AND post_type IN ($in) ORDER BY ID LIMIT %d", array_merge( array( $after, $upper, $post_id, $post_id ), $types, array( self::BATCH_SIZE ) ) ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Keyset pagination avoids a growing OFFSET or full post cache. The list is one %s per post type.
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND ID <= %d AND (%d = 0 OR ID = %d) AND post_status = 'publish' AND post_type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ') ORDER BY ID LIMIT %d', array_merge( array( $after, $upper, $post_id, $post_id ), $types, array( self::BATCH_SIZE ) ) ) );
 		return array_map( 'intval', $ids );
 	}
 

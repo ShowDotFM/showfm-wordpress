@@ -64,16 +64,6 @@ final class Migration_Post_Types {
 	}
 
 	/**
-	 * One `%s` placeholder per type, for an `IN (…)` list in `$wpdb->prepare()`. The caller
-	 * checks the list isn't empty first.
-	 *
-	 * @param string[] $types Post type names.
-	 */
-	public static function placeholders( array $types ): string {
-		return implode( ',', array_fill( 0, count( $types ), '%s' ) );
-	}
-
-	/**
 	 * The types' names as WordPress shows them ("Posts", "Pages"), for the Migrate tab. A
 	 * type that is no longer registered shows its key.
 	 *

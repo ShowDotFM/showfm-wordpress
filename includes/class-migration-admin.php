@@ -1023,9 +1023,8 @@ final class Migration_Admin {
 			return 0;
 		}
 		$after = min( $after, $upper );
-		$in    = Migration_Post_Types::placeholders( $types );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Live progress count, same filter as Migration_Scanner::ids(). $in is one %s per post type.
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE ID <= %d AND (%d = 0 OR ID = %d) AND post_status = 'publish' AND post_type IN ($in)", array_merge( array( $after, $post_id, $post_id ), $types ) ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Live progress count, same filter as Migration_Scanner::ids(). The list is one %s per post type.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE ID <= %d AND (%d = 0 OR ID = %d) AND post_status = 'publish' AND post_type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ')', array_merge( array( $after, $post_id, $post_id ), $types ) ) );
 	}
 
 	/**

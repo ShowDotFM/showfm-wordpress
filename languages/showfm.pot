@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T12:05:26+00:00\n"
+"POT-Creation-Date: 2026-12-22T12:29:40+00:00\n"
 "Project-Id-Version: show.fm Podcast Player 1.0.4\n"
 "Report-Msgid-Bugs-To: https://github.com/ShowDotFM/showfm-wordpress/issues\n"
 "X-Domain: showfm\n"
@@ -656,16 +656,16 @@ msgctxt "migration report date"
 msgid "j M Y"
 msgstr ""
 
-#: includes/class-migration-admin.php:1095
+#: includes/class-migration-admin.php:1094
 msgid "The scan changed in another tab or by another admin. This is the latest."
 msgstr ""
 
-#: includes/class-migration-admin.php:1100
+#: includes/class-migration-admin.php:1099
 #: includes/class-migrator.php:181
 msgid "This site reconnected to show.fm after the scan. Scan again before swapping."
 msgstr ""
 
-#: includes/class-migration-admin.php:1110
+#: includes/class-migration-admin.php:1109
 msgid "Another admin"
 msgstr ""
 
@@ -775,12 +775,12 @@ msgstr ""
 msgid "The content could not be scanned safely. Review the malformed or oversized embed markup."
 msgstr ""
 
-#: includes/class-migration-scanner.php:100
+#: includes/class-migration-scanner.php:98
 msgid "Matching failed safely. Check the content encoding and PHP regular expression limits."
 msgstr ""
 
 #. translators: %s: post type name, for example "podcast".
-#: includes/class-migration-scanner.php:120
+#: includes/class-migration-scanner.php:118
 #, php-format
 msgid "This post’s type (%s) is no longer registered, so it couldn’t be checked. Activate the plugin that adds it, then scan again."
 msgstr ""
