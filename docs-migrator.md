@@ -194,10 +194,12 @@ edit. It wasn’t changed." Taking the edit out again makes Undo work. The recor
 the post, not to a scan, so Undo still works after a new scan has replaced the report.
 
 Several swaps of one post undo one at a time, latest first, back to the post as it was
-before the first of them. Each swap keeps the earlier records that form an unbroken chain
-back from the content the post holds now: the latest wrote what the post holds, the one
-before it wrote what the latest replaced, and so on. A record outside that chain can never
-be undone, because the post was edited in between, so a later swap removes it.
+before the first of them. Each swap keeps the earlier records that lead back from the
+content the post holds now: one wrote what the post holds, another wrote what that one
+replaced, and so on. A record that is not on that chain can never be undone, because the
+post was edited in between, so a later swap removes it. If the post was put back to exactly
+what an earlier swap wrote, by some means other than Undo, that swap's record is still on
+the chain: it is kept, and Undo still reaches the original.
 
 Undo refuses a post in the Trash, as WordPress refuses to edit one: "This post is in the
 Trash, so it wasn’t changed. Restore it, then undo." Nothing is written and no save

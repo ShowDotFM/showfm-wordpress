@@ -74,12 +74,13 @@ final class Migration_Undo {
 	 * Records the saved copy and the content the swap is about to write. Call it before the
 	 * write, so a swapped post always has its record.
 	 *
-	 * Earlier records are kept while they form an unbroken chain back from the content the
-	 * post holds now: the latest wrote what the post holds, the one before it wrote what the
-	 * latest replaced, and so on. That chain is what Undo walks back, one swap at a time, to
-	 * the post as it was before any of them. A record outside the chain can never be undone
-	 * (the post was edited in between), so it goes, and so does its copy where WordPress
-	 * would never show it.
+	 * Earlier records are kept where they lead back from the content the post holds now:
+	 * one wrote what the post holds, another wrote what that one replaced, and so on. That
+	 * chain is what Undo walks back, one swap at a time, to the post as it was before any of
+	 * them. A record that is not on it can never be undone, so it goes, and so does its
+	 * copy where WordPress would never show it. The walk goes on past such a record: if the
+	 * post was put back to what an earlier swap wrote, by some means other than Undo, that
+	 * swap's record still leads to the original and is kept.
 	 *
 	 * @param \WP_Post $post     The post as it is now, before the swap.
 	 * @param int      $revision The revision row holding the exact copy.
@@ -91,13 +92,11 @@ final class Migration_Undo {
 	public static function record( \WP_Post $post, int $revision, string $content, string $scan = '', array $embeds = array() ): ?array {
 		$before = hash( 'sha256', $post->post_content );
 		$expect = $before;
-		$broken = false;
 		foreach ( array_reverse( self::rows( $post->ID ) ) as $row ) {
-			if ( ! $broken && hash_equals( $row['after'], $expect ) ) {
+			if ( hash_equals( $row['after'], $expect ) ) {
 				$expect = $row['before'];
 				continue;
 			}
-			$broken = true;
 			self::forget( $row );
 			self::discard( $post, $row['revision'] );
 		}

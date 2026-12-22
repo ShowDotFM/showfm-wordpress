@@ -991,6 +991,52 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->copies( $episode ) );
 	}
 
+	public function test_a_third_swap_after_the_post_was_put_back_without_undo_still_undoes_to_the_original_bytes(): void {
+		$this->register_types();
+		$episode = $this->entry( 'podcast', self::NOTES, array( 'enclosure' => self::AUDIO . "\n123\naudio/mpeg" ) );
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+		$once = Migration_Scanner::fresh( $episode )->post_content;
+		add_post_meta( $episode, 'audio_file', self::AUDIO2 );
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+		$this->assertCount( 2, $this->copies( $episode ) );
+
+		// The post goes back to exactly what the first swap wrote, by some means other than
+		// Undo: an import, a restored backup, an editor pasting the earlier content.
+		$this->store( $episode, $once );
+		delete_post_meta( $episode, 'audio_file' );
+		add_post_meta( $episode, 'enclosure', self::AUDIO3 . "\n123\naudio/mpeg" );
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+		$this->assertSame( 2, substr_count( Migration_Scanner::fresh( $episode )->post_content, '<!-- wp:showfm/player ' ) );
+
+		$this->assertCount( 2, get_post_meta( $episode, Migration_Undo::META, false ), 'The second swap’s record goes; the first is still on the way back to the original.' );
+		$this->assertCount( 2, $this->copies( $episode ), 'The copy of the original is kept.' );
+
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertSame( $once, Migration_Scanner::fresh( $episode )->post_content );
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertSame( self::NOTES, Migration_Scanner::fresh( $episode )->post_content, 'Back to the original, byte for byte.' );
+		$this->assertSame( 'showfm_undo_missing', $this->engine->undo( $episode )->get_error_code() );
+		$this->assertSame( array(), $this->copies( $episode ) );
+	}
+
+	public function test_an_edit_after_two_swaps_drops_both_records_at_the_next_swap(): void {
+		$this->register_types();
+		$episode = $this->entry( 'podcast', 'Notes', array( 'enclosure' => self::AUDIO . "\n123\naudio/mpeg" ) );
+		Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) );
+		add_post_meta( $episode, 'audio_file', self::AUDIO2 );
+		Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) );
+		$edited = Migration_Scanner::fresh( $episode )->post_content . "\n\nA correction.";
+		$this->store( $episode, $edited );
+		add_post_meta( $episode, 'enclosure', self::AUDIO3 . "\n123\naudio/mpeg" );
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+
+		$this->assertCount( 1, get_post_meta( $episode, Migration_Undo::META, false ), 'Neither swap before the edit can be undone any more.' );
+		$this->assertCount( 1, $this->copies( $episode ) );
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertSame( $edited, Migration_Scanner::fresh( $episode )->post_content, 'Undo stops at the edit and keeps it.' );
+		$this->assertSame( 'showfm_undo_missing', $this->engine->undo( $episode )->get_error_code() );
+	}
+
 	public function test_an_edit_in_the_middle_of_three_swaps_drops_only_the_records_before_it(): void {
 		$this->register_types();
 		$episode = $this->entry( 'podcast', 'Notes', array( 'enclosure' => self::AUDIO . "\n123\naudio/mpeg" ) );
