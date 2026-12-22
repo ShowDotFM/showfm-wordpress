@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T13:47:48+00:00\n"
+"POT-Creation-Date: 2026-12-22T14:23:10+00:00\n"
 "Project-Id-Version: show.fm Podcast Player 1.0.4\n"
 "Report-Msgid-Bugs-To: https://github.com/ShowDotFM/showfm-wordpress/issues\n"
 "X-Domain: showfm\n"
@@ -796,8 +796,8 @@ msgid "Another migration request is active. Resume when it finishes."
 msgstr ""
 
 #: includes/class-migration-swap.php:33
-#: includes/class-migration-undo.php:177
-#: includes/class-migration-undo.php:184
+#: includes/class-migration-undo.php:176
+#: includes/class-migration-undo.php:183
 msgid "Use a site administrator who can edit this post."
 msgstr ""
 
@@ -863,23 +863,23 @@ msgstr ""
 msgid "This post was changed, but another plugin removed or altered the copy saved before the swap, so it can’t be changed back from here. Review the post."
 msgstr ""
 
-#: includes/class-migration-undo.php:181
+#: includes/class-migration-undo.php:180
 msgid "This post no longer exists, or its post type is no longer registered, so it can’t be changed back."
 msgstr ""
 
-#: includes/class-migration-undo.php:189
+#: includes/class-migration-undo.php:188
 msgid "This post is in the Trash, so it wasn’t changed. Restore it, then undo."
 msgstr ""
 
-#: includes/class-migration-undo.php:193
+#: includes/class-migration-undo.php:192
 msgid "This post has no copy saved by a swap, so there is nothing to undo."
 msgstr ""
 
-#: includes/class-migration-undo.php:208
+#: includes/class-migration-undo.php:207
 msgid "The copy saved before the swap no longer exists, so this post can’t be changed back. Nothing was changed."
 msgstr ""
 
-#: includes/class-migration-undo.php:258
+#: includes/class-migration-undo.php:257
 msgid "This post was edited after the swap, so undoing would overwrite that edit. It wasn’t changed."
 msgstr ""
 
