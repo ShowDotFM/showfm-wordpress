@@ -1026,7 +1026,8 @@ class Test_Embeds extends WP_UnitTestCase {
 			foreach ( array( array( 'postId' => $post_id ), array( 'showfm/episode' => self::ID ) ) as $context ) {
 				// Call the real WP_Block::render path, including core's binding replacement.
 				$block = new WP_Block( $parsed, $context );
-				$html  = $block->render();
+				// WordPress writes an apostrophe as &#039; or, from 7.2, as &#39;.
+				$html = str_replace( '&#39;', '&#039;', $block->render() );
 				$this->assertStringContainsString( '>' . $expected . '</' . $tag . '>', $html );
 				$this->assertSame( $title, html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ) );
 				$this->assertStringNotContainsString( '&amp;amp;', $html );
