@@ -80,16 +80,28 @@ final class Migration_Detectors {
 				}
 			}
 		}
+		// An episode of Seriously Simple Podcasting carries that plugin's own copy of its audio
+		// file in `enclosure`, so that copy is its player, not PowerPress's.
+		$covered = Migration_Legacy::covered( $post );
+		$episode = Migration_Legacy::episode( $post );
+		$files   = array();
+		foreach ( $episode ? Migration_Scanner::meta( $post->ID, 'audio_file' ) : array() as $value ) {
+			$files[] = Migration_Url::normalise( is_string( $value ) ? (string) strtok( $value, "\r\n" ) : '' );
+		}
 		foreach ( array(
 			'enclosure'  => 'powerpress',
 			'audio_file' => 'ssp',
 		) as $key => $host ) {
-			$covered   = Migration_Legacy::coverage( $post, $host );
 			$placement = Migration_Legacy::placement( $host );
 			foreach ( Migration_Scanner::meta( $post->ID, $key ) as $value ) {
 				$url    = is_string( $value ) ? (string) strtok( $value, "\r\n" ) : '';
 				$normal = Migration_Url::normalise( $url );
-				if ( null === $normal || in_array( Migration_Url::fingerprint( $normal ), $covered, true ) ) {
+				if ( null === $normal || in_array( Migration_Url::fingerprint( $normal ), $covered, true ) || ( 'enclosure' === $key && in_array( $normal, $files, true ) ) ) {
+					continue;
+				}
+				// Where the old plugin shows no player in the content, there is none to swap.
+				$audience = Migration_Legacy::audience( $host, $post, $value );
+				if ( 'none' === $audience ) {
 					continue;
 				}
 				$duplicate = false;
@@ -102,7 +114,7 @@ final class Migration_Detectors {
 					// No bytes to replace: the block goes where the old plugin showed its
 					// player. The placement is evidence, so a changed setting makes the
 					// report stale rather than moving the block unreviewed.
-					$items[] = self::hints( $post ) + array(
+					$found = self::hints( $post ) + array(
 						'host'      => $host,
 						'source'    => $key,
 						'offset'    => 'above' === $placement ? 0 : strlen( $content ),
@@ -110,6 +122,12 @@ final class Migration_Detectors {
 						'audio_url' => $url,
 						'placement' => $placement,
 					);
+					if ( 'members' === $audience ) {
+						// The old player is for signed-in members; a block would be public.
+						// It is listed for a manual check and never swapped.
+						$found['members_only'] = true;
+					}
+					$items[] = $found;
 				}
 			}
 		}

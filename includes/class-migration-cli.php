@@ -360,6 +360,10 @@ final class Migration_Cli {
 			// The same words as the Migrate tab's report; JSON keeps the engine's values.
 			$labels = Migration_Admin::labels( $report, $item );
 			\WP_CLI::line( implode( "\t", array_map( array( self::class, 'terminal' ), array( $report['post_id'], $item['embed'], $labels['host'], $labels['status'], $labels['method'], implode( ',', array_column( $item['candidates'], 'id' ) ), $report['revision_id'] ? $report['revision_id'] : '-' ) ) ) );
+			if ( 'members_only' === $item['status'] && ! isset( $report['error'] ) ) {
+				// Why this one is left for a manual check.
+				\WP_CLI::warning( self::terminal( $report['post_id'] . ': ' . Migration_Admin::reason( $report, $item ) ) );
+			}
 		}
 		if ( isset( $report['error'] ) ) {
 			\WP_CLI::warning( self::terminal( $report['error'] ) );

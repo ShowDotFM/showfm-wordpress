@@ -815,6 +815,8 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 	}
 
 	public function test_seriously_simple_podcasting_above_is_its_default_and_puts_the_block_first(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		$post = $this->entry( 'post', 'Before', array( 'audio_file' => self::AUDIO ) );
 		foreach ( array( null, 'above', 'somewhere' ) as $setting ) {
 			if ( null === $setting ) {
@@ -837,6 +839,8 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 	}
 
 	public function test_seriously_simple_podcasting_below_puts_the_block_last(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		update_option( 'ss_podcasting_player_content_location', 'below' );
 		$post = $this->entry( 'post', 'Before', array( 'audio_file' => self::AUDIO ) );
 		$item = Migration_Detectors::detect( get_post( $post ) )[0];
@@ -861,6 +865,8 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 			}
 			$this->assertSame( 'below', Migration_Legacy::placement( 'powerpress' ), wp_json_encode( $general ) );
 		}
+		// PowerPress as installed: no saved settings, so its player is on, below the content.
+		delete_option( 'powerpress_general' );
 		$episode = $this->entry( 'podcast', 'Before', array( 'enclosure' => self::AUDIO . "\n123\naudio/mpeg" ) );
 		$item    = Migration_Detectors::detect( get_post( $episode ) )[0];
 		$this->assertSame( 'below', $item['placement'] );
@@ -894,6 +900,8 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 	}
 
 	public function test_two_metadata_only_players_on_the_same_side_keep_their_order(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		$meta = array(
 			'enclosure'  => self::AUDIO . "\n123\naudio/mpeg",
 			'audio_file' => self::AUDIO2,
@@ -916,6 +924,8 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 	}
 
 	public function test_a_position_changed_after_the_scan_makes_the_report_stale(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		$post   = $this->entry( 'post', 'Before', array( 'audio_file' => self::AUDIO ) );
 		$report = $this->report( $post );
 		$this->assertSame( 'above', $report['evidence'][0]['placement'], 'The placement is part of the evidence.' );
@@ -930,6 +940,8 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 	}
 
 	public function test_a_block_placed_above_goes_before_a_player_that_starts_the_content(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		$embed = '[powerpress url="' . self::AUDIO . '"]';
 		$post  = $this->entry( 'post', $embed . 'Notes', array( 'audio_file' => self::AUDIO2 ) );
 
@@ -1249,6 +1261,306 @@ class Test_Migration_Post_Types extends WP_UnitTestCase {
 		wp_untrash_post( $episode );
 		$this->assertNotWPError( $this->engine->undo( $episode ) );
 		$this->assertSame( 'Notes', Migration_Scanner::fresh( $episode )->post_content );
+	}
+
+	public function test_an_episode_saved_by_seriously_simple_podcasting_is_one_player_of_that_plugin(): void {
+		$this->register_types();
+		// That plugin saves the audio file twice: in its own field, and as an enclosure.
+		$episode = $this->entry(
+			'podcast',
+			self::NOTES,
+			array(
+				'audio_file' => self::AUDIO,
+				'enclosure'  => self::AUDIO . "\n0\naudio/mpeg\n",
+			)
+		);
+
+		$items = Migration_Detectors::detect( get_post( $episode ) );
+		$this->assertCount( 1, $items, 'One player, not one for each field.' );
+		$this->assertSame( 'ssp', $items[0]['host'] );
+		$this->assertSame( 'audio_file', $items[0]['source'] );
+		$this->assertSame( 'above', $items[0]['placement'], 'Placed by its own setting, not PowerPress’s.' );
+
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $episode ) )['status'] );
+		$this->assertSame( 1, substr_count( Migration_Scanner::fresh( $episode )->post_content, '<!-- wp:showfm/player ' ) );
+		$this->assertStringNotContainsString( 'legacy-ssp-player', $this->rendered( $episode ), 'Its own player is off for this post.' );
+		$this->assertSame( 1, $this->powerpress_setting( $episode )['disable_appearance'] ?? 0, 'So is PowerPress’s, if that plugin is active too and plays the same file.' );
+		$this->assertSame( array( 'showfm' ), array_column( Migration_Detectors::detect( get_post( $episode ) ), 'host' ), 'A new scan finds nothing left to swap.' );
+
+		$this->assertNotWPError( $this->engine->undo( $episode ) );
+		$this->assertSame( self::NOTES, Migration_Scanner::fresh( $episode )->post_content );
+		$this->assertStringContainsString( 'legacy-ssp-player', $this->rendered( $episode ) );
+		$this->assertSame( array(), $this->powerpress_setting( $episode ) );
+	}
+
+	/**
+	 * @dataProvider seriously_simple_podcasting_locations
+	 *
+	 * @param mixed $locations The stored `ss_podcasting_player_locations`, or null for none.
+	 * @param bool  $shown     Whether that plugin shows its player in the content.
+	 */
+	public function test_seriously_simple_podcasting_without_the_content_location_has_no_player_to_swap( $locations, bool $shown ): void {
+		$this->register_types();
+		if ( null !== $locations ) {
+			update_option( 'ss_podcasting_player_locations', $locations );
+		}
+		$episode = $this->entry(
+			'podcast',
+			self::NOTES,
+			array(
+				'audio_file' => self::AUDIO,
+				'enclosure'  => self::AUDIO . "\n0\naudio/mpeg\n",
+			)
+		);
+
+		$this->assertCount( $shown ? 1 : 0, Migration_Detectors::detect( get_post( $episode ) ) );
+		$this->assertSame( $shown ? 'all' : 'none', Migration_Legacy::audience( 'ssp', get_post( $episode ), self::AUDIO ) );
+
+		$state = $this->scan();
+		$this->assertSame( $shown ? array( $episode ) : array(), $this->reported( $state['run'] ), 'Where no player was shown, none is reported, and its enclosure copy is not PowerPress’s either.' );
+	}
+
+	/**
+	 * @return array<string,array{0:mixed,1:bool}>
+	 */
+	public function seriously_simple_podcasting_locations(): array {
+		return array(
+			'never saved'                => array( null, true ),
+			'full content'               => array( array( 'content' ), true ),
+			'full content, as text'      => array( 'content', true ),
+			'full content and excerpt'   => array( array( 'excerpt', 'content' ), true ),
+			'nothing ticked'             => array( array(), false ),
+			'nothing ticked, as text'    => array( '', false ),
+			'excerpt only'               => array( array( 'excerpt' ), false ),
+			'excerpt and oEmbed excerpt' => array( array( 'excerpt', 'excerpt_embed' ), false ),
+		);
+	}
+
+	public function test_a_seriously_simple_podcasting_player_for_members_only_is_listed_for_a_check_by_hand_and_never_swapped(): void {
+		$this->register_types();
+		update_option( 'ss_podcasting_player_content_visibility', 'membersonly' );
+		$episode = $this->entry(
+			'podcast',
+			self::NOTES,
+			array(
+				'audio_file' => self::AUDIO,
+				'enclosure'  => self::AUDIO . "\n0\naudio/mpeg\n",
+			)
+		);
+		$this->assertSame( 'members', Migration_Legacy::audience( 'ssp', get_post( $episode ), self::AUDIO ) );
+
+		$this->catalogue();
+		$view = $this->scan_until( 'report' );
+		$run  = $view['run'];
+		$this->assertSame( 0, $view['report']['counts']['ready'], 'A matching episode doesn’t make it ready.' );
+		$this->assertSame( 1, $view['report']['counts']['review'] );
+		$this->assertSame( 0, $view['report']['swap']['posts'] );
+		$row = $this->rows( $run, 'review' )['rows'][0];
+		$this->assertSame( $episode, $row['post']['id'] );
+		$this->assertSame( 'Seriously Simple Podcasting', $row['host'] );
+		$this->assertSame( 'Seriously Simple Podcasting shows this player to signed-in members only. A show.fm Player would show to everyone, so this post was left as it is. Add a player by hand if you want one.', $row['reason'] );
+
+		$report = Migration_Store::get( $run, $episode );
+		$this->assertSame( 'members_only', $report['items'][0]['status'] );
+		$this->assertSame( 'scanned', Migration_Swap::apply( Plugin::connection(), $report )['status'], 'Nothing to swap.' );
+		$this->assertSame( 'showfm_invalid_choice', Migration_Swap::apply( Plugin::connection(), $report, array( 1 => self::HELLO ) )->get_error_code(), 'And it can’t be chosen.' );
+		$this->assertSame( self::NOTES, Migration_Scanner::fresh( $episode )->post_content );
+		$this->assertSame( array(), $this->copies( $episode ) );
+
+		// A setting changed after the scan makes the report stale, as a position does.
+		update_option( 'ss_podcasting_player_content_visibility', 'all' );
+		$this->assertSame( 'showfm_stale_report', Migration_Swap::apply( Plugin::connection(), $report )->get_error_code() );
+	}
+
+	public function test_wp_cli_says_why_a_members_only_player_is_left_for_a_check_by_hand(): void {
+		$this->register_types();
+		update_option( 'ss_podcasting_player_content_visibility', 'membersonly' );
+		$episode = $this->entry( 'podcast', self::NOTES, array( 'audio_file' => self::AUDIO ) );
+		$this->catalogue();
+		$cli = new Migration_Cli( $this->engine );
+
+		$cli(
+			array(),
+			array(
+				'dry-run' => true,
+				'post'    => (string) $episode,
+			)
+		);
+
+		$output = implode( "\n", array_column( WP_CLI::$output, 1 ) );
+		$this->assertStringContainsString( "\tSeriously Simple Podcasting\tCheck by hand\t", $output );
+		$this->assertStringContainsString( $episode . ': Seriously Simple Podcasting shows this player to signed-in members only.', $output );
+	}
+
+	public function test_the_audio_field_counts_only_on_a_post_type_seriously_simple_podcasting_uses_for_episodes(): void {
+		$this->register_types();
+		register_post_type(
+			'film',
+			array(
+				'public'   => true,
+				'supports' => array( 'title', 'editor' ),
+			)
+		);
+		$film = $this->entry( 'film', 'Notes', array( 'audio_file' => self::AUDIO ) );
+		$post = $this->entry( 'post', 'Notes', array( 'audio_file' => self::AUDIO ) );
+		$this->assertSame( array(), Migration_Detectors::detect( get_post( $film ) ), 'That plugin shows no player on a type it doesn’t use.' );
+		$this->assertSame( array(), Migration_Detectors::detect( get_post( $post ) ) );
+
+		update_option( 'ss_podcasting_use_post_types', array( 'film' ) );
+		$this->assertSame( 'ssp', Migration_Detectors::detect( get_post( $film ) )[0]['host'] );
+		$this->assertSame( array(), Migration_Detectors::detect( get_post( $post ) ) );
+		delete_option( 'ss_podcasting_use_post_types' );
+
+		// Its own filter adds types in code.
+		$add = static function ( $types ) {
+			$types[] = 'post';
+			return $types;
+		};
+		add_filter( 'ssp_podcast_post_types', $add );
+		$this->assertSame( 'ssp', Migration_Detectors::detect( get_post( $post ) )[0]['host'] );
+		remove_filter( 'ssp_podcast_post_types', $add );
+
+		// On a type it doesn't use, an enclosure is PowerPress's, as before.
+		add_post_meta( $film, 'enclosure', self::AUDIO . "\n123\naudio/mpeg" );
+		$items = Migration_Detectors::detect( get_post( $film ) );
+		$this->assertCount( 1, $items );
+		$this->assertSame( 'powerpress', $items[0]['host'] );
+	}
+
+	public function test_powerpress_running_on_its_defaults_is_quiet_on_a_migrated_post_too(): void {
+		// PowerPress as installed: nothing stored, so WordPress has no option to filter.
+		delete_option( 'powerpress_general' );
+		$post = $this->entry( 'post', 'Notes', array( 'enclosure' => self::AUDIO . "\n123\naudio/mpeg" ) );
+		// How PowerPress reads its settings while it filters the content.
+		$read = static function () {
+			return get_option( 'powerpress_general', array() );
+		};
+		add_filter( 'the_content', $read, PHP_INT_MAX );
+		$GLOBALS['post'] = get_post( $post );
+		$this->assertSame( array(), apply_filters( 'the_content', '' ), 'Its player shows until the post is migrated.' );
+
+		$this->assertSame( 'swapped', Migration_Swap::apply( Plugin::connection(), $this->report( $post ) )['status'] );
+		clean_post_cache( $post );
+		$GLOBALS['post'] = get_post( $post );
+
+		$this->assertSame( array( 'disable_appearance' => 1 ), apply_filters( 'the_content', '' ) );
+		remove_filter( 'the_content', $read, PHP_INT_MAX );
+		$this->assertFalse( get_option( 'powerpress_general' ), 'Outside the content, and for callers that ask for no array, nothing changes.' );
+		$this->assertFalse( get_option( 'powerpress_general', false ) );
+	}
+
+	/**
+	 * @dataProvider powerpress_settings
+	 *
+	 * @param array<string,mixed> $general  `powerpress_general`.
+	 * @param string              $audience What PowerPress shows in the content.
+	 */
+	public function test_powerpress_settings_that_show_no_player_leave_none_to_swap( array $general, string $audience ): void {
+		update_option( 'powerpress_general', $general );
+		// As PowerPress saves an episode: address, size, type and its serialised extras.
+		$value = self::AUDIO . "\n123\naudio/mpeg\n" . serialize( array( 'duration' => '00:12:30' ) );
+		$post  = $this->entry( 'post', 'Notes', array( 'enclosure' => $value ) );
+
+		$this->assertSame( $audience, Migration_Legacy::audience( 'powerpress', get_post( $post ), $value ) );
+		$items = Migration_Detectors::detect( get_post( $post ) );
+		$this->assertCount( 'none' === $audience ? 0 : 1, $items );
+		$this->assertSame( 'none' === $audience ? array() : array( $post ), $this->reported( $this->scan()['run'] ) );
+	}
+
+	/**
+	 * @return array<string,array{0:array<string,mixed>,1:string}>
+	 */
+	public function powerpress_settings(): array {
+		return array(
+			'defaults'                       => array( array(), 'all' ),
+			'below'                          => array( array( 'display_player' => 1 ), 'all' ),
+			'above, as text'                 => array( array( 'display_player' => '2' ), 'all' ),
+			'player and new window link'     => array( array( 'player_function' => 1 ), 'all' ),
+			'player only'                    => array( array( 'player_function' => 2 ), 'all' ),
+			'another feed’s player disabled' => array( array( 'disable_player' => array( 'other' => 1 ) ), 'all' ),
+			'premium on, default feed'       => array( array( 'premium_caps' => 1 ), 'all' ),
+			'display off'                    => array( array( 'display_player' => 0 ), 'none' ),
+			'display off, as text'           => array( array( 'display_player' => '0' ), 'none' ),
+			'appearance disabled'            => array( array( 'disable_appearance' => 1 ), 'none' ),
+			'player function disabled'       => array( array( 'player_function' => 0 ), 'none' ),
+			'new window link only'           => array( array( 'player_function' => 3 ), 'none' ),
+			'this feed’s player disabled'    => array( array( 'disable_player' => array( 'podcast' => 1 ) ), 'none' ),
+		);
+	}
+
+	public function test_a_powerpress_episode_saved_without_its_player_has_none_to_swap(): void {
+		$without = self::AUDIO . "\n123\naudio/mpeg\n" . serialize(
+			array(
+				'duration'  => '00:12:30',
+				'no_player' => 1,
+			)
+		);
+		$links   = self::AUDIO2 . "\n123\naudio/mpeg\n" . serialize(
+			array(
+				'duration' => '00:12:30',
+				'no_links' => 1,
+			)
+		);
+		$post    = $this->entry( 'post', 'Notes', array( 'enclosure' => $without ) );
+		$other   = $this->entry( 'post', 'Notes', array( 'enclosure' => $links ) );
+
+		$this->assertSame( 'none', Migration_Legacy::audience( 'powerpress', get_post( $post ), $without ) );
+		$this->assertSame( array(), Migration_Detectors::detect( get_post( $post ) ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $other ), $links ), 'Only the player tick counts, not the links one.' );
+		$this->assertCount( 1, Migration_Detectors::detect( get_post( $other ) ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $other ), self::AUDIO . "\n123\naudio/mpeg\n" . serialize( array( 'no_player' => 0 ) ) ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $other ), self::AUDIO . "\n123\naudio/mpeg\n" . serialize( array( 'no_player' => '' ) ) ) );
+		$this->assertSame( 'none', Migration_Legacy::audience( 'powerpress', get_post( $other ), self::AUDIO . "\n123\naudio/mpeg\n" . serialize( array( 'no_player' => '1' ) ) ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $other ), array( 'not' => 'text' ) ) );
+	}
+
+	public function test_powerpress_post_type_podcasting_can_leave_a_custom_type_out_or_make_it_members_only(): void {
+		$this->register_types();
+		register_post_type(
+			'film',
+			array(
+				'public'   => true,
+				'supports' => array( 'title', 'editor' ),
+			)
+		);
+		$value = self::AUDIO . "\n123\naudio/mpeg";
+		$film  = $this->entry( 'film', 'Notes', array( 'enclosure' => $value ) );
+		$post  = $this->entry( 'post', 'Notes', array( 'enclosure' => $value ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $film ), $value ) );
+
+		// The type's settings leave out the default feed: PowerPress shows no player there.
+		update_option( 'powerpress_general', array( 'posttype_podcasting' => 1 ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $film ), $value ), 'No settings for the type.' );
+		update_option( 'powerpress_posttype_film', array( 'other' => array( 'title' => 'Other' ) ) );
+		$this->assertSame( 'none', Migration_Legacy::audience( 'powerpress', get_post( $film ), $value ) );
+		$this->assertSame( array(), Migration_Detectors::detect( get_post( $film ) ) );
+		update_option( 'powerpress_posttype_post', array( 'other' => array( 'title' => 'Other' ) ) );
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $post ), $value ), 'Posts always keep the default feed.' );
+
+		// The type's default feed needs a capability, with premium content on.
+		update_option(
+			'powerpress_posttype_film',
+			array(
+				'podcast' => array(
+					'title'   => 'Main',
+					'premium' => 'read',
+				),
+			)
+		);
+		$this->assertSame( 'all', Migration_Legacy::audience( 'powerpress', get_post( $film ), $value ), 'Premium content is off.' );
+		update_option(
+			'powerpress_general',
+			array(
+				'posttype_podcasting' => 1,
+				'premium_caps'        => 1,
+			)
+		);
+		$this->assertSame( 'members', Migration_Legacy::audience( 'powerpress', get_post( $film ), $value ) );
+		$report = $this->report( $film );
+		$this->assertSame( 'members_only', $report['items'][0]['status'] );
+		$this->assertStringStartsWith( 'PowerPress shows this player to signed-in members only.', Migration_Admin::reason( $report, $report['items'][0] ) );
+		$this->assertSame( 'scanned', Migration_Swap::apply( Plugin::connection(), $report )['status'] );
+		$this->assertSame( 'Notes', Migration_Scanner::fresh( $film )->post_content );
 	}
 
 	/**

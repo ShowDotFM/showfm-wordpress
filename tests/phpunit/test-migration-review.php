@@ -261,6 +261,8 @@ class Test_Migration_Review extends WP_UnitTestCase {
 	}
 
 	public function test_metadata_order_private_snapshots_and_single_block_parse(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		$post = $this->post( 'Intro' );
 		update_post_meta( $post->ID, 'enclosure', 'https://media.example/a.mp3?secret=private' );
 		update_post_meta( $post->ID, 'audio_file', 'https://media.example/b.mp3?secret=other' );

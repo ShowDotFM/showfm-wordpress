@@ -435,7 +435,10 @@ function showfm_e2e_set_migrate( WP_REST_Request $request ) {
 				'post_content'  => "<!-- wp:paragraph -->\n<p>Starter, flour and patience.</p>\n<!-- /wp:paragraph -->",
 			)
 		);
+		// As that plugin saves an episode: the audio file in its own field, and again as an
+		// enclosure in WordPress's "address, size, type" form.
 		update_post_meta( $episode, 'audio_file', 'https://media.example/welcome.mp3' );
+		update_post_meta( $episode, 'enclosure', "https://media.example/welcome.mp3\n0\naudio/mpeg\n" );
 		$episodes[] = $episode;
 	} else {
 		delete_option( 'showfm_e2e_episodes' );

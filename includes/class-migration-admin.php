@@ -851,7 +851,7 @@ final class Migration_Admin {
 			$row['status'] = $report['status'];
 		}
 		if ( 'review' === $group ) {
-			$row['reason'] = 'ambiguous' === $report['status'] ? __( 'Two players share one block, so this post needs editing by hand.', 'showfm' ) : (string) ( $report['error'] ?? '' );
+			$row['reason'] = self::reason( $report, $item );
 		}
 		if ( 'choose' === $group ) {
 			$row['choice']     = (string) ( $choices[ $post_id ][ $item['embed'] ] ?? '' );
@@ -873,6 +873,23 @@ final class Migration_Admin {
 			$row['canChoose'] = 'scanned' === $report['status'];
 		}
 		return $row;
+	}
+
+	/**
+	 * Why an embed is under "Check by hand".
+	 *
+	 * @param array<string,mixed> $report Post report.
+	 * @param array<string,mixed> $item   Embed.
+	 */
+	public static function reason( array $report, array $item ): string {
+		if ( 'ambiguous' === $report['status'] ) {
+			return __( 'Two players share one block, so this post needs editing by hand.', 'showfm' );
+		}
+		if ( 'members_only' === ( $item['status'] ?? '' ) && ! isset( $report['error'] ) ) {
+			/* translators: %s: the old podcast plugin, for example "Seriously Simple Podcasting". */
+			return sprintf( __( '%s shows this player to signed-in members only. A show.fm Player would show to everyone, so this post was left as it is. Add a player by hand if you want one.', 'showfm' ), self::HOSTS[ $item['host'] ] ?? (string) $item['host'] );
+		}
+		return (string) ( $report['error'] ?? '' );
 	}
 
 	/**

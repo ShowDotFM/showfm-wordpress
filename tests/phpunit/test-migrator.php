@@ -137,6 +137,8 @@ class Test_Migrator extends WP_UnitTestCase {
 	}
 
 	public function test_metadata_only_and_default_shortcodes_are_deduplicated(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		$post = $this->post( 'Before' );
 		update_post_meta( $post->ID, 'audio_file', $this->episode()['audio_url'] );
 		$items = Migration_Detectors::detect( $post );
@@ -368,6 +370,8 @@ class Test_Migrator extends WP_UnitTestCase {
 	}
 
 	public function test_legacy_auto_players_are_suppressed_only_while_the_migrated_block_exists(): void {
+		// Seriously Simple Podcasting is set to use posts for episodes.
+		update_option( 'ss_podcasting_use_post_types', array( 'post' ) );
 		$post = $this->post( 'Hello' );
 		update_post_meta( $post->ID, 'audio_file', $this->episode()['audio_url'] );
 		$this->assertTrue( ShowFM\Migration_Legacy::ssp( true, $post ) );

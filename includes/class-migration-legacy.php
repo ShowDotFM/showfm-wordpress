@@ -17,6 +17,9 @@ final class Migration_Legacy {
 	public static function register(): void {
 		add_filter( 'ssp_show_media_player_in_content', array( self::class, 'ssp' ), 10, 2 );
 		add_filter( 'option_powerpress_general', array( self::class, 'powerpress' ) );
+		// PowerPress runs on its defaults until its settings are first saved. WordPress then
+		// has no stored option to filter, and asks this filter for the default instead.
+		add_filter( 'default_option_powerpress_general', array( self::class, 'powerpress' ) );
 	}
 
 	/**
@@ -28,7 +31,7 @@ final class Migration_Legacy {
 	 */
 	public static function ssp( $show, $post ) {
 		try {
-			return $post instanceof \WP_Post && self::replaced( $post, 'ssp', 'audio_file' ) ? false : $show;
+			return $post instanceof \WP_Post && self::replaced( $post, 'audio_file' ) ? false : $show;
 		} catch ( \RuntimeException $error ) {
 			return $show;
 		}
@@ -38,13 +41,14 @@ final class Migration_Legacy {
 	 * Disable PowerPress's automatic content insertion for migrated enclosures only.
 	 * Shortcodes, feeds, settings and unrelated posts keep their normal behaviour.
 	 *
-	 * @param mixed $settings PowerPress settings, or false if not installed.
+	 * @param mixed $settings PowerPress settings; or, where none are stored, the default the
+	 *                        caller asked for, which is an array when PowerPress asks.
 	 * @return mixed
 	 */
 	public static function powerpress( $settings ) {
 		global $post;
 		try {
-			if ( is_array( $settings ) && doing_filter( 'the_content' ) && ! is_feed() && $post instanceof \WP_Post && self::replaced( $post, 'powerpress', 'enclosure' ) ) {
+			if ( is_array( $settings ) && doing_filter( 'the_content' ) && ! is_feed() && $post instanceof \WP_Post && self::replaced( $post, 'enclosure' ) ) {
 				$settings['disable_appearance'] = 1;
 			}
 		} catch ( \RuntimeException $error ) {
@@ -75,17 +79,100 @@ final class Migration_Legacy {
 	}
 
 	/**
+	 * Whether the old plugin shows its automatic player in this post's content, and to whom:
+	 * `all`, `members` (signed-in members only) or `none`. Migrate offers a swap only for
+	 * `all`: it never adds a player where the old plugin showed none, and never puts a public
+	 * player where the old one was for members. Only local options and the metadata value are
+	 * read, and neither plugin needs to be active.
+	 *
+	 * Seriously Simple Podcasting shows it when the post's type is one of its episode types
+	 * (`podcast`, plus `ss_podcasting_use_post_types`), `ss_podcasting_player_locations`
+	 * includes `content` (its default), and, for `members`,
+	 * `ss_podcasting_player_content_visibility` is `membersonly`.
+	 *
+	 * PowerPress, from `powerpress_general`, shows none when `disable_appearance` is set,
+	 * `display_player` is neither 1 nor 2, `player_function` is 0 or 3 (links only), the
+	 * `podcast` feed is in `disable_player`, or the episode itself is saved with `no_player`.
+	 * With `posttype_podcasting`, a custom post type whose settings leave out the `podcast`
+	 * feed shows none, and one whose `podcast` feed has a `premium` capability, with
+	 * `premium_caps` on, is for members.
+	 *
+	 * @param string   $host  Legacy provider: `ssp` or `powerpress`.
+	 * @param \WP_Post $post  Post.
+	 * @param mixed    $value The metadata value: the audio file, or PowerPress's enclosure.
+	 */
+	public static function audience( string $host, \WP_Post $post, $value ): string {
+		if ( 'ssp' === $host ) {
+			if ( ! self::episode( $post ) || ! in_array( 'content', (array) get_option( 'ss_podcasting_player_locations', array( 'content' ) ), true ) ) {
+				return 'none';
+			}
+			return 'membersonly' === get_option( 'ss_podcasting_player_content_visibility', 'all' ) ? 'members' : 'all';
+		}
+		$general = get_option( 'powerpress_general', array() );
+		$general = is_array( $general ) ? $general : array();
+		$number  = static function ( string $key ) use ( $general ): int {
+			if ( ! isset( $general[ $key ] ) ) {
+				return 1;
+			}
+			return is_numeric( $general[ $key ] ) ? (int) $general[ $key ] : -1;
+		};
+		if ( ! empty( $general['disable_appearance'] ) || ! in_array( $number( 'display_player' ), array( 1, 2 ), true ) || in_array( $number( 'player_function' ), array( 0, 3 ), true ) ) {
+			return 'none';
+		}
+		if ( is_array( $general['disable_player'] ?? null ) && isset( $general['disable_player']['podcast'] ) ) {
+			return 'none';
+		}
+		// The episode's own "no player" tick sits in the serialised fourth line of the
+		// enclosure. It is read as text: metadata is never unserialised into objects here.
+		$extra = is_string( $value ) ? (string) ( explode( "\n", $value, 4 )[3] ?? '' ) : '';
+		if ( 1 === preg_match( '~s:9:"no_player";(?:i:-?[1-9]|b:1|d:[^0;]|s:[1-9]\d*:"(?!0";))~', $extra ) ) {
+			return 'none';
+		}
+		if ( ! empty( $general['posttype_podcasting'] ) && ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+			$feeds = get_option( 'powerpress_posttype_' . $post->post_type, array() );
+			if ( is_array( $feeds ) && $feeds ) {
+				if ( empty( $feeds['podcast'] ) ) {
+					return 'none';
+				}
+				if ( ! empty( $general['premium_caps'] ) && is_array( $feeds['podcast'] ) && ! empty( $feeds['podcast']['premium'] ) ) {
+					return 'members';
+				}
+			}
+		}
+		return 'all';
+	}
+
+	/**
+	 * Whether Seriously Simple Podcasting treats this post as an episode: its own `podcast`
+	 * type, or a type ticked in its settings. Its `ssp_podcast_post_types` filter is applied
+	 * as the plugin applies it, so types added in code count too.
+	 *
+	 * An episode's `enclosure` field is that plugin's own copy of the audio file, so
+	 * PowerPress is never credited with it.
+	 *
+	 * @param \WP_Post $post Post.
+	 */
+	public static function episode( \WP_Post $post ): bool {
+		$types   = get_option( 'ss_podcasting_use_post_types', array() );
+		$types   = is_array( $types ) ? $types : array();
+		$types[] = 'podcast';
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Seriously Simple Podcasting's own filter, applied as that plugin applies it.
+		$types = apply_filters( 'ssp_podcast_post_types', $types, true );
+		return is_array( $types ) && in_array( $post->post_type, $types, true );
+	}
+
+	/**
 	 * All current metadata URLs must be covered. An unmatched player is never suppressed.
 	 *
 	 * @param \WP_Post $post Content post.
-	 * @param string   $host Legacy provider.
 	 * @param string   $key  Metadata key.
 	 */
-	private static function replaced( \WP_Post $post, string $host, string $key ): bool {
+	private static function replaced( \WP_Post $post, string $key ): bool {
 		if ( ! Migration_Scanner::already( $post->post_content ) ) {
 			return false;
 		}
-		$urls = self::coverage( $post, $host );
+		// Either plugin's player for an audio file the post's block already replaces.
+		$urls = self::covered( $post );
 		$meta = get_post_meta( $post->ID, $key, false );
 		if ( ! $meta ) {
 			return false;
@@ -97,6 +184,18 @@ final class Migration_Legacy {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * The audio files this post's migrated blocks replace, whichever plugin played them: an
+	 * episode's file is in both plugins' fields where both have been used, and one block
+	 * stands for both players.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return string[]
+	 */
+	public static function covered( \WP_Post $post ): array {
+		return array_merge( self::coverage( $post, 'ssp' ), self::coverage( $post, 'powerpress' ) );
 	}
 
 	/**
