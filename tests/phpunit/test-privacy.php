@@ -58,7 +58,7 @@ class Test_Privacy extends WP_UnitTestCase {
 		$this->assertSame( 4, substr_count( $text, 'from api.show.fm' ) );
 		$this->assertStringContainsString( 'files come from m.cdn.media, or media.podcasterplus.com for some older episodes.', $text );
 
-		$this->assertStringContainsString( 'A video\'s poster, playlist and segments come from v.cdn.media.', $text );
+		$this->assertStringContainsString( 'A video\'s poster, playlist, segments and captions come from v.cdn.media.', $text );
 
 		showfm_use_test_environment();
 		$text = Privacy::text();
@@ -66,7 +66,7 @@ class Test_Privacy extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'api.show.fm', $text );
 		// Another environment's video host is whatever its API names, so none is printed.
 		$this->assertStringNotContainsString( 'v.cdn.media', $text );
-		$this->assertStringContainsString( 'A video\'s poster, playlist and segments come from the host named in the episode\'s details.', $text );
+		$this->assertStringContainsString( 'A video\'s poster, playlist, segments and captions come from the host named in the episode\'s details.', $text );
 		// Every media host the plugin accepts there: show.fm's and the environment's.
 		$this->assertStringContainsString( 'files come from ' . wp_sprintf_l( '%l', array( 'm.cdn.media', 'media.podcasterplus.com', 'm.example.test' ) ) . '.', $text );
 	}
@@ -74,8 +74,10 @@ class Test_Privacy extends WP_UnitTestCase {
 	public function test_the_text_says_what_a_video_the_reader_and_the_report_link_load_and_store(): void {
 		$text = Privacy::text();
 		$said = array(
-			'opening it also loads the photos of the episode\'s credited speakers, unless speakers\' photos are turned off',
-			'it loads the video\'s poster image as soon as it appears, and the video\'s playlist and segments when the visitor plays it',
+			'opening it also loads a photo of each of the episode\'s credited speakers, unless speakers\' photos are turned off',
+			'One kind of file, a speaker\'s photo, can come from another host, as described below.',
+			'A speaker\'s photo is loaded from the address in the episode\'s credits. That is usually show.fm\'s media host, but it can be another host, and that host then sees the visitor\'s IP address and browser details. With speakers\' photos turned off, none is loaded.',
+			'it loads the video\'s poster image as soon as it appears, the video\'s playlist and segments when the visitor plays it, and its caption files while captions are on',
 			'A compact Player plays the audio.',
 			'a "Report this episode" link. It loads nothing until the visitor chooses it',
 			'The blocks set no cookies.',

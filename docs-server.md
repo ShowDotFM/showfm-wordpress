@@ -83,14 +83,20 @@ JSON-LD describe the audio episode, and `tests/phpunit/test-embeds.php` holds th
   with "Report this episode", a link to show.fm's report form that opens in a new tab.
   Without the link there is no button. The package has no attribute to turn it off.
 - `video` (1.8.0): the standard Player plays the video in the same reserved height. The
-  poster loads with the Player; the playlist and segments, and `chunks/hls-*.js` in every
-  browser but Safari, load at the first press of Play. The compact Player plays the audio.
-  With a video, captions take the transcript panel's place, so `transcript="on"` and
-  `"open"` offer no button; `"reader"` keeps its button on the picture. The Captions button
-  keeps the viewer's choice in `localStorage` as `showfm.captions`. If the video can't
-  play, the Player plays the audio and says so. The package has no attribute to turn video
-  off.
-- `people[].photo_url` (1.7.0): only the transcript reader shows the photos.
+  poster loads with the Player; the playlist and segments load at the first press of Play,
+  and so does `chunks/hls-*.js`, except in Safari and in every browser on iPhone and iPad,
+  which play the video themselves. The compact Player plays the audio. With a video, the
+  Transcript button is not offered under the player, so `transcript="on"` and `"open"`
+  offer no button; `"reader"` keeps its button on the picture, and a Transcript block
+  still shows the transcript. The video's captions take the button's place only when
+  `video.captions` is true: a video without captions gets no Captions button and nothing
+  else in its place. Caption files load from the video's host while captions are on. The
+  Captions button keeps the viewer's choice in `localStorage` as `showfm.captions`. If the
+  video can't play, the Player plays the audio and says so, and the Transcript button
+  comes back. The package has no attribute to turn video off.
+- `people[].photo_url` (1.7.0): only the transcript reader shows the photos. The package
+  loads each from the address given, whatever its host, so the readme and the privacy text
+  do not call them show.fm's files.
 
 `transcript="reader"` and `speaker-photos` (`on` or `off`) are Player attributes from
 1.7.0. `Attributes::clean()` accepts them on the Player only, for the shortcode and for a
