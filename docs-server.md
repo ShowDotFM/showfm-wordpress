@@ -2,9 +2,12 @@
 
 Run `npm ci`, `npm run build` and `composer install` before starting WordPress.
 `npm run zip` builds the editor entry point and copies every file from the exact
-`@showfm/embed@1.6.2` CDN distribution. `npm run test:assets` compares file lists
+`@showfm/embed@1.8.0` CDN distribution. `npm run test:assets` compares file lists
 and SHA-256 hashes, including locales and future chunks. The package's MIT
-licence is in `assets/showfm-embed-license.txt`. WordPress supplies the editor's React
+licence is in `assets/showfm-embed-license.txt`. The package builds hls.js into
+`chunks/hls-*.js`; the licences and notices of the third-party code in the bundle are in
+`assets/showfm-embed-third-party-notices.txt`, which the same script holds by its SHA-256
+(see docs-release.md). WordPress supplies the editor's React
 and block libraries through the generated dependency file.
 
 The four dynamic blocks are `showfm/player`, `showfm/episodes`, `showfm/play` and
@@ -71,6 +74,39 @@ In click mode a Transcript block renders nothing when the cached public episode 
 transcript. A Transcript block with its own height sets `--showfm-height` to the height plus
 57px (the search row and border), which the package's facade and fallback reserve.
 
+## What the Player reads in the browser
+
+Three optional parts of an episode's details change the Player in the browser only. The
+server render is the same with or without them: the fallback link, the `<audio>` and the
+JSON-LD describe the audio episode, and `tests/phpunit/test-embeds.php` holds that.
+
+- `links.report` (1.8.0): the Player, standard and compact, gets a "More options" button
+  with "Report this episode", a link to show.fm's report form that opens in a new tab.
+  Without the link there is no button. The package has no attribute to turn it off.
+- `video` (1.8.0): the standard Player plays the video in the same reserved height. The
+  poster loads with the Player; the playlist and segments load at the first press of Play,
+  and so does `chunks/hls-*.js`, except in Safari and in every browser on iPhone and iPad,
+  which play the video themselves. The compact Player plays the audio. With a video, the
+  Transcript button is not offered under the player, so `transcript="on"` and `"open"`
+  offer no button; `"reader"` keeps its button on the picture, and a Transcript block
+  still shows the transcript. The video's captions take the button's place only when
+  `video.captions` is true: a video without captions gets no Captions button and nothing
+  else in its place. Caption files load from the video's host while captions are on. The
+  Captions button keeps the viewer's choice in `localStorage` as `showfm.captions`. If the
+  video can't play, the Player plays the audio and says so, and the Transcript button
+  comes back. The package has no attribute to turn video off.
+- `people[].photo_url` (1.7.0): only the transcript reader shows the photos. The package
+  loads each from the address given, whatever its host, so the readme and the privacy text
+  do not call them show.fm's files.
+
+`transcript="reader"` and `speaker-photos` (`on` or `off`) are Player attributes from
+1.7.0. `Attributes::clean()` accepts them on the Player only, for the shortcode and for a
+block's attributes, as it does `transcript="open"`. The editor has no control for either.
+`reader` makes the Transcript button open a full-screen modal reader, which loads the
+speakers' photos when it opens; `speaker-photos="off"` shows initials and loads none.
+
+`tests/e2e/video-and-report.spec.js` checks all of this against fixture answers.
+
 ## Verification and current package limitations
 
 `npm run fixtures` calls the pinned server renderers on all shared package
@@ -79,9 +115,9 @@ result; CI regenerates and rejects a diff. PHPUnit compares every output byte,
 including serialised JSON-LD. Run single-site and multisite PHPUnit plus the
 Playwright no-JavaScript fallback test.
 
-The pinned 1.6.2 package registers all four elements (`showfm-player`, `showfm-episodes`,
-`showfm-play` and `showfm-transcript`), loading the list, play button and transcript from
-`chunks/` next to `v1.js`. With "Load players only after a visitor clicks" on, the front end
+The pinned 1.8.0 package registers all four elements (`showfm-player`, `showfm-episodes`,
+`showfm-play` and `showfm-transcript`), loading the list, play button, transcript and video
+code, and hls.js, from `chunks/` next to `v1.js`. With "Load players only after a visitor clicks" on, the front end
 enqueues the package's self-hosting `click-loader-local.js` instead of `v1.js`. It names no
 host. It takes `v1.js` from `window.showfmEmbedSrc`, which an inline script set by
 `Assets::register()` sets before it, then from `data-src`, which `Assets::loader_tag()` adds

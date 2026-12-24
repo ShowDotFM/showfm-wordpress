@@ -136,7 +136,9 @@ export function PlayerInspector( {
 						'Adds a Transcript button. It opens under the player.',
 						'showfm'
 					) }
-					checked={ [ 'on', 'open' ].includes(
+					// `open` and `reader` have no control here. They come from a
+					// shortcode or the code editor, and both show the button.
+					checked={ [ 'on', 'open', 'reader' ].includes(
 						attributes.transcript
 					) }
 					onChange={ ( on ) =>

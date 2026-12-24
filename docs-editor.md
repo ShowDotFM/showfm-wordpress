@@ -137,3 +137,8 @@ post" writes `_showfm_episode_id`, which the bindings source reads.
 - Go to billing opens `my.show.fm/settings`: the app has no separate billing address.
 - The post panel starts closed, like every plugin document panel, until someone opens it.
 - Added beyond the design: the rate-limited strip and the no-transcript message.
+- The Player's Transcript switch writes `transcript="on"` or removes it. `open` and
+  `reader` (the full-screen reader, from @showfm/embed 1.7.0) and `speaker-photos` have no
+  control: they come from the shortcode or the code editor. The switch shows on for all
+  three values, the preview passes them to the element, and switching it off removes the
+  value.

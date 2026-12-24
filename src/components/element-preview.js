@@ -17,6 +17,7 @@ export const ELEMENT_ATTRIBUTES = {
 		'wave',
 		'heading-level',
 		'transcript',
+		'speaker-photos',
 		'mini-player',
 		'mini-player-position',
 	],

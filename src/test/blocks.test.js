@@ -391,6 +391,35 @@ describe( 'inspectors', () => {
 		expect( set ).toHaveBeenLastCalledWith( { 'mini-player': undefined } );
 	} );
 
+	it.each( [
+		[ 'on', true ],
+		[ 'open', true ],
+		[ 'reader', true ],
+		[ 'off', false ],
+		[ undefined, false ],
+	] )(
+		'Player: the Transcript switch for transcript=%s is on: %s',
+		( transcript, on ) => {
+			const set = vi.fn();
+			render(
+				<PlayerInspector
+					attributes={ { transcript } }
+					setAttributes={ set }
+					data={ { episode: EPISODE } }
+					startPicking={ vi.fn() }
+					blocks={ [] }
+					clientId="me"
+				/>
+			);
+			const control = screen.getByLabelText( 'Transcript' );
+			expect( control.checked ).toBe( on );
+			fireEvent.click( control );
+			expect( set ).toHaveBeenCalledWith( {
+				transcript: on ? undefined : 'on',
+			} );
+		}
+	);
+
 	it( 'Play button: variant, size and the mini-player warning', () => {
 		const set = vi.fn();
 		const { rerender } = render(

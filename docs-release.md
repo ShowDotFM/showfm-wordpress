@@ -81,8 +81,11 @@ release PR is merged and `main` is green:
 >
 > Bundled code: `assets/showfm-embed/` is an unmodified copy of our MIT-licensed
 > `@showfm/embed` package (source: github.com/ShowDotFM/showfm-embed). A test checks it
-> byte for byte against the npm release. `build/` is compiled from `src/` in
-> github.com/ShowDotFM/showfm-wordpress with `@wordpress/scripts`. Nothing loads from a
+> byte for byte against the npm release. One of its files, `chunks/hls-*.js`, is the
+> package's build of hls.js (Apache License 2.0, source: github.com/video-dev/hls.js), which
+> plays an episode's video. The licences and notices of all the third-party code in
+> those files are in `assets/showfm-embed-third-party-notices.txt`. `build/` is compiled from `src/` in
+> github.com/ShowDotFM/showfm-wordpress with `@wordpress/scripts`. No script loads from a
 > CDN.
 >
 > Credit: "Powered by show.fm" is off unless the site owner turns it on in
@@ -178,7 +181,37 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
 
 ## The bundled package and WordPress.org
 
-- The plugin bundles @showfm/embed 1.6.2 and checks every file against the npm release.
+- The plugin bundles @showfm/embed 1.8.0 and checks every file against the npm release.
+- From 1.8.0 the package builds in hls.js (Apache License 2.0) as `chunks/hls-*.js`, for
+  video. hls.js's own build holds six more packages (eventemitter3, url-toolkit and four
+  `@svta/cml-*`) and three source files with notices of their own, and `v1.js` holds
+  Svelte's runtime and esm-env. The package's `LICENSE` is its MIT text only, so the plugin
+  ships the licences and notices of all of that as
+  `assets/showfm-embed-third-party-notices.txt`, and the readme names it.
+- I do not write that file by hand. The package's build writes it from the installed
+  packages. 1.8.0 was released before that, so the file here is what the package's
+  generator wrote from the `v1.8.0` tag, whose build equals the npm release file for file.
+  It is kept byte for byte, with no heading of the plugin's own, so it names the files as
+  the package lays them out (`dist/cdn/...`, `dist/index.js`). The plugin carries
+  `dist/cdn` as `assets/showfm-embed/`, and nothing of `dist/index.js`.
+- `scripts/embed-assets.mjs` holds three things about it, and no more:
+    - The SHA-256 of the notices text is recorded for each package version, and the file
+      must be the text recorded for the pinned version. With no entry for that version the
+      script stops, so a bump stops until someone records the notices for the new version.
+      The script cannot tell whether the text recorded is right for the bundle.
+    - The hls.js version the notices name (1.7.4) is the version string in the hls chunk.
+    - Under `dependencies` in its `package.json` the package declares hls.js and nothing
+      else. A release that declares another package there stops the script until someone
+      has checked that the notices name it. The script does not read the peer dependencies
+      (the package declares one, svelte).
+- None of those reads the bundled code. Whether the notices text is right for a bundle
+  rests on the package's generator, which reads the installed packages: code compiled
+  into a dependency, and the packages the build compiles in, such as Svelte, are in no
+  list the plugin can check.
+- When the package ships its own notices file in `dist/cdn`, the plugin copies that file
+  from there with the rest, the asset check holds it byte for byte like every other file,
+  and `assets/showfm-embed-third-party-notices.txt` and its hash go. It then needs a line
+  in `bin/release-files.txt`, and the readme names the new path.
 - Every element carries `platform="wordpress"`, so with `credit="off"` (the default) no
   show displays "Powered by show.fm" (guideline 10).
 - Load on click uses the package's self-hosting `click-loader-local.js`. It names no host,
@@ -186,3 +219,17 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
   embed.cdn.media (guideline 8).
 - When I bump the package, I keep both rules: the exact version, verified against npm, and
   no CDN URL in any shipped script.
+- A bump can change what a Player already on a site shows, loads or stores, with no change
+  to the post: 1.8.0 added video and "Report this episode" that way. So with each bump I
+  read the package's changelog and README for both, and bring the readme's "What visitors'
+  browsers request" and the suggested privacy text (`Privacy::text()`, the same words) in
+  line. `tests/phpunit/test-privacy.php` fails if a bundled script uses the browser's
+  storage anywhere the text doesn't say.
+- New chunk names go in `bin/release-files.txt`, one line each.
+- Until the package ships its own notices file, a bump also takes the notices text for
+  the new release from the package's generator, and its SHA-256 goes in
+  `scripts/embed-assets.mjs` under the new version. The script stops until it is there.
+  The text can differ between releases even when hls.js does not change: a new chunk that
+  holds Svelte's runtime changes one line. The npm lockfile here may resolve a newer
+  hls.js than the chunk was built from: the notices and the readme name the version in
+  the chunk.

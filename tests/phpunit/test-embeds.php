@@ -244,7 +244,7 @@ class Test_Embeds extends WP_UnitTestCase {
 		);
 		$this->assertTrue( wp_script_is( Assets::HANDLE, 'enqueued' ) );
 		$script = wp_scripts()->registered[ Assets::HANDLE ];
-		$this->assertSame( '1.6.2', $script->ver );
+		$this->assertSame( '1.8.0', $script->ver );
 		$this->assertStringEndsWith( '/assets/showfm-embed/v1.js', $script->src );
 		$this->assertNotContains( 'module', $script->extra );
 		$this->block( 'play', array( 'episode' => self::ID ) );
@@ -266,7 +266,7 @@ class Test_Embeds extends WP_UnitTestCase {
 		$this->assertTrue( wp_script_is( Assets::CLICK_HANDLE, 'enqueued' ) );
 		$this->assertFalse( wp_script_is( Assets::HANDLE, 'enqueued' ) );
 		$this->assertStringEndsWith( '/assets/showfm-embed/click-loader-local.js', wp_scripts()->registered[ Assets::CLICK_HANDLE ]->src );
-		$v1 = plugins_url( 'assets/showfm-embed/v1.js', SHOWFM_FILE ) . '?ver=1.6.2';
+		$v1 = plugins_url( 'assets/showfm-embed/v1.js', SHOWFM_FILE ) . '?ver=1.8.0';
 		$this->assertSame( $v1, Assets::versioned_script_url() );
 
 		// Registering again adds no second global.
@@ -284,7 +284,7 @@ class Test_Embeds extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'window.showfmEmbedSrc = ' . wp_json_encode( $v1 ) . ';', $tag );
 		$this->assertTrue( $processor->next_tag( array( 'tag_name' => 'script' ) ) );
 		$this->assertSame( Assets::CLICK_HANDLE . '-js', $processor->get_attribute( 'id' ) );
-		$this->assertStringEndsWith( '/assets/showfm-embed/click-loader-local.js?ver=1.6.2', (string) $processor->get_attribute( 'src' ) );
+		$this->assertStringEndsWith( '/assets/showfm-embed/click-loader-local.js?ver=1.8.0', (string) $processor->get_attribute( 'src' ) );
 		$this->assertSame( $v1, $processor->get_attribute( 'data-src' ) );
 		$this->assertFalse( $processor->next_tag( array( 'tag_name' => 'script' ) ) );
 		$this->assertStringNotContainsString( 'embed.cdn.media', $tag );
@@ -373,6 +373,115 @@ class Test_Embeds extends WP_UnitTestCase {
 			)
 		);
 		$this->assertStringNotContainsString( 'strings=', $html );
+	}
+
+	public function test_the_transcript_reader_and_its_photos_reach_the_player_only(): void {
+		$this->cache( '/v1/episodes/' . self::ID, array( 'data' => $this->episode() ) );
+		$this->cache( '/v1/podcasts/' . self::SHOW . '/episodes?limit=10', array( 'data' => array( $this->episode() ) ) );
+		$reader = array(
+			'episode'        => self::ID,
+			'podcast'        => self::SHOW,
+			'transcript'     => 'reader',
+			'speaker-photos' => 'off',
+		);
+
+		// On the Player, as a block and as a shortcode.
+		$shortcode = '[showfm episode="' . self::ID . '" transcript="reader" speaker-photos="off"]';
+		foreach ( array( $this->block( 'player', $reader ), do_shortcode( $shortcode ) ) as $html ) {
+			$this->assertMatchesRegularExpression( '~<showfm-player\b[^>]* transcript="reader"~', $html );
+			$this->assertMatchesRegularExpression( '~<showfm-player\b[^>]* speaker-photos="off"~', $html );
+		}
+		$this->assertStringContainsString( ' speaker-photos="on"', $this->block( 'player', array_merge( $reader, array( 'speaker-photos' => 'on' ) ) ) );
+		// The values the Player had before still pass.
+		foreach ( array( 'on', 'off', 'open' ) as $value ) {
+			$this->assertStringContainsString( ' transcript="' . $value . '"', $this->block( 'player', array_merge( $reader, array( 'transcript' => $value ) ) ) );
+		}
+
+		// Values the element does not have are dropped, and the Player still renders.
+		foreach ( array( 'none', 'true', '1', 'OFF', ' off', '' ) as $bad ) {
+			$html = $this->block( 'player', array_merge( $reader, array( 'speaker-photos' => $bad ) ) );
+			$this->assertStringContainsString( '<showfm-player', $html, $bad );
+			$this->assertStringNotContainsString( 'speaker-photos', $html, $bad );
+		}
+		foreach ( array( 'Reader', 'full', 'reader ', 'modal' ) as $bad ) {
+			$html = $this->block( 'player', array_merge( $reader, array( 'transcript' => $bad ) ) );
+			$this->assertStringContainsString( '<showfm-player', $html, $bad );
+			$this->assertStringNotContainsString( ' transcript=', $html, $bad );
+		}
+		$this->assertStringNotContainsString( 'speaker-photos', $this->block( 'player', array_merge( $reader, array( 'speaker-photos' => array( 'off' ) ) ) ) );
+
+		// No other element has either attribute, as a block or as a shortcode.
+		foreach ( array( 'episodes', 'play', 'transcript' ) as $type ) {
+			$this->assertNotContains( 'speaker-photos', Attributes::names( $type ), $type );
+			$this->assertNotContains( 'transcript', Attributes::names( $type ), $type );
+			$this->assertArrayNotHasKey( 'speaker-photos', WP_Block_Type_Registry::get_instance()->get_registered( 'showfm/' . $type )->attributes, $type );
+			$shortcode = '[showfm type="' . $type . '" episode="' . self::ID . '" podcast="' . self::SHOW . '" transcript="reader" speaker-photos="off"]';
+			foreach ( array( $this->block( $type, $reader ), do_shortcode( $shortcode ) ) as $html ) {
+				$this->assertStringContainsString( '<showfm-' . $type, $html, $type );
+				$this->assertStringNotContainsString( 'speaker-photos', $html, $type );
+				$this->assertStringNotContainsString( ' transcript=', $html, $type );
+			}
+		}
+	}
+
+	public function test_fields_the_player_reads_in_the_browser_never_change_the_server_render(): void {
+		$attrs = array( 'episode' => self::ID );
+		$this->cache( '/v1/episodes/' . self::ID, array( 'data' => $this->episode() ) );
+		$plain = $this->block( 'player', $attrs );
+
+		$episode                    = $this->episode();
+		$episode['links']['report'] = 'https://test.show.fm/content-reports/' . self::ID;
+		$episode['people']          = array(
+			array(
+				'name'      => 'Ada Host',
+				'role'      => 'Host',
+				'photo_url' => 'https://m.cdn.media/users/ada/avatar.webp',
+			),
+		);
+		$episode['video']           = array(
+			'url'        => 'https://v.cdn.media/x/master.m3u8',
+			'poster_url' => 'https://v.cdn.media/x/poster.jpg',
+			'width'      => 1920,
+			'height'     => 1080,
+			'captions'   => true,
+		);
+		$this->cache( '/v1/episodes/' . self::ID, array( 'data' => $episode ) );
+		$video = $this->block( 'player', $attrs );
+
+		// The fallback and the structured data are the audio episode's: the report link, the
+		// speakers' photos and the video are the browser's to load.
+		$this->assertSame( $plain, $video );
+		foreach ( array( 'content-reports', 'avatar.webp', 'v.cdn.media', 'm3u8', '<video' ) as $absent ) {
+			$this->assertStringNotContainsString( $absent, $video );
+		}
+	}
+
+	public function test_the_bundle_ships_its_third_party_notices_and_the_readme_names_them(): void {
+		$chunks = glob( SHOWFM_DIR . '/assets/showfm-embed/chunks/hls-*.js' );
+		$this->assertCount( 1, $chunks );
+		// phpcs:disable WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own files.
+		$notices = (string) file_get_contents( SHOWFM_DIR . '/assets/showfm-embed-third-party-notices.txt' );
+		$readme  = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
+		$hls     = (string) file_get_contents( $chunks[0] );
+		// phpcs:enable
+
+		// Each package in the bundle has a section, and the licence texts are there in full.
+		$rule = str_repeat( '=', 78 ) . "\n";
+		foreach ( array( 'hls.js', 'eventemitter3', 'url-toolkit', '@svta/cml-cmcd', '@svta/cml-id3', '@svta/cml-utils', '@svta/cml-structured-field-values', 'svelte', 'esm-env' ) as $package ) {
+			$this->assertMatchesRegularExpression( '~^' . preg_quote( $rule . $package, '~' ) . ' \d+\.\d+\.\d+$~m', $notices, $package );
+		}
+		foreach ( array( 'Copyright (c) 2017 Dailymotion', 'Version 2.0, January 2004', 'END OF TERMS AND CONDITIONS', 'Copyright (c) 2014 Arnout Kazemier', 'Copyright (c) 2015-2016, DASH Industry Forum.', 'Permission is hereby granted, free of charge' ) as $phrase ) {
+			$this->assertStringContainsString( $phrase, $notices );
+		}
+		// The hls.js version the notices name is the one the bundled chunk carries.
+		$this->assertSame( 1, preg_match( '~^' . preg_quote( $rule, '~' ) . 'hls\.js (\d+\.\d+\.\d+)$~m', $notices, $named ) );
+		$this->assertStringContainsString( '="' . $named[1] . '"', $hls );
+
+		$about = explode( '== Changelog ==', $readme )[0];
+		$said  = array( 'https://github.com/video-dev/hls.js', 'hls.js) ' . $named[1], 'Apache License 2.0', '`assets/showfm-embed-third-party-notices.txt`', '`chunks/hls-*.js`', 'eventemitter3', 'url-toolkit', '@svta/cml', 'Svelte', 'esm-env' );
+		foreach ( $said as $phrase ) {
+			$this->assertStringContainsString( $phrase, $about );
+		}
 	}
 
 	public function test_list_attributes_and_cache_filters_are_one_to_one(): void {

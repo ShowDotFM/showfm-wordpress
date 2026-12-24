@@ -58,12 +58,59 @@ class Test_Privacy extends WP_UnitTestCase {
 		$this->assertSame( 4, substr_count( $text, 'from api.show.fm' ) );
 		$this->assertStringContainsString( 'files come from m.cdn.media, or media.podcasterplus.com for some older episodes.', $text );
 
+		$this->assertStringContainsString( 'A video\'s poster, playlist, segments and captions come from v.cdn.media.', $text );
+
 		showfm_use_test_environment();
 		$text = Privacy::text();
 		$this->assertSame( 4, substr_count( $text, 'from api.example.test' ) );
 		$this->assertStringNotContainsString( 'api.show.fm', $text );
+		// Another environment's video host is whatever its API names, so none is printed.
+		$this->assertStringNotContainsString( 'v.cdn.media', $text );
+		$this->assertStringContainsString( 'A video\'s poster, playlist, segments and captions come from the host named in the episode\'s details.', $text );
 		// Every media host the plugin accepts there: show.fm's and the environment's.
 		$this->assertStringContainsString( 'files come from ' . wp_sprintf_l( '%l', array( 'm.cdn.media', 'media.podcasterplus.com', 'm.example.test' ) ) . '.', $text );
+	}
+
+	public function test_the_text_says_what_a_video_the_reader_and_the_report_link_load_and_store(): void {
+		$text = Privacy::text();
+		$said = array(
+			'opening it also loads a photo of each of the episode\'s credited speakers, unless speakers\' photos are turned off',
+			'One kind of file, a speaker\'s photo, can come from another host, as described below.',
+			'A speaker\'s photo is loaded from the address in the episode\'s credits. That is usually show.fm\'s media host, but it can be another host, and that host then sees the visitor\'s IP address and browser details. With speakers\' photos turned off, none is loaded.',
+			'it loads the video\'s poster image as soon as it appears, the video\'s playlist and segments when the visitor plays it, and its caption files while captions are on',
+			'A compact Player plays the audio.',
+			'a "Report this episode" link. It loads nothing until the visitor chooses it',
+			'The blocks set no cookies.',
+			'in the browser\'s local storage for this site, under the name showfm.captions',
+		);
+		foreach ( $said as $phrase ) {
+			$this->assertStringContainsString( $phrase, $text );
+		}
+		// The one name the Player stores under is the one the bundled video code uses.
+		$chunks = glob( SHOWFM_DIR . '/assets/showfm-embed/chunks/video-*.js' );
+		$this->assertCount( 1, $chunks );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled file.
+		$this->assertStringContainsString( '"showfm.captions"', (string) file_get_contents( $chunks[0] ) );
+
+		// And it is the only thing any bundled script keeps: no other file uses the browser's
+		// storage, and none reads or sets a cookie.
+		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( SHOWFM_DIR . '/assets/showfm-embed', FilesystemIterator::SKIP_DOTS ) );
+		$seen  = 0;
+		foreach ( $files as $file ) {
+			if ( 'js' !== $file->getExtension() ) {
+				continue;
+			}
+			++$seen;
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled file.
+			$source = (string) file_get_contents( $file->getPathname() );
+			foreach ( array( 'sessionStorage', 'indexedDB', 'cookie' ) as $storage ) {
+				$this->assertStringNotContainsString( $storage, $source, $file->getFilename() );
+			}
+			if ( $file->getPathname() !== $chunks[0] ) {
+				$this->assertStringNotContainsString( 'localStorage', $source, $file->getFilename() );
+			}
+		}
+		$this->assertGreaterThanOrEqual( 9, $seen );
 	}
 
 	public function test_browser_requests_match_the_readme_word_for_word(): void {
