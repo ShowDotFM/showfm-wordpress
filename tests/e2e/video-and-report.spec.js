@@ -8,8 +8,12 @@
  * - An episode with a video plays it in the standard-size Player and not in the compact one.
  *   The poster loads with the Player. The playlist and hls.js load at the first press of
  *   Play, and hls.js comes from the plugin's own folder.
+ * - On an episode with a video the Transcript button is not offered under the Player. The
+ *   video's captions take its place when the video has them, and nothing does when it has
+ *   none. A Transcript block still shows the transcript.
  * - With transcript="reader" the Transcript button opens a full-screen reader, which loads
- *   the speakers' photos when it opens, and none with speaker-photos="off".
+ *   the speakers' photos when it opens, and none with speaker-photos="off". A photo is
+ *   loaded from the address in the credits, whichever host that is.
  */
 const { randomUUID } = require( 'node:crypto' );
 const { test, expect } = require( '@wordpress/e2e-test-utils-playwright' );
@@ -18,6 +22,8 @@ const SHOW = 'https://video-show.show.fm';
 const AUDIO = 'https://m.cdn.media/e2e/video-show/audio.wav';
 const VTT = 'https://m.cdn.media/e2e/video-show/transcript.vtt';
 const PHOTO = 'https://m.cdn.media/e2e/video-show/ada.png';
+// A photo kept somewhere that is not show.fm's: the Player loads it from there all the same.
+const PHOTO_ELSEWHERE = 'https://pictures.example/e2e/ben.png';
 const POSTER = 'https://v.cdn.media/e2e/video-show/poster.png';
 const PLAYLIST = 'https://v.cdn.media/e2e/video-show/master.m3u8';
 const TITLE = 'The filmed episode';
@@ -94,7 +100,7 @@ function details( id, parts ) {
 		},
 		people: [
 			{ name: 'Ada Host', role: 'Host', photo_url: PHOTO },
-			{ name: 'Ben Guest', role: 'Guest', photo_url: null },
+			{ name: 'Ben Guest', role: 'Guest', photo_url: PHOTO_ELSEWHERE },
 		],
 		transcript: parts.transcript ? { url: VTT, type: 'text/vtt' } : null,
 		video: parts.video
@@ -103,7 +109,7 @@ function details( id, parts ) {
 					poster_url: POSTER,
 					width: 1280,
 					height: 720,
-					captions: true,
+					captions: parts.captions !== false,
 				}
 			: null,
 		podcast: {
@@ -126,9 +132,11 @@ function details( id, parts ) {
  * @param {Object}   fixtures.requestUtils Request utilities.
  * @param {Object[]} players               Each Player: its block attributes and the parts of
  *                                         its episode's details.
+ * @param {Object}   options               Options.
+ * @param {boolean}  options.transcript    Add a Transcript block for the first Player's episode.
  * @return {Promise<Object>} The page, its context, the requests it made and a clean-up.
  */
-async function visit( { browser, requestUtils }, players ) {
+async function visit( { browser, requestUtils }, players, options = {} ) {
 	const episodes = {};
 	const blocks = players.map( ( { attributes = {}, ...parts } ) => {
 		// A fresh ID: the server's background refresh marks unknown IDs unavailable.
@@ -144,6 +152,13 @@ async function visit( { browser, requestUtils }, players ) {
 			...attributes,
 		} ) } /-->`;
 	} );
+	if ( options.transcript ) {
+		blocks.push(
+			`<!-- wp:showfm/transcript ${ JSON.stringify( {
+				episode: Object.keys( episodes )[ 0 ],
+			} ) } /-->`
+		);
+	}
 	// _fields keeps the REST response from rendering the page.
 	const post = await requestUtils.rest( {
 		method: 'POST',
@@ -220,6 +235,9 @@ async function visit( { browser, requestUtils }, players ) {
 					body: PNG,
 				} )
 			: route.fulfill( { status: 404, headers: cors } )
+	);
+	await page.route( 'https://pictures.example/**', ( route ) =>
+		route.fulfill( { contentType: 'image/png', headers: cors, body: PNG } )
 	);
 	// The report form is show.fm's page: if anything asks for it, the test says so.
 	await page.route( `${ SHOW }/**`, ( route ) => route.abort() );
@@ -432,7 +450,7 @@ test.describe( 'A report link, a video and speakers’ photos in the Player', ()
 		await visited.close();
 	} );
 
-	test( 'on a video episode captions take the transcript panel’s place, and the reader’s button stays', async ( {
+	test( 'on a video episode the Transcript button is not offered under the Player, and the reader’s button stays', async ( {
 		browser,
 		requestUtils,
 	} ) => {
@@ -455,7 +473,51 @@ test.describe( 'A report link, a video and speakers’ photos in the Player', ()
 		await expect( button( 0 ) ).toBeVisible();
 		await expect( elements.nth( 1 ).locator( 'video' ) ).toHaveCount( 1 );
 		await expect( button( 1 ) ).toHaveCount( 0 );
+		// This video has captions, and their button is what the visitor gets instead.
+		await expect(
+			elements.nth( 1 ).getByRole( 'button', { name: /^Captions/ } )
+		).toBeVisible();
 		await expect( button( 2 ) ).toBeVisible();
+		await visited.close();
+	} );
+
+	test( 'a video without captions has no Captions button and no Transcript button, and a Transcript block still shows the transcript', async ( {
+		browser,
+		requestUtils,
+	} ) => {
+		const visited = await visit(
+			{ browser, requestUtils },
+			[
+				{
+					video: true,
+					captions: false,
+					transcript: true,
+					attributes: { transcript: 'on' },
+				},
+				{
+					video: true,
+					captions: false,
+					transcript: true,
+					attributes: { transcript: 'reader' },
+				},
+			],
+			{ transcript: true }
+		);
+		const { page, elements } = visited;
+		const named = ( index, name ) =>
+			elements.nth( index ).getByRole( 'button', { name } );
+		await expect( elements.nth( 0 ).locator( 'video' ) ).toHaveCount( 1 );
+		// Nothing takes the Transcript button's place.
+		await expect( named( 0, 'Transcript' ) ).toHaveCount( 0 );
+		await expect( named( 0, /^Captions/ ) ).toHaveCount( 0 );
+		// The reader's button stays, without captions too.
+		await expect( elements.nth( 1 ).locator( 'video' ) ).toHaveCount( 1 );
+		await expect( named( 1, /^Captions/ ) ).toHaveCount( 0 );
+		await expect( named( 1, 'Transcript' ) ).toBeVisible();
+		// The Transcript block for the same episode is not the Player's to hide.
+		await expect( page.locator( 'showfm-transcript' ) ).toContainText(
+			'Welcome to the filmed episode.'
+		);
 		await visited.close();
 	} );
 
@@ -490,6 +552,7 @@ test.describe( 'A report link, a video and speakers’ photos in the Player', ()
 				requests.filter( ( url ) => url === address ).length;
 			expect( asked( VTT ) ).toBe( 0 );
 			expect( asked( PHOTO ) ).toBe( 0 );
+			expect( asked( PHOTO_ELSEWHERE ) ).toBe( 0 );
 
 			await player.getByRole( 'button', { name: 'Transcript' } ).click();
 			// A modal dialog, with the transcript's lines and each speaker's name.
@@ -504,6 +567,8 @@ test.describe( 'A report link, a video and speakers’ photos in the Player', ()
 			expect( asked( VTT ) ).toBe( 1 );
 			if ( photos ) {
 				await expect.poll( () => asked( PHOTO ) ).toBe( 1 );
+				// The second speaker's photo is on another host, and is asked for there.
+				await expect.poll( () => asked( PHOTO_ELSEWHERE ) ).toBe( 1 );
 			} else {
 				// Initials for everyone, and no photo asked for.
 				await expect(
@@ -511,6 +576,7 @@ test.describe( 'A report link, a video and speakers’ photos in the Player', ()
 				).toBeVisible();
 				await page.waitForTimeout( 500 );
 				expect( asked( PHOTO ) ).toBe( 0 );
+				expect( asked( PHOTO_ELSEWHERE ) ).toBe( 0 );
 			}
 			// The reader's code came from the plugin's own folder.
 			const chunk = requests.filter( ( url ) =>
