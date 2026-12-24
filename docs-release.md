@@ -81,8 +81,11 @@ release PR is merged and `main` is green:
 >
 > Bundled code: `assets/showfm-embed/` is an unmodified copy of our MIT-licensed
 > `@showfm/embed` package (source: github.com/ShowDotFM/showfm-embed). A test checks it
-> byte for byte against the npm release. `build/` is compiled from `src/` in
-> github.com/ShowDotFM/showfm-wordpress with `@wordpress/scripts`. Nothing loads from a
+> byte for byte against the npm release. One of its files, `chunks/hls-*.js`, is the
+> package's build of hls.js (Apache License 2.0, source: github.com/video-dev/hls.js), which
+> plays an episode's video. Its notice and licence are in
+> `assets/showfm-embed-hls-license.txt`. `build/` is compiled from `src/` in
+> github.com/ShowDotFM/showfm-wordpress with `@wordpress/scripts`. No script loads from a
 > CDN.
 >
 > Credit: "Powered by show.fm" is off unless the site owner turns it on in
@@ -178,7 +181,13 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
 
 ## The bundled package and WordPress.org
 
-- The plugin bundles @showfm/embed 1.6.2 and checks every file against the npm release.
+- The plugin bundles @showfm/embed 1.8.0 and checks every file against the npm release.
+- From 1.8.0 the package builds in hls.js (Apache License 2.0) as `chunks/hls-*.js`, for
+  video. The package's own licence file is its MIT text only, so the plugin ships hls.js's
+  notice and the Apache licence itself, in `assets/showfm-embed-hls-license.txt`, and the
+  readme names it. `scripts/embed-assets.mjs` checks that file against the installed
+  hls.js, and stops if the package ever has another runtime dependency, until that one's
+  licence ships too.
 - Every element carries `platform="wordpress"`, so with `credit="off"` (the default) no
   show displays "Powered by show.fm" (guideline 10).
 - Load on click uses the package's self-hosting `click-loader-local.js`. It names no host,
@@ -186,3 +195,10 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
   embed.cdn.media (guideline 8).
 - When I bump the package, I keep both rules: the exact version, verified against npm, and
   no CDN URL in any shipped script.
+- A bump can change what a Player already on a site shows, loads or stores, with no change
+  to the post: 1.8.0 added video and "Report this episode" that way. So with each bump I
+  read the package's changelog and README for both, and bring the readme's "What visitors'
+  browsers request" and the suggested privacy text (`Privacy::text()`, the same words) in
+  line. `tests/phpunit/test-privacy.php` fails if a bundled script uses the browser's
+  storage anywhere the text doesn't say.
+- New chunk names go in `bin/release-files.txt`, one line each.
