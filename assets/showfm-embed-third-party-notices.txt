@@ -1464,6 +1464,15 @@ hls.js 1.7.4, src/utils/codecs.ts:
 // from http://mp4ra.org/codecs.html
 // values indicate codec selection preference (lower is higher priority)
 
+hls.js 1.7.4, src/controller/abr-controller.ts:
+
+      // follow algorithm captured from stagefright :
+      // https://android.googlesource.com/platform/frameworks/av/+/master/media/libstagefright/httplive/LiveSession.cpp
+      // Pick the highest bandwidth stream below or equal to estimated bandwidth.
+      // consider only 80% of the available bandwidth, but if we are switching up,
+      // be even more conservative (70%) to avoid overestimating and immediately
+      // switching back.
+
 hls.js 1.7.4, src/utils/attr-list.ts:
 
 // adapted from https://github.com/kanongil/node-m3u8parse/blob/master/attrlist.js

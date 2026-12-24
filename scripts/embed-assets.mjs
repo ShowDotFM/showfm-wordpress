@@ -43,7 +43,7 @@ function hashes( root, path = '' ) {
 // wrote for it. The script cannot tell whether that text is right for the bundle: it does
 // not read the bundled code.
 const NOTICES_SHA256 = {
-	'1.8.0': '2d95bfdd3b7d111bc5abc3058900f2a98ae6362e9bd70f69af5b32f318d7dc72',
+	'1.8.0': '7146f5517e2c5c152ee0442bd2cace7a3a4da9e5d6025c8683b1b9a943e92a28',
 };
 assert.ok(
 	Object.hasOwn( NOTICES_SHA256, pkg.version ),
