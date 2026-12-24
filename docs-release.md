@@ -194,11 +194,17 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
   It is kept byte for byte, with no heading of the plugin's own, so it names the files as
   the package lays them out (`dist/cdn/...`, `dist/index.js`). The plugin carries
   `dist/cdn` as `assets/showfm-embed/`, and nothing of `dist/index.js`.
-- `scripts/embed-assets.mjs` holds two things about it: its SHA-256, and that the hls.js
-  version it names (1.7.4) is the version string in the hls chunk. That is all. It does
-  not read the bundled code for other packages, so a notices file that has fallen behind a
-  new bundle is caught only because a bump changes the pinned version, and the hash sits
-  beside it.
+- `scripts/embed-assets.mjs` holds three things about it, and no more:
+    - The SHA-256 of the notices text is recorded for each package version, and the file
+      must be the text recorded for the pinned version. With no entry for that version the
+      script stops, so a bump cannot pass with the last release's notices left in place.
+    - The hls.js version the notices name (1.7.4) is the version string in the hls chunk.
+    - The package declares no runtime dependency but hls.js. A release that declares another
+      stops the script until someone has checked that the notices name it.
+- None of those reads the bundled code. Whether the notices text is right for a bundle
+  rests on the package's generator, which reads the installed packages: code compiled
+  into a dependency, and the packages the build compiles in, such as Svelte, are in no
+  list the plugin can check.
 - When the package ships its own notices file in `dist/cdn`, the plugin copies that file
   from there with the rest, the asset check holds it byte for byte like every other file,
   and `assets/showfm-embed-third-party-notices.txt` and its hash go. It then needs a line
@@ -219,5 +225,8 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
 - New chunk names go in `bin/release-files.txt`, one line each.
 - Until the package ships its own notices file, a bump also takes the notices text for
   the new release from the package's generator, and its SHA-256 goes in
-  `scripts/embed-assets.mjs`. The npm lockfile here may resolve a newer hls.js than the
-  chunk was built from: the notices and the readme name the version in the chunk.
+  `scripts/embed-assets.mjs` under the new version. The script stops until it is there.
+  The text can differ between releases even when hls.js does not change: a new chunk that
+  holds Svelte's runtime changes one line. The npm lockfile here may resolve a newer
+  hls.js than the chunk was built from: the notices and the readme name the version in
+  the chunk.

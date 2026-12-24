@@ -36,17 +36,26 @@ function hashes( root, path = '' ) {
 // third-party code in the bundle: hls.js, the packages compiled into it, Svelte and
 // esm-env. 1.8.0 was released before the package's build wrote such a file, so this one
 // was written by the package's generator from the v1.8.0 tag and is kept here unchanged.
-// Two things are held here: the file is that text, by its SHA-256, and the hls.js version
-// it names is the one the hls chunk carries. Neither reads the bundled code for other
-// packages: a bump takes the notices for the new release and their hash with it.
-const NOTICES_SHA256 =
-	'2d95bfdd3b7d111bc5abc3058900f2a98ae6362e9bd70f69af5b32f318d7dc72';
+//
+// The SHA-256 of that text is recorded here for each package version. There must be an
+// entry for the pinned version, and the file must be that text. So a bump stops here
+// until someone adds the entry for the new version, with the text the package's generator
+// wrote for it. The script cannot tell whether that text is right for the bundle: it does
+// not read the bundled code.
+const NOTICES_SHA256 = {
+	'1.8.0': '2d95bfdd3b7d111bc5abc3058900f2a98ae6362e9bd70f69af5b32f318d7dc72',
+};
+assert.ok(
+	Object.hasOwn( NOTICES_SHA256, pkg.version ),
+	`No third-party notices are recorded for @showfm/embed ${ pkg.version }. Take the notices text for that version from the package and add its SHA-256 to NOTICES_SHA256.`
+);
 const notices = readFileSync( 'assets/showfm-embed-third-party-notices.txt' );
 assert.equal(
 	createHash( 'sha256' ).update( notices ).digest( 'hex' ),
-	NOTICES_SHA256,
-	'assets/showfm-embed-third-party-notices.txt must be the notices text written for this release, unchanged.'
+	NOTICES_SHA256[ pkg.version ],
+	`assets/showfm-embed-third-party-notices.txt must be the notices text written for @showfm/embed ${ pkg.version }, unchanged.`
 );
+// The hls.js version the notices name is the one the hls chunk carries.
 const namedHls = /^={78}\nhls\.js (\d+\.\d+\.\d+)\n/m.exec(
 	notices.toString( 'utf8' )
 );
@@ -60,6 +69,15 @@ assert.ok(
 		`="${ namedHls[ 1 ] }"`
 	),
 	`The notices name hls.js ${ namedHls[ 1 ] }, and the hls chunk does not carry that version.`
+);
+// The runtime dependencies the package declares. A release that declares another stops
+// here, so that someone checks the notices name it before adding it to this list. This
+// sees only what the package's package.json declares: code compiled into a dependency,
+// and the packages the build compiles in, such as Svelte, are not in that list.
+assert.deepEqual(
+	Object.keys( pkg.dependencies ?? {} ),
+	[ 'hls.js' ],
+	'@showfm/embed declares a runtime dependency this script does not know. Check that the notices name it, then add it here.'
 );
 if ( ! process.argv.includes( '--check' ) ) {
 	rmSync( target, { recursive: true, force: true } );
