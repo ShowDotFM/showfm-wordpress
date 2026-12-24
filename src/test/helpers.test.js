@@ -384,6 +384,27 @@ describe( 'control helpers', () => {
 		} );
 		delete window.showfmEditor;
 	} );
+
+	it( 'passes the transcript reader and its photos to the Player preview only', () => {
+		window.showfmEditor = { api: 'https://api.example.test' };
+		const reader = {
+			episode: 'e',
+			transcript: 'reader',
+			'speaker-photos': 'off',
+		};
+		expect( elementAttributes( 'player', reader ) ).toEqual( {
+			...reader,
+			api: 'https://api.example.test',
+			credit: 'off',
+			platform: 'wordpress',
+		} );
+		for ( const type of [ 'episodes', 'play', 'transcript' ] ) {
+			const attributes = elementAttributes( type, reader );
+			expect( attributes ).not.toHaveProperty( 'transcript' );
+			expect( attributes ).not.toHaveProperty( 'speaker-photos' );
+		}
+		delete window.showfmEditor;
+	} );
 } );
 
 describe( 'request', () => {

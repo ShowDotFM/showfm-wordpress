@@ -16,7 +16,7 @@ show.fm hosts podcasts. This plugin brings a show.fm show into WordPress.
 
 **Blocks for any public show, with no account**
 
-* **Player:** one episode, or always the latest, in standard or compact size, with a waveform, an optional transcript, and an optional mini-player that keeps it playing at the bottom of the page when the visitor scrolls away.
+* **Player:** one episode, or always the latest, in standard or compact size, with a waveform, an optional transcript, and an optional mini-player that keeps it playing at the bottom of the page when the visitor scrolls away. When an episode has a video, the standard size plays the video in the same space.
 * **Episode list:** a show's episodes as cards or a minimal list, filtered by season, with or without trailers and bonus episodes. The playing episode has a Transcript button when its transcript is on show.fm.
 * **Play button:** a button or a link in a sentence that plays an episode in a mini-player along the bottom of the page.
 * **Transcript:** a follow-along transcript that highlights the words as they are spoken.
@@ -34,14 +34,14 @@ The Migrate tab finds players from Buzzsprout, Libsyn, Captivate, Transistor, Sp
 **Built for WordPress**
 
 * Players render on the server from a local cache, so pages never wait for show.fm.
-* The player scripts ship with the plugin. Nothing loads from a CDN.
+* The player scripts ship with the plugin, the video code among them. No script loads from a CDN.
 * The "Powered by show.fm" credit is off for every show unless you turn it on.
 * WP-CLI: `wp showfm connect`, `status`, `disconnect`, `sync`, `cache flush` and `migrate-embeds`.
 * Multisite: each site connects separately.
 
 **Source code**
 
-The plugin's source and build instructions are on GitHub at [ShowDotFM/showfm-wordpress](https://github.com/ShowDotFM/showfm-wordpress). The block editor scripts in `build/` are compiled from `src/` there with @wordpress/scripts. The player scripts in `assets/showfm-embed/` are copied unchanged from the MIT-licensed [@showfm/embed 1.6.2](https://github.com/ShowDotFM/showfm-embed/tree/v1.6.2) package, and a test checks every file byte for byte. The package's MIT licence is in `assets/showfm-embed-license.txt`. With "Load players only after a visitor clicks" on, the plugin loads the package's self-hosting click loader (`click-loader-local.js`) instead of the player script. It names no host: it loads only the bundled `v1.js` the plugin gives it, after a visitor presses a block, and without that it does nothing. The package's CDN click loader is not in the plugin, and a release check fails if any script in the plugin names embed.cdn.media.
+The plugin's source and build instructions are on GitHub at [ShowDotFM/showfm-wordpress](https://github.com/ShowDotFM/showfm-wordpress). The block editor scripts in `build/` are compiled from `src/` there with @wordpress/scripts. The player scripts in `assets/showfm-embed/` are copied unchanged from the MIT-licensed [@showfm/embed 1.8.0](https://github.com/ShowDotFM/showfm-embed/tree/v1.8.0) package, and a test checks every file byte for byte. The package's MIT licence is in `assets/showfm-embed-license.txt`. One of those files, `chunks/hls-*.js`, is the package's build of [hls.js](https://github.com/video-dev/hls.js) 1.7.4, which plays the video in every browser but Safari, where the browser plays it itself. hls.js is licensed under the Apache License 2.0, and its notice and that licence are in `assets/showfm-embed-hls-license.txt`. The Player loads it from the plugin's own folder the first time a visitor plays a video, and never for audio. The package's source, with the exact hls.js version it builds in, is at the link above. With "Load players only after a visitor clicks" on, the plugin loads the package's self-hosting click loader (`click-loader-local.js`) instead of the player script. It names no host: it loads only the bundled `v1.js` the plugin gives it, after a visitor presses a block, and without that it does nothing. The package's CDN click loader is not in the plugin, and a release check fails if any script in the plugin names embed.cdn.media.
 
 == External services ==
 
@@ -77,19 +77,26 @@ Used only after an administrator connects the site to a show.fm account.
 
 = show.fm media (m.cdn.media and media.podcasterplus.com) =
 
-Serves the artwork, audio and transcript files of show.fm shows and episodes. media.podcasterplus.com is show.fm's older media host, which some older episodes still use.
+Serves the artwork, audio and transcript files of show.fm shows and episodes, and the photos of an episode's credited speakers. media.podcasterplus.com is show.fm's older media host, which some older episodes still use.
 
 * When, in visitors' browsers: see "What visitors' browsers request" below. A page with a Player or an Episode list contacts the media host on every view, for the artwork. The settings screen also shows each connected show's artwork in the administrator's browser.
 * When, from your server: with "Use the episode artwork as the featured image" on (Settings > show.fm > Publishing), the sync downloads each episode's artwork once into the media library.
 * What is sent: the file's address. show.fm sees the visitor's IP address and browser details, or your server's IP address for artwork downloads. No site key is sent.
 
+= show.fm video (v.cdn.media) =
+
+Serves the video of an episode that has one: its poster image, its playlist and its video segments.
+
+* When, in visitors' browsers: see "What visitors' browsers request" below. A page with a standard-size Player for an episode with a video contacts the video host on every view, for the poster. The playlist and segments load only when the visitor plays the video. Your server never contacts the video host.
+* What is sent: the file's address. show.fm sees the visitor's IP address and browser details. No site key is sent.
+
 = What visitors' browsers request =
 
-The Player loads the episode's details from api.show.fm and its artwork as soon as it appears, the audio when the visitor plays it, and the transcript file when the visitor opens the transcript (or as soon as it appears, if the transcript is set to open). The Episode list loads the show's episode details from api.show.fm and each episode's artwork as soon as it appears, the audio when the visitor plays an episode, and that episode's transcript file when the visitor opens its transcript. The Play button loads the episode's details from api.show.fm as soon as it appears, and the audio and artwork when the visitor plays it. The Transcript loads the episode's details from api.show.fm and the transcript file as soon as it appears. Artwork, audio and transcript files come from m.cdn.media, or media.podcasterplus.com for some older episodes. With "Load players only after a visitor clicks" turned on, each block first shows a button ("Play podcast episode", "Load episodes" or "Load transcript"), and nothing is requested from show.fm until the visitor presses it. The block then makes the requests above. Each request shows show.fm the visitor's IP address and browser details, as with any web request.
+The Player loads the episode's details from api.show.fm and its artwork as soon as it appears, the audio when the visitor plays it, and the transcript file when the visitor opens the transcript (or as soon as it appears, if the transcript is set to open). With the transcript set to open as a full-screen reader, opening it also loads the photos of the episode's credited speakers, unless speakers' photos are turned off. When an episode has a video, the standard-size Player plays the video: it loads the video's poster image as soon as it appears, and the video's playlist and segments when the visitor plays it. A compact Player plays the audio. The Player has a "More options" button with a "Report this episode" link. It loads nothing until the visitor chooses it, and then opens show.fm's report form for that episode in a new tab. The Episode list loads the show's episode details from api.show.fm and each episode's artwork as soon as it appears, the audio when the visitor plays an episode, and that episode's transcript file when the visitor opens its transcript. The Play button loads the episode's details from api.show.fm as soon as it appears, and the audio and artwork when the visitor plays it. The Transcript loads the episode's details from api.show.fm and the transcript file as soon as it appears. Artwork, audio and transcript files come from m.cdn.media, or media.podcasterplus.com for some older episodes. Speakers' photos come from the addresses in the episode's credits, normally the same hosts. A video's poster, playlist and segments come from v.cdn.media. The blocks set no cookies. They keep one thing in the visitor's browser, and only when the visitor presses it: a video's Captions button remembers whether captions are on, in the browser's local storage for this site, under the name showfm.captions. With "Load players only after a visitor clicks" turned on, each block first shows a button ("Play podcast episode", "Load episodes" or "Load transcript"), and nothing is requested from show.fm until the visitor presses it. The block then makes the requests above. Each request shows show.fm the visitor's IP address and browser details, as with any web request.
 
 = show.fm embed CDN (embed.cdn.media) =
 
-Not used. The plugin's own code never loads anything from a CDN: the player scripts ship inside the plugin, and the click loader loads only the bundled copy. show.fm embeds in pasted links are always replaced with the plugin's local player, or with a plain link to the show.fm page when the plugin can't play them locally.
+Not used. The plugin's own code never loads a script from a CDN: the player scripts ship inside the plugin, the video code and hls.js among them, and the click loader loads only the bundled copy. show.fm embeds in pasted links are always replaced with the plugin's local player, or with a plain link to the show.fm page when the plugin can't play them locally.
 
 = show.fm account (my.show.fm) =
 
@@ -119,6 +126,22 @@ On a connected site, only people who can publish posts (Authors, Editors and Adm
 = Can I use a shortcode? =
 
 Yes. `[showfm type="player" episode="<episode ID>"]` adds a player. `type` can be `player`, `episodes`, `play` or `transcript`, and the other attributes match the blocks' settings.
+
+Two player settings have no control in the editor yet. `transcript="reader"` makes the Transcript button open the transcript as a full-screen reader, with the player at the top and each speaker's photo beside their lines. `speaker-photos="off"` shows the speakers' initials instead, and loads no photos.
+
+= What happens when an episode has a video? =
+
+The standard-size Player plays the video in the same space and at the same height: the picture above the controls, with captions, a choice of quality, picture in picture and full screen. Nothing plays by itself. A compact Player, and every episode without a video, plays the audio as before. If the video can't play, the Player plays the episode's audio from the same point and says so.
+
+On an episode with a video, captions take the place of the transcript panel under the player, so the Transcript button is not offered there. With `transcript="reader"` the button stays, on the picture.
+
+= Does the plugin store anything in a visitor's browser? =
+
+No cookies, and one setting. When a visitor presses a video's Captions button, the Player remembers whether captions are on for the next video on your site, in the browser's local storage under the name `showfm.captions`. Nothing is stored before that press, and nothing is stored for audio.
+
+= What is "Report this episode"? =
+
+The Player's "More options" button holds a link to show.fm's report form for the episode, where anyone can report the episode to show.fm. It opens in a new tab when the visitor chooses it. Nothing is loaded or sent before that.
 
 = Where are the settings? =
 
@@ -181,6 +204,16 @@ The plugin's settings, cache, scheduled events and its own post meta. Your posts
 5. Swap embeds from other podcast hosts for show.fm blocks. Nothing changes until you confirm.
 
 == Changelog ==
+
+= Unreleased =
+* Bundles @showfm/embed 1.8.0.
+* An episode with a video now plays its video in the standard-size Player, in the same space and at the same height, with captions, a choice of quality, picture in picture and full screen. A compact Player, and every episode without a video, plays the audio as before. Players already on your site pick this up with no change to the post: Player blocks, the `[showfm]` shortcode and pasted show.fm links. The video's poster loads with the Player, and the video itself only when a visitor plays it, from v.cdn.media.
+* On an episode with a video, captions take the place of the transcript panel under the player, so a Player with the Transcript setting on shows no Transcript button for that episode.
+* When a visitor presses a video's Captions button, the Player remembers the choice in the browser's local storage (`showfm.captions`). The blocks set no cookies.
+* Every Player has a "More options" button with "Report this episode", a link that opens show.fm's report form for the episode in a new tab.
+* The Player accepts `transcript="reader"`, which opens the transcript as a full-screen reader with the speakers' photos, and `speaker-photos="off"`, in the shortcode and in the block's attributes. Neither has a control in the editor yet.
+* The plugin now includes hls.js (Apache License 2.0) as part of the bundled player, loaded from the plugin's own folder the first time a visitor plays a video. Its notice and licence are in `assets/showfm-embed-hls-license.txt`.
+* "External services" and the suggested privacy policy text say what the Player now requests and stores.
 
 = 1.1.0 =
 * Embed migration covers custom post types as well as posts and pages: every published post of a type that is public, can be viewed and uses the editor, such as the episodes of Seriously Simple Podcasting. The Migrate tab names the post types it checks, and the `showfm_migrate_post_types` filter adds or leaves out a type.

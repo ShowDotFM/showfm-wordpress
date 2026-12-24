@@ -8,7 +8,7 @@ const target = 'assets/showfm-embed';
 const pkg = JSON.parse(
 	readFileSync( 'node_modules/@showfm/embed/package.json' )
 );
-assert.equal( pkg.version, '1.6.2' );
+assert.equal( pkg.version, '1.8.0' );
 assert.equal(
 	JSON.parse( readFileSync( 'package.json' ) ).devDependencies[
 		'@showfm/embed'
@@ -32,6 +32,25 @@ function hashes( root, path = '' ) {
 					];
 		} );
 }
+// hls.js is the package's one runtime dependency, built into chunks/hls-*.js. Its notice
+// and the Apache License 2.0 ship in assets/showfm-embed-hls-license.txt. A release with
+// another dependency stops here until that one's licence ships too.
+assert.deepEqual( Object.keys( pkg.dependencies ?? {} ), [ 'hls.js' ] );
+const hlsLicence = readFileSync(
+	'assets/showfm-embed-hls-license.txt',
+	'utf8'
+);
+assert.ok(
+	hlsLicence.includes(
+		readFileSync( 'node_modules/hls.js/LICENSE', 'utf8' ).trim()
+	),
+	'assets/showfm-embed-hls-license.txt must hold the LICENSE file of hls.js unchanged.'
+);
+assert.ok(
+	/^ +Apache License\n +Version 2\.0, January 2004$/m.test( hlsLicence ) &&
+		hlsLicence.includes( 'END OF TERMS AND CONDITIONS' ),
+	'assets/showfm-embed-hls-license.txt must hold the Apache License 2.0 in full.'
+);
 if ( ! process.argv.includes( '--check' ) ) {
 	rmSync( target, { recursive: true, force: true } );
 	cpSync( source, target, { recursive: true } );

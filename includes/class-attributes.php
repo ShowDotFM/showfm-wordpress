@@ -22,7 +22,7 @@ final class Attributes {
 	public static function names( string $type ): array {
 		$common = array( 'theme', 'accent', 'api', 'credit', 'load', 'lang' );
 		$types  = array(
-			'player'     => array( 'id', 'episode', 'podcast', 'size', 'wave', 'heading-level', 'transcript', 'mini-player', 'mini-player-position', 'strings' ),
+			'player'     => array( 'id', 'episode', 'podcast', 'size', 'wave', 'heading-level', 'transcript', 'speaker-photos', 'mini-player', 'mini-player-position', 'strings' ),
 			'episodes'   => array( 'id', 'podcast', 'variant', 'layout', 'count', 'season', 'hide', 'descriptions', 'mini-player', 'mini-player-position', 'heading-level' ),
 			'play'       => array( 'episode', 'podcast', 'variant', 'size', 'mini-player', 'mini-player-position' ),
 			'transcript' => array( 'episode', 'for', 'height' ),
@@ -128,7 +128,9 @@ final class Attributes {
 
 	/**
 	 * Drop unknown/invalid attributes. Blocks persist UUIDs; shortcodes also accept slugs.
-	 * Credit is governed by the site owner's opt-in, not by post authors.
+	 * Credit is governed by the site owner's opt-in, not by post authors. The Player's
+	 * `transcript="reader"` (the full-screen reader) and `speaker-photos` (its photos of the
+	 * speakers) have no editor control, like `transcript="open"`.
 	 *
 	 * @param string              $type Element type.
 	 * @param array<string,mixed> $input Untrusted attributes.
@@ -147,7 +149,8 @@ final class Attributes {
 			'descriptions'         => array( 'on', 'off' ),
 			'mini-player'          => array( 'on', 'off' ),
 			'mini-player-position' => array( 'left', 'right' ),
-			'transcript'           => array( 'on', 'off', 'open' ),
+			'transcript'           => array( 'on', 'off', 'open', 'reader' ),
+			'speaker-photos'       => array( 'on', 'off' ),
 			'size'                 => 'play' === $type ? array( 'sm', 'lg' ) : array( 'standard', 'compact' ),
 		);
 		$output = array();

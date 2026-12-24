@@ -49,6 +49,9 @@
 		"transcript": {
 			"type": "string"
 		},
+		"speaker-photos": {
+			"type": "string"
+		},
 		"mini-player": {
 			"type": "string"
 		},
