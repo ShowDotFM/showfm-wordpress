@@ -197,10 +197,13 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
 - `scripts/embed-assets.mjs` holds three things about it, and no more:
     - The SHA-256 of the notices text is recorded for each package version, and the file
       must be the text recorded for the pinned version. With no entry for that version the
-      script stops, so a bump cannot pass with the last release's notices left in place.
+      script stops, so a bump stops until someone records the notices for the new version.
+      The script cannot tell whether the text recorded is right for the bundle.
     - The hls.js version the notices name (1.7.4) is the version string in the hls chunk.
-    - The package declares no runtime dependency but hls.js. A release that declares another
-      stops the script until someone has checked that the notices name it.
+    - Under `dependencies` in its `package.json` the package declares hls.js and nothing
+      else. A release that declares another package there stops the script until someone
+      has checked that the notices name it. The script does not read the peer dependencies
+      (the package declares one, svelte).
 - None of those reads the bundled code. Whether the notices text is right for a bundle
   rests on the package's generator, which reads the installed packages: code compiled
   into a dependency, and the packages the build compiles in, such as Svelte, are in no

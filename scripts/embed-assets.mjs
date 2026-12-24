@@ -70,14 +70,15 @@ assert.ok(
 	),
 	`The notices name hls.js ${ namedHls[ 1 ] }, and the hls chunk does not carry that version.`
 );
-// The runtime dependencies the package declares. A release that declares another stops
-// here, so that someone checks the notices name it before adding it to this list. This
-// sees only what the package's package.json declares: code compiled into a dependency,
-// and the packages the build compiles in, such as Svelte, are not in that list.
+// What the package declares under dependencies in its package.json. A release that
+// declares another package there stops here, so that someone checks the notices name it
+// before adding it to this list. This reads that one key and nothing else: not the peer
+// dependencies (the package declares one, svelte), not code compiled into a dependency,
+// and not the packages the build compiles in.
 assert.deepEqual(
 	Object.keys( pkg.dependencies ?? {} ),
 	[ 'hls.js' ],
-	'@showfm/embed declares a runtime dependency this script does not know. Check that the notices name it, then add it here.'
+	'@showfm/embed declares a package under dependencies that this script does not know. Check that the notices name it, then add it here.'
 );
 if ( ! process.argv.includes( '--check' ) ) {
 	rmSync( target, { recursive: true, force: true } );
