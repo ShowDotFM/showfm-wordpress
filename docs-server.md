@@ -5,8 +5,9 @@ Run `npm ci`, `npm run build` and `composer install` before starting WordPress.
 `@showfm/embed@1.8.0` CDN distribution. `npm run test:assets` compares file lists
 and SHA-256 hashes, including locales and future chunks. The package's MIT
 licence is in `assets/showfm-embed-license.txt`. The package builds hls.js into
-`chunks/hls-*.js`; hls.js's notice and the Apache License 2.0 are in
-`assets/showfm-embed-hls-license.txt`, which the same script checks. WordPress supplies the editor's React
+`chunks/hls-*.js`; the licences and notices of the third-party code in the bundle are in
+`assets/showfm-embed-third-party-notices.txt`, which the same script holds by its SHA-256
+(see docs-release.md). WordPress supplies the editor's React
 and block libraries through the generated dependency file.
 
 The four dynamic blocks are `showfm/player`, `showfm/episodes`, `showfm/play` and

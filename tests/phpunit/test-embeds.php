@@ -456,18 +456,30 @@ class Test_Embeds extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_the_bundled_hls_js_ships_with_its_licence_and_the_readme_names_it(): void {
+	public function test_the_bundle_ships_its_third_party_notices_and_the_readme_names_them(): void {
 		$chunks = glob( SHOWFM_DIR . '/assets/showfm-embed/chunks/hls-*.js' );
 		$this->assertCount( 1, $chunks );
 		// phpcs:disable WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own files.
-		$licence = (string) file_get_contents( SHOWFM_DIR . '/assets/showfm-embed-hls-license.txt' );
+		$notices = (string) file_get_contents( SHOWFM_DIR . '/assets/showfm-embed-third-party-notices.txt' );
 		$readme  = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
+		$hls     = (string) file_get_contents( $chunks[0] );
 		// phpcs:enable
-		$this->assertStringContainsString( 'Copyright (c) 2017 Dailymotion', $licence );
-		$this->assertStringContainsString( 'Version 2.0, January 2004', $licence );
-		$this->assertStringContainsString( 'END OF TERMS AND CONDITIONS', $licence );
+
+		// Each package in the bundle has a section, and the licence texts are there in full.
+		$rule = str_repeat( '=', 78 ) . "\n";
+		foreach ( array( 'hls.js', 'eventemitter3', 'url-toolkit', '@svta/cml-cmcd', '@svta/cml-id3', '@svta/cml-utils', '@svta/cml-structured-field-values', 'svelte', 'esm-env' ) as $package ) {
+			$this->assertMatchesRegularExpression( '~^' . preg_quote( $rule . $package, '~' ) . ' \d+\.\d+\.\d+$~m', $notices, $package );
+		}
+		foreach ( array( 'Copyright (c) 2017 Dailymotion', 'Version 2.0, January 2004', 'END OF TERMS AND CONDITIONS', 'Copyright (c) 2014 Arnout Kazemier', 'Copyright (c) 2015-2016, DASH Industry Forum.', 'Permission is hereby granted, free of charge' ) as $phrase ) {
+			$this->assertStringContainsString( $phrase, $notices );
+		}
+		// The hls.js version the notices name is the one the bundled chunk carries.
+		$this->assertSame( 1, preg_match( '~^' . preg_quote( $rule, '~' ) . 'hls\.js (\d+\.\d+\.\d+)$~m', $notices, $named ) );
+		$this->assertStringContainsString( '="' . $named[1] . '"', $hls );
+
 		$about = explode( '== Changelog ==', $readme )[0];
-		foreach ( array( 'https://github.com/video-dev/hls.js', 'Apache License 2.0', '`assets/showfm-embed-hls-license.txt`', '`chunks/hls-*.js`' ) as $phrase ) {
+		$said  = array( 'https://github.com/video-dev/hls.js', 'hls.js) ' . $named[1], 'Apache License 2.0', '`assets/showfm-embed-third-party-notices.txt`', '`chunks/hls-*.js`', 'eventemitter3', 'url-toolkit', '@svta/cml', 'Svelte', 'esm-env' );
+		foreach ( $said as $phrase ) {
 			$this->assertStringContainsString( $phrase, $about );
 		}
 	}

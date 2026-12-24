@@ -32,24 +32,34 @@ function hashes( root, path = '' ) {
 					];
 		} );
 }
-// hls.js is the package's one runtime dependency, built into chunks/hls-*.js. Its notice
-// and the Apache License 2.0 ship in assets/showfm-embed-hls-license.txt. A release with
-// another dependency stops here until that one's licence ships too.
-assert.deepEqual( Object.keys( pkg.dependencies ?? {} ), [ 'hls.js' ] );
-const hlsLicence = readFileSync(
-	'assets/showfm-embed-hls-license.txt',
-	'utf8'
+// assets/showfm-embed-third-party-notices.txt holds the licences and notices of the
+// third-party code in the bundle: hls.js, the packages compiled into it, Svelte and
+// esm-env. 1.8.0 was released before the package's build wrote such a file, so this one
+// was written by the package's generator from the v1.8.0 tag and is kept here unchanged.
+// Two things are held here: the file is that text, by its SHA-256, and the hls.js version
+// it names is the one the hls chunk carries. Neither reads the bundled code for other
+// packages: a bump takes the notices for the new release and their hash with it.
+const NOTICES_SHA256 =
+	'2d95bfdd3b7d111bc5abc3058900f2a98ae6362e9bd70f69af5b32f318d7dc72';
+const notices = readFileSync( 'assets/showfm-embed-third-party-notices.txt' );
+assert.equal(
+	createHash( 'sha256' ).update( notices ).digest( 'hex' ),
+	NOTICES_SHA256,
+	'assets/showfm-embed-third-party-notices.txt must be the notices text written for this release, unchanged.'
 );
+const namedHls = /^={78}\nhls\.js (\d+\.\d+\.\d+)\n/m.exec(
+	notices.toString( 'utf8' )
+);
+assert.ok( namedHls, 'The notices must name hls.js and its version.' );
+const hlsChunks = readdirSync( join( source, 'chunks' ) ).filter( ( name ) =>
+	/^hls-.+\.js$/.test( name )
+);
+assert.equal( hlsChunks.length, 1 );
 assert.ok(
-	hlsLicence.includes(
-		readFileSync( 'node_modules/hls.js/LICENSE', 'utf8' ).trim()
+	readFileSync( join( source, 'chunks', hlsChunks[ 0 ] ), 'utf8' ).includes(
+		`="${ namedHls[ 1 ] }"`
 	),
-	'assets/showfm-embed-hls-license.txt must hold the LICENSE file of hls.js unchanged.'
-);
-assert.ok(
-	/^ +Apache License\n +Version 2\.0, January 2004$/m.test( hlsLicence ) &&
-		hlsLicence.includes( 'END OF TERMS AND CONDITIONS' ),
-	'assets/showfm-embed-hls-license.txt must hold the Apache License 2.0 in full.'
+	`The notices name hls.js ${ namedHls[ 1 ] }, and the hls chunk does not carry that version.`
 );
 if ( ! process.argv.includes( '--check' ) ) {
 	rmSync( target, { recursive: true, force: true } );

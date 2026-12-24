@@ -91,10 +91,11 @@ showfm/assets/blocks.css
 
 # @showfm/embed's dist/cdn, copied unchanged by scripts/embed-assets.mjs, without the CDN
 # click-loader.js (see .distignore). click-loader-local.js runs in load-on-click mode.
-# chunks/hls-*.js is the package's build of hls.js (Apache-2.0), whose notice and licence
-# are in showfm-embed-hls-license.txt.
+# showfm-embed-license.txt is the package's own licence. The licences and notices of the
+# third-party code in the bundle (hls.js in chunks/hls-*.js, the packages compiled into it,
+# Svelte and esm-env) are in showfm-embed-third-party-notices.txt.
 showfm/assets/showfm-embed-license.txt
-showfm/assets/showfm-embed-hls-license.txt
+showfm/assets/showfm-embed-third-party-notices.txt
 showfm/assets/showfm-embed/v1.js
 showfm/assets/showfm-embed/v1-fallback.css
 showfm/assets/showfm-embed/click-loader-local.js
