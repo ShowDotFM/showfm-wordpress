@@ -81,7 +81,7 @@ Used only after an administrator connects the site to a show.fm account.
 
 Serves the artwork, audio and transcript files of show.fm shows and episodes. media.podcasterplus.com is show.fm's older media host, which some older episodes still use.
 
-* When, in visitors' browsers: see "What do visitors' browsers request?" in the FAQ. A page with a Player or an Episode list contacts the media host on every view, for the artwork, when the visitor plays an episode, for the audio, and when a transcript is opened, for its file. The settings screen also shows each connected show's artwork in the administrator's browser.
+* When, in visitors' browsers: see "What do visitors' browsers request?" in the FAQ. A page with a Player or an Episode list contacts the media host on every view, for the artwork. The audio is requested when the visitor plays an episode, and a transcript file when a transcript is shown. The settings screen also shows each connected show's artwork in the administrator's browser.
 * When, from your server: with "Use the episode artwork as the featured image" on (Settings > show.fm > Publishing), the sync downloads each episode's artwork once into the media library.
 * What is sent: the file's address. show.fm sees the visitor's IP address and browser details, or your server's IP address for artwork downloads. No site key is sent.
 
