@@ -1205,7 +1205,7 @@ class Test_Booking extends WP_UnitTestCase {
 		$said = array(
 			'stays in the page until they send the request. It then goes from the visitor\'s browser straight to book.show.fm',
 			'It is not sent to this site\'s server, and this site stores nothing about a guest.',
-			'loads show.fm\'s check page from book.show.fm in a frame, and that page loads Cloudflare Turnstile from challenges.cloudflare.com',
+			'loads show.fm\'s check page from book.show.fm in a frame, and that page loads Cloudflare Turnstile.',
 			'Cloudflare then sees the visitor\'s IP address and browser details.',
 			'Neither booking block sets a cookie.',
 			'in the browser\'s local storage for this site, under the name showfm:booking-time-format',
@@ -1226,10 +1226,42 @@ class Test_Booking extends WP_UnitTestCase {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own readme.
 		$readme = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
 
-		$this->assertStringContainsString( Privacy::booking(), $readme );
+		// Once, as part of the answer to "What do visitors' browsers request?" in the FAQ.
+		$this->assertSame( 1, substr_count( $readme, Privacy::booking() ) );
+		$this->assertSame( 1, preg_match( '/^== Frequently Asked Questions ==$.*?^= What do visitors\' browsers request\? =\n(.*?)^= /ms', $readme, $answer ) );
+		$this->assertStringContainsString( Privacy::booking(), $answer[1] );
 		foreach ( array( 'https://www.cloudflare.com/website-terms/', 'https://www.cloudflare.com/privacypolicy/', 'https://show.fm/terms', 'https://show.fm/privacy', 'book.show.fm', 'challenges.cloudflare.com' ) as $link ) {
 			$this->assertStringContainsString( $link, $readme );
 		}
+	}
+
+	public function test_the_readme_names_both_booking_services_where_wordpress_org_looks_for_them(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own readme.
+		$readme = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
+		$this->assertSame( 1, preg_match( '/^== External services ==$(.*?)^== /ms', $readme, $services ) );
+
+		foreach ( array( '= show.fm booking (book.show.fm) =', '= Cloudflare Turnstile (challenges.cloudflare.com) =', 'https://www.cloudflare.com/website-terms/', 'https://www.cloudflare.com/privacypolicy/', 'what the visitor typed', 'nothing about a guest is saved on your site' ) as $said ) {
+			$this->assertStringContainsString( $said, $services[1] );
+		}
+		// Each entry that sends a reader on names the question by its title.
+		$this->assertSame( 4, substr_count( $services[1], '"What do visitors\' browsers request?" in the FAQ' ) );
+		$this->assertStringNotContainsString( 'What visitors\' browsers request', $readme );
+	}
+
+	public function test_the_readme_stays_within_the_length_wordpress_org_shows(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own readme.
+		$readme = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
+		$words  = static function ( string $section ) use ( $readme ): int {
+			preg_match( '/^== ' . preg_quote( $section, '/' ) . ' ==$(.*?)(?=^== |\z)/ms', $readme, $found );
+			return count( preg_split( '/\s+/', trim( $found[1] ?? '' ), -1, PREG_SPLIT_NO_EMPTY ) );
+		};
+
+		// WordPress.org shows "External services" as part of the Description and cuts the
+		// two together after 2,500 words, and the FAQ after 5,000. It counts after turning
+		// links into HTML, which adds a word for each link, so these stop a little short.
+		$this->assertLessThanOrEqual( 2400, $words( 'Description' ) + $words( 'External services' ) );
+		$this->assertLessThanOrEqual( 4800, $words( 'Frequently Asked Questions' ) );
+		$this->assertGreaterThan( 1500, $words( 'External services' ), 'The section was found.' );
 	}
 
 	public function test_the_one_thing_the_form_keeps_is_the_one_the_text_names(): void {

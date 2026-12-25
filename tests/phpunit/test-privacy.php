@@ -132,6 +132,10 @@ class Test_Privacy extends WP_UnitTestCase {
 			$this->assertStringContainsString( $block, $timing );
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own readme.
-		$this->assertStringContainsString( $timing, (string) file_get_contents( SHOWFM_DIR . '/readme.txt' ) );
+		$readme = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
+		// The readme says it once, as the answer to a question of its own in the FAQ.
+		$this->assertSame( 1, substr_count( $readme, $timing ) );
+		$this->assertSame( 1, preg_match( '/^== Frequently Asked Questions ==$.*?^= What do visitors\' browsers request\? =\n(.*?)^= /ms', $readme, $answer ) );
+		$this->assertStringContainsString( $timing, $answer[1] );
 	}
 }

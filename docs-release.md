@@ -223,8 +223,8 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
 - A bump can change what a Player already on a site shows, loads or stores, with no change
   to the post: 1.8.0 added video and "Report this episode" that way. 1.9.0 added the booking
   elements, which a page gets only from a booking block or shortcode. So with each bump I
-  read the package's changelog and README for both, and bring the readme's "What visitors'
-  browsers request" and the suggested privacy text (`Privacy::text()`, the same words) in
+  read the package's changelog and README for both, and bring the readme's "What do
+  visitors' browsers request?" (in its FAQ) and the suggested privacy text (`Privacy::text()`, the same words) in
   line. `tests/phpunit/test-privacy.php` fails if a bundled script uses the browser's
   storage anywhere the text doesn't say. The booking blocks have a paragraph of their own
   (`Privacy::booking()`), which `tests/phpunit/test-booking.php` holds to the readme word for
