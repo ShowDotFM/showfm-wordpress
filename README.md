@@ -141,6 +141,11 @@ player none is added, and a members-only player is left for a manual check.
   transcript and featured image choices are stored on it (`_showfm_post_options`), so changing a
   setting never rewrites an existing post. The template is set as `_wp_page_template` meta after
   checking it, never as `page_template`, which would fail the insert after the row exists.
+- `Booking` keeps the id of the booking thank-you page the plugin made and the choice to tell
+  show.fm its address. `Booking_Endpoint` is `showfm/v1/admin/booking` (GET),
+  `admin/booking/thank-you-page` (POST, for `manage_options` and `publish_pages`) and
+  `admin/booking/report` (POST), with the `wp_rest` nonce. The two booking blocks and their
+  routes are described in [docs-server.md](docs-server.md#booking-blocks).
 - `Publishing_Endpoint` is `showfm/v1/admin/publishing` (GET and POST), for `manage_options`
   with the `wp_rest` nonce. The GET answers with the settings, the choices for each field, the
   connected shows, a fixable sync problem (`row_post_type` or `row_author`) and the recent
@@ -229,7 +234,10 @@ Plan sections 5.2.2, 5.2.6 and 5.3.5 (show.fm issue #731). Every admin action ne
    claims are removed on the next claim. The body is never read. The handler queues one
    `showfm_pull` event, calls `spawn_cron()` and answers 202.
 7. **Health.** The daily `showfm_health` event POSTs `/v1/me/sites/{id}/health` with the
-   versions, `last_sync_at` and `sync_error_count`. A 401 from any keyed call marks the
+   versions, `last_sync_at` and `sync_error_count`, and `thank_you_url` when an
+   administrator has chosen to report the booking thank-you page. The single
+   `showfm_health_soon` event sends the same report once, a minute after that choice or the
+   page changes. A 401 from any keyed call marks the
    connection "reconnect needed" and stops keyed calls. A 429 holds every keyed call until
    its Retry-After has passed (`showfm_rate_limited_until`).
 

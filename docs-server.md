@@ -2,7 +2,7 @@
 
 Run `npm ci`, `npm run build` and `composer install` before starting WordPress.
 `npm run zip` builds the editor entry point and copies every file from the exact
-`@showfm/embed@1.8.0` CDN distribution. `npm run test:assets` compares file lists
+`@showfm/embed@1.9.0` CDN distribution. `npm run test:assets` compares file lists
 and SHA-256 hashes, including locales and future chunks. The package's MIT
 licence is in `assets/showfm-embed-license.txt`. The package builds hls.js into
 `chunks/hls-*.js`; the licences and notices of the third-party code in the bundle are in
@@ -10,8 +10,10 @@ licence is in `assets/showfm-embed-license.txt`. The package builds hls.js into
 (see docs-release.md). WordPress supplies the editor's React
 and block libraries through the generated dependency file.
 
-The four dynamic blocks are `showfm/player`, `showfm/episodes`, `showfm/play` and
-`showfm/transcript`. Element attributes use their literal names, including
+The four dynamic player blocks are `showfm/player`, `showfm/episodes`, `showfm/play` and
+`showfm/transcript`. The two booking blocks, `showfm/booking` and `showfm/booking-receipt`,
+are dynamic too and are described under [Booking blocks](#booking-blocks): nothing in the
+rest of this section (snapshots, the cache, JSON-LD) applies to them. Element attributes use their literal names, including
 `heading-level`, `mini-player` and the list's `variant` (never `style`). `episode`
 and `podcast` are UUIDs in blocks. The shortcode also accepts a podcast slug.
 The editor controls are deliberately deferred to WP-2b; existing attributes can
@@ -35,6 +37,8 @@ Examples:
 [showfm type="episodes" podcast="my-show" variant="minimal" count="5"]
 [showfm type="play" episode="11111111-2222-4333-8444-555555555555" variant="label"]
 [showfm type="transcript" episode="11111111-2222-4333-8444-555555555555" for="player-one"]
+[showfm type="booking" link="https://book.show.fm/my-show/guest-interview"]
+[showfm type="booking-receipt"]
 ```
 
 `showfm/episode` binds `args.key` values `title`, `description`, `published_date`
@@ -59,6 +63,83 @@ block/shortcode rendering. Both subdomain and legacy path listen URLs register
 against the site's configured API endpoint. The provider validates the paths. Recognised episode/latest iframe responses are
 converted to local players when output, so credit preferences, cached fallbacks
 and the bundled-script policy apply to oEmbed as well.
+
+## Booking blocks
+
+`Embed::render()` sends both types to `Embed::booking()`, which reads its own attributes and
+nothing else: no cache, no request, no connection, no site key, and nothing from the request
+(`$_GET`, `$_POST`, cookies, headers). The same attributes always give the same HTML.
+
+| Type              | Attributes (`Attributes::names()`) | Output                                                                                   |
+| ----------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| `booking`         | `link`, `theme`, `accent`, `lang`  | `<showfm-booking link="…">` around a link to the booking page ("Book a time on show.fm") |
+| `booking-receipt` | `theme`, `accent`, `lang`          | `<showfm-booking-receipt>` around `<p>Thanks. Your request has been sent.</p>`           |
+
+- `Attributes::booking_link()` keeps a link only when it is a booking link's address on the
+  environment's booking host: https, that host exactly, no port, no sign-in part, and a path
+  of the show and the link (`[a-z0-9-]`, 1 to 100 characters each). A trailing slash, a
+  query and a fragment are dropped, and `show/link` alone is accepted. The element gets the
+  address written out in full. A form without such a link prints nothing.
+- `theme` is `light` or `dark`, `accent` a hex colour, `lang` letters, digits, hyphens and
+  underscores. No other attribute reaches either element: not `host`, `api`, `load`, `id`,
+  `credit` or `platform`, and nothing a post author adds.
+- The thank-you element is empty on the server. The package's element reads the reference a
+  booking link adds to the page's address (`?showfm_receipt=…`), takes it out of the address
+  and asks the booking host in the visitor's browser. The plugin never reads that parameter,
+  so the page is the same for every visitor and a page cache holds nothing about a guest.
+  `tests/phpunit/test-booking.php` renders every attribute set with and without request
+  values and compares the bytes.
+- `Environment::booking()` is the booking host: `https://book.show.fm` in production. An
+  environment given through `showfm_environment` may add `'booking' => 'https://…'` (an https
+  origin). Without one it has no booking host: both types print nothing, and production's
+  host is never used in its place. Outside production the elements also get `host="…"`.
+- With "Load players only after a visitor clicks" on, both elements get `load="click"` and the
+  page loads `click-loader-local.js` as for every other block. The package draws no button
+  for them: they show their fallback and ask the booking host nothing until the site's
+  consent tool runs `showfm.load()`. The plugin adds no button of its own.
+- `Theme::global_css()` names both tags, so the theme's accent and font reach them, and the
+  blocks' colour, typography and spacing supports map as for the other blocks.
+
+### The thank-you page and its routes
+
+`Booking` keeps two options: `showfm_thank_you_page` (the id of the page the plugin made) and
+`showfm_report_thank_you_page` (false until an administrator turns it on). `Booking_Endpoint`
+adds three routes for the settings screen's Booking tab, all with the `wp_rest` nonce:
+
+| Route                                         | Needs                                | Does                                                                                  |
+| --------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------- |
+| `GET showfm/v1/admin/booking`                 | `manage_options`                     | The tab's data. Reading changes nothing.                                              |
+| `POST showfm/v1/admin/booking/thank-you-page` | `manage_options` and `publish_pages` | Makes the page (201), or answers with the one already made (200). Takes no arguments. |
+| `POST showfm/v1/admin/booking/report`         | `manage_options`                     | Saves `report` (a boolean, required; anything else is a 400).                         |
+
+- The page is published, titled "Thank you", holds `<!-- wp:showfm/booking-receipt /-->`
+  alone, and is always a new post: WordPress gives it a free slug, and no existing page is
+  read or changed. Nothing in the request is used for it.
+- A second press answers with the same page while it exists, is a page and is not in the
+  bin, whatever its owner has since done to it. A page that is gone is replaced by a new
+  one. An options lease (`showfm_thank_you_page_lock`) keeps two presses at once from making
+  two pages: the second gets a 409 and can press again.
+- Where the environment has no booking host the route answers 409 and makes nothing.
+- `Health::payload()` adds `thank_you_url` only when the choice is on, the page is published
+  and `Sync::validate_post_url( get_permalink( $page ) )` passes: https, on the host of
+  `home_url()` (the address the plugin registers with show.fm), under its path for a site in
+  a subdirectory, with no port, sign-in part or fragment. Otherwise the field is left out of
+  the body altogether. The uninstaller removes both options and keeps the page.
+- So that show.fm does not wait a day, `Health::schedule_soon()` queues one single event,
+  `showfm_health_soon`, 60 seconds out. It runs `Health::run()`, the daily report's own
+  function: the body is read when it runs, and a refusal is handled as the daily report's
+  is (after a 429 the client sends nothing until Retry-After has passed; nothing retries).
+  At most one such event waits at a time. Nothing is queued when the site is not connected,
+  or when the daily report is itself due within five minutes. The daily event is never
+  moved. The event is in `Plugin::CRON_HOOKS`, so disconnecting, deactivation and uninstall
+  clear it.
+- What queues it: `Booking::set_reporting()` when the choice changes, either way; and,
+  while the choice is on, the page being made, published, unpublished or binned
+  (`transition_post_status`), deleted (`deleted_post`), the page or a page above it getting
+  a new slug, parent or post type (`post_updated`), the permalink structure changing
+  (`permalink_structure_changed`), and the front page setting changing
+  (`update_option_show_on_front`, `update_option_page_on_front`). A change to the site's
+  own address is left to the daily report.
 
 ## Cache changes and page caches
 
@@ -115,9 +196,10 @@ result; CI regenerates and rejects a diff. PHPUnit compares every output byte,
 including serialised JSON-LD. Run single-site and multisite PHPUnit plus the
 Playwright no-JavaScript fallback test.
 
-The pinned 1.8.0 package registers all four elements (`showfm-player`, `showfm-episodes`,
-`showfm-play` and `showfm-transcript`), loading the list, play button, transcript and video
-code, and hls.js, from `chunks/` next to `v1.js`. With "Load players only after a visitor clicks" on, the front end
+The pinned 1.9.0 package registers all six elements (`showfm-player`, `showfm-episodes`,
+`showfm-play`, `showfm-transcript`, `showfm-booking` and `showfm-booking-receipt`), loading the
+list, play button, transcript, video and booking code, and hls.js, from `chunks/` next to
+`v1.js`. A page with no booking element never loads the booking chunk. With "Load players only after a visitor clicks" on, the front end
 enqueues the package's self-hosting `click-loader-local.js` instead of `v1.js`. It names no
 host. It takes `v1.js` from `window.showfmEmbedSrc`, which an inline script set by
 `Assets::register()` sets before it, then from `data-src`, which `Assets::loader_tag()` adds
@@ -128,7 +210,9 @@ left out of the zip (`.distignore`), and `scripts/check-zip.mjs` fails if any sh
 names embed.cdn.media. Its
 facades ("Play podcast episode", "Load episodes", "Load transcript") add the local `v1.js`
 on the first press. The editor always enqueues `v1.js`. `tests/e2e/click-to-load.spec.js`
-checks every block: a facade, no request before the click, and an upgrade after it. It also
+checks every player block: a facade, no request before the click, and an upgrade after it.
+`tests/e2e/booking.spec.js` checks the booking blocks in that mode: the fallback, the click
+loader and not `v1.js`, and no request to the booking host. It also
 rewrites the page as an optimiser might: `data-src` stripped, the global dropped, both, and the
 loader run as a module without `currentScript`. Every element also carries `platform="wordpress"`
 (`Attributes::clean()` on the server, `elementAttributes()` in the editor). From 1.6.0 the

@@ -1,13 +1,14 @@
 # Block editor UI (WP-2b)
 
 The editor script (`src/`, built to `build/index.js` and `build/index.css`) gives the four
-blocks their placeholders, pickers, inspector controls and in-block states, and adds the
-"show.fm" panel to the post sidebar. It follows the plugin design, areas 6 (Blocks) and 7
+player blocks (Player, Episode list, Play button and Transcript) their placeholders, pickers,
+inspector controls and in-block states, and adds the "show.fm" panel to the post sidebar. The
+two booking blocks have a flow of their own: see [Booking blocks](#booking-blocks). It follows the plugin design, areas 6 (Blocks) and 7
 (Post sidebar). The front end is unchanged: blocks still render from the cache (WP-2a).
 
 ## Flow
 
-Every block goes through the same steps (`src/components/block-edit.js`):
+Every player block goes through the same steps (`src/components/block-edit.js`):
 
 1. **Show.** Not connected: a "Show address or slug" field. It accepts
    `the-long-table.show.fm`, `https://show.fm/the-long-table`, a slug or a UUID
@@ -43,6 +44,45 @@ The Transcript follows a Player or Episode list on the page. Choosing one gives 
 an element `id` (always `showfm-` and up to 57 letters, digits, hyphens or underscores, so it
 cannot clash with a page's own ids) if it has no valid unique one, and the transcript keeps `for` and the followed
 block's `episode` in step. Without a block to follow it shows one episode's transcript.
+
+## Booking blocks
+
+`showfm/booking` ("show.fm Booking form", `src/blocks/booking.js`) and
+`showfm/booking-receipt` ("show.fm Booking thank-you", `src/blocks/booking-receipt.js`) take
+no show and no episode, make no request to the plugin's REST routes, and work on a site that
+is not connected.
+
+| Block             | Attributes                        | Element                    |
+| ----------------- | --------------------------------- | -------------------------- |
+| Booking form      | `link`, `theme`, `accent`, `lang` | `<showfm-booking>`         |
+| Booking thank-you | `theme`, `accent`, `lang`         | `<showfm-booking-receipt>` |
+
+`theme` is `light` or `dark`; "Follow visitor" stores nothing. Neither block has a `lang`
+control: the attribute is for the code editor and the shortcode. The thank-you block has no
+attribute that could hold anything about a guest, and can be on a page once.
+
+1. **Address.** The form starts with one field, "Booking link address". `bookingLinkAddress()`
+   (`src/booking-link.js`) holds it to the server's rule (`Attributes::booking_link()`): https,
+   on the booking host of the site's show.fm environment (`bookingHost` in
+   `window.showfmEditor`), no port and no sign-in part, and exactly the show and the link in
+   the path. A trailing slash, a query and a fragment are dropped, and `show/link` alone is
+   written out in full. `tests/fixtures/booking-links.json` holds the cases, and both the
+   editor's check and the server's are tested against it.
+2. **A wrong address.** The field stays, with what was typed, under "That isn't a booking
+   link's address. It looks like `https://book.show.fm/your-show/your-link`." Nothing is saved.
+   A block saved with a wrong address (in the code editor, or for another environment) opens
+   the same way. On the front end such a block prints nothing.
+3. **Preview.** The real element, inside `Disabled`, so nobody books from the editor. The
+   preview asks the booking host for the link, as a visitor's browser does. "Change booking
+   link" in the toolbar and the inspector brings the field back; Cancel keeps the saved link.
+
+Where the environment has no booking host (`bookingHost` is null) both blocks say "Booking
+forms aren't available in the show.fm environment this site uses." and show nothing else.
+
+With "Load players only after a visitor clicks" on (`loadOnClick` in `window.showfmEditor`),
+each block still previews, under a notice that says what a visitor sees until the site's
+consent tool loads show.fm content: a link to the booking page for the form, and "Thanks.
+Your request has been sent." for the thank-you block.
 
 ## Editor states
 
@@ -97,7 +137,8 @@ snapshot and never fetches.
 
 `Editor::enqueue` prints `window.showfmEditor` before the script: `connected`,
 `privateData` (connected and the user can publish), `reconnect`, `canConnect`, `connectUrl`,
-`appUrl` and `api`. Nothing secret.
+`appUrl`, `api`, `listenRoots`, `mediaHosts`, `bookingHost` (the environment's booking host, or
+null) and `loadOnClick` (the Display tab's switch). Nothing secret.
 
 ## Post panel
 
@@ -111,7 +152,7 @@ post" writes `_showfm_episode_id`, which the bindings source reads.
 ## Tests
 
 - `npm run test:js` runs Vitest (jsdom) on `src/test/`: helpers, pickers, controls, states,
-  the block flow, the transcript and the post panel.
+  the block flow, the transcript, the post panel and the booking blocks (`booking.test.js`).
 - `tests/phpunit/test-editor-api.php` covers capability, nonce, caching, states, 401 and 429
   handling and secrecy; `test-editor-blocks.php` the server changes.
 - `tests/e2e/editor.spec.js` runs on `wp-env` with the test plugin
