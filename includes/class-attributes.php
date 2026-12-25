@@ -20,6 +20,14 @@ final class Attributes {
 	 * @return string[]
 	 */
 	public static function names( string $type ): array {
+		// The booking elements take none of the players' attributes but these.
+		$booking = array(
+			'booking'         => array( 'link', 'theme', 'accent', 'lang' ),
+			'booking-receipt' => array( 'theme', 'accent', 'lang' ),
+		);
+		if ( isset( $booking[ $type ] ) ) {
+			return $booking[ $type ];
+		}
 		$common = array( 'theme', 'accent', 'api', 'credit', 'load', 'lang' );
 		$types  = array(
 			'player'     => array( 'id', 'episode', 'podcast', 'size', 'wave', 'heading-level', 'transcript', 'speaker-photos', 'mini-player', 'mini-player-position', 'strings' ),
@@ -73,6 +81,81 @@ final class Attributes {
 			return null;
 		}
 		return 'https://' . $slug . '.' . Environment::get()['listen'];
+	}
+
+	/** One part of a booking link's address: a show's or a link's slug. */
+	const BOOKING_SLUG = '[a-z0-9-]{1,100}';
+
+	/**
+	 * A booking link's address on the environment's booking host, written out in full, or
+	 * null. Accepts the address of the booking page (https, that host, no port or sign-in
+	 * part, exactly the show and the link in the path; a trailing slash, a query and a
+	 * fragment are dropped) and the short form `show/link`. Null when the environment has no
+	 * booking host.
+	 *
+	 * @param mixed $value Candidate address.
+	 */
+	public static function booking_link( $value ): ?string {
+		$origin = Environment::booking();
+		if ( null === $origin || ! is_string( $value ) ) {
+			return null;
+		}
+		$value = trim( $value );
+		if ( preg_match( '~\A(' . self::BOOKING_SLUG . ')/(' . self::BOOKING_SLUG . ')\z~', $value, $short ) ) {
+			return $origin . '/' . $short[1] . '/' . $short[2];
+		}
+		if ( strlen( $value ) > 2048 || ! preg_match( '~\Ahttps://[^\s\\\\]+\z~i', $value ) ) {
+			return null;
+		}
+		$parts = wp_parse_url( $value );
+		if (
+			! is_array( $parts )
+			|| isset( $parts['port'] ) || isset( $parts['user'] ) || isset( $parts['pass'] )
+			|| 'https://' . strtolower( (string) ( $parts['host'] ?? '' ) ) !== $origin
+			|| ! preg_match( '~\A/(' . self::BOOKING_SLUG . ')/(' . self::BOOKING_SLUG . ')/?\z~', (string) ( $parts['path'] ?? '' ), $path )
+		) {
+			return null;
+		}
+		return $origin . '/' . $path[1] . '/' . $path[2];
+	}
+
+	/**
+	 * What a booking element may carry: its link (the form only), a pinned theme, an accent
+	 * colour and a language. Outside production it also gets the environment's booking host.
+	 * A form with no usable link gets no `link`, and the renderer then prints nothing.
+	 *
+	 * @param string              $type  `booking` or `booking-receipt`.
+	 * @param array<string,mixed> $input Untrusted attributes.
+	 * @return array<string,string>
+	 */
+	private static function clean_booking( string $type, array $input ): array {
+		$output = array();
+		$link   = 'booking' === $type ? self::booking_link( $input['link'] ?? null ) : null;
+		if ( null !== $link ) {
+			$output['link'] = $link;
+		}
+		foreach ( array( 'theme', 'accent', 'lang' ) as $name ) {
+			$value = isset( $input[ $name ] ) && is_scalar( $input[ $name ] ) ? (string) $input[ $name ] : '';
+			$valid = array(
+				'theme'  => in_array( $value, array( 'light', 'dark' ), true ),
+				'accent' => 1 === preg_match( '/\A#(?:[a-f0-9]{3}|[a-f0-9]{6})\z/i', $value ),
+				'lang'   => 1 === preg_match( '/\A[a-zA-Z0-9_-]+\z/', $value ),
+			);
+			if ( $valid[ $name ] ) {
+				$output[ $name ] = $value;
+			}
+		}
+		$origin = Environment::booking();
+		if ( null !== $origin && ! Environment::is_production() ) {
+			$output['host'] = $origin;
+		}
+		// Consent mode is the site owner's choice: it applies to every embed when on. A
+		// booking element then loads nothing and shows its fallback until the page's consent
+		// tool runs showfm.load().
+		if ( Embed_Settings::enabled( Embed_Settings::LOAD_ON_CLICK ) ) {
+			$output['load'] = 'click';
+		}
+		return $output;
 	}
 
 	/**
@@ -138,6 +221,9 @@ final class Attributes {
 	 * @return array<string,string>
 	 */
 	public static function clean( string $type, array $input, bool $block = false ): array {
+		if ( 'booking' === $type || 'booking-receipt' === $type ) {
+			return self::clean_booking( $type, $input );
+		}
 		$enums  = array(
 			'theme'                => array( 'auto', 'light', 'dark' ),
 			'wave'                 => array( 'true', 'false' ),

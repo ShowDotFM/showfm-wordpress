@@ -54,7 +54,7 @@ class Test_Editor_Blocks extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'id', $registry->get_registered( 'showfm/player' )->attributes );
 		$this->assertArrayHasKey( 'id', $registry->get_registered( 'showfm/episodes' )->attributes );
 		$this->assertArrayHasKey( 'podcast', $registry->get_registered( 'showfm/play' )->attributes );
-		foreach ( array( 'player', 'episodes', 'play', 'transcript' ) as $type ) {
+		foreach ( array( 'player', 'episodes', 'play', 'transcript', 'booking', 'booking-receipt' ) as $type ) {
 			$block = $registry->get_registered( 'showfm/' . $type );
 			$this->assertContains( 'showfm-block-editor', $block->editor_script_handles );
 			$this->assertContains( 'showfm-block-editor', $block->editor_style_handles );

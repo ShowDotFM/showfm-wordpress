@@ -1,0 +1,250 @@
+{
+	"comment": "Booking link addresses on the production booking host (https://book.show.fm): what was pasted, and the show/link kept, or null. The server (Attributes::booking_link) and the editor (bookingLinkAddress) must both give these answers.",
+	"cases": [
+		{
+			"name": "the address",
+			"typed": "https://book.show.fm/the-long-table/guest-interview",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "with a trailing slash",
+			"typed": "https://book.show.fm/the-long-table/guest-interview/",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "with spaces around it",
+			"typed": "  https://book.show.fm/the-long-table/guest-interview\n",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "with a query",
+			"typed": "https://book.show.fm/the-long-table/guest-interview?utm_source=x",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "with a fragment",
+			"typed": "https://book.show.fm/the-long-table/guest-interview#times",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "with a query and a fragment",
+			"typed": "https://book.show.fm/the-long-table/guest-interview/?a=b#c",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "the host in capitals",
+			"typed": "https://BOOK.show.fm/the-long-table/guest-interview",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "the scheme in capitals",
+			"typed": "HTTPS://book.show.fm/the-long-table/guest-interview",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "the short form",
+			"typed": "the-long-table/guest-interview",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "the short form with spaces around it",
+			"typed": " the-long-table/guest-interview ",
+			"kept": "the-long-table/guest-interview"
+		},
+		{
+			"name": "the longest parts",
+			"typed": "https://book.show.fm/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			"kept": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		},
+		{
+			"name": "http",
+			"typed": "http://book.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "no scheme",
+			"typed": "book.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "two slashes and no scheme",
+			"typed": "//book.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "another scheme",
+			"typed": "javascript://book.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "another host",
+			"typed": "https://example.com/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a listen page",
+			"typed": "https://the-long-table.show.fm/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "the app",
+			"typed": "https://my.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a host that ends the same",
+			"typed": "https://notbook.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a host that starts the same",
+			"typed": "https://book.show.fm.example.com/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a host with a dot after it",
+			"typed": "https://book.show.fm./the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a sign-in part",
+			"typed": "https://book.show.fm@example.com/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a sign-in part on the host",
+			"typed": "https://user:pass@book.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a user on the host",
+			"typed": "https://user@book.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a port",
+			"typed": "https://book.show.fm:8443/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "the usual port written out",
+			"typed": "https://book.show.fm:443/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "the show alone",
+			"typed": "https://book.show.fm/the-long-table",
+			"kept": null
+		},
+		{
+			"name": "the host alone",
+			"typed": "https://book.show.fm/",
+			"kept": null
+		},
+		{
+			"name": "a third part",
+			"typed": "https://book.show.fm/the-long-table/guest-interview/extra",
+			"kept": null
+		},
+		{
+			"name": "an empty part",
+			"typed": "https://book.show.fm/the-long-table//guest-interview",
+			"kept": null
+		},
+		{
+			"name": "dot segments",
+			"typed": "https://book.show.fm/the-long-table/../guest-interview",
+			"kept": null
+		},
+		{
+			"name": "dot segments that end on a link",
+			"typed": "https://book.show.fm/x/../the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "capitals in the path",
+			"typed": "https://book.show.fm/The-Long-Table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "an encoded part",
+			"typed": "https://book.show.fm/the-long-table/guest%2Dinterview",
+			"kept": null
+		},
+		{
+			"name": "an underscore",
+			"typed": "https://book.show.fm/the_long_table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a part too long",
+			"typed": "https://book.show.fm/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a short form too long",
+			"typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a short form with three parts",
+			"typed": "a/b/c",
+			"kept": null
+		},
+		{
+			"name": "a short form in capitals",
+			"typed": "The-Long-Table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "one word",
+			"typed": "guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a backslash",
+			"typed": "https://book.show.fm\\the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a space inside",
+			"typed": "https://book.show.fm/the-long table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a tab inside",
+			"typed": "https://book.show.fm/the-long-table/\tguest-interview",
+			"kept": null
+		},
+		{
+			"name": "markup",
+			"typed": "https://book.show.fm/the-long-table/\"><script>alert(1)</script>",
+			"kept": null
+		},
+		{
+			"name": "an address after a line",
+			"typed": "x\nhttps://book.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "two addresses",
+			"typed": "https://book.show.fm/the-long-table/guest-interview https://book.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "far too long",
+			"typed": "https://book.show.fm/the-long-table/guest-interview?aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			"kept": null
+		},
+		{
+			"name": "empty",
+			"typed": "",
+			"kept": null
+		},
+		{
+			"name": "spaces",
+			"typed": "   ",
+			"kept": null
+		}
+	]
+}

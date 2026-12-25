@@ -21,6 +21,8 @@ showfm/includes/class-attributes.php
 showfm/includes/class-autoloader.php
 showfm/includes/class-bindings.php
 showfm/includes/class-blocks.php
+showfm/includes/class-booking-endpoint.php
+showfm/includes/class-booking.php
 showfm/includes/class-cache.php
 showfm/includes/class-challenge-endpoint.php
 showfm/includes/class-cli.php
@@ -70,6 +72,8 @@ showfm/includes/class-text.php
 showfm/includes/class-theme.php
 showfm/includes/class-uninstaller.php
 
+showfm/blocks/booking-receipt/block.json
+showfm/blocks/booking/block.json
 showfm/blocks/episodes/block.json
 showfm/blocks/play/block.json
 showfm/blocks/player/block.json

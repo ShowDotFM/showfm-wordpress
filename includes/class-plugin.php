@@ -30,6 +30,7 @@ final class Plugin {
 		Sync::POLL_HOOK,
 		Ping_Endpoint::PULL_HOOK,
 		Account::REFRESH_HOOK,
+		Health::SOON_HOOK,
 	);
 
 	/**
@@ -74,6 +75,8 @@ final class Plugin {
 		add_action( Cache::REFRESH_HOOK, array( self::cache(), 'refresh' ) );
 		add_filter( 'site_status_tests', array( Health::class, 'site_tests' ) );
 		add_action( Health::HOOK, array( self::health(), 'run' ) );
+		add_action( Health::SOON_HOOK, array( self::health(), 'run' ) );
+		Booking::register();
 		add_action( Account::REFRESH_HOOK, array( Account::class, 'run_refresh' ) );
 		// phpcs:ignore WordPress.WP.CronInterval.ChangeDetected -- Sync::schedules sets a 900-second interval.
 		add_filter( 'cron_schedules', array( Sync::class, 'schedules' ) );
@@ -127,6 +130,7 @@ final class Plugin {
 		$status = new Admin_Status( self::connection() );
 		( new Admin_Endpoint( self::connect(), $status ) )->register();
 		( new Publishing_Endpoint( self::connection() ) )->register();
+		( new Booking_Endpoint( self::connection() ) )->register();
 		( new Migrate_Endpoint( new Migration_Admin( new Migrator( self::connection(), self::api_client() ) ) ) )->register();
 	}
 

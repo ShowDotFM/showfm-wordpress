@@ -136,6 +136,10 @@ final class Editor_Api {
 			// The environment's hosts, so the editor checks links by the server's rules.
 			'listenRoots' => Environment::listen_domains(),
 			'mediaHosts'  => Environment::media_hosts(),
+			// The booking host the booking block's address must be on, or null for none.
+			'bookingHost' => Environment::booking(),
+			// So the booking blocks can say what a visitor sees while this is on.
+			'loadOnClick' => Embed_Settings::enabled( Embed_Settings::LOAD_ON_CLICK ),
 		);
 	}
 

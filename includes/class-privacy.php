@@ -50,10 +50,27 @@ final class Privacy {
 				$media,
 				$video
 			),
-			__( 'When this site is connected to a show.fm account, the site\'s server sends show.fm: the site\'s address, its name, the WordPress, PHP and plugin versions, the site key show.fm issued, sync times and error counts, the feed sequence number, and the address, ID, publication state and source content hash of each post synced from show.fm. It never uploads the WordPress post text. When featured images are enabled, the server downloads public artwork into the media library; the image host sees the server IP address, but never the site key. It does not send visitor data. show.fm sends this site signed wake-up requests that carry no personal data.', 'showfm' ),
+			self::booking(),
+			__( 'When this site is connected to a show.fm account, the site\'s server sends show.fm: the site\'s address, its name, the WordPress, PHP and plugin versions, the site key show.fm issued, sync times and error counts, the feed sequence number, and the address, ID, publication state and source content hash of each post synced from show.fm. When an administrator has turned on "Tell show.fm the address of this page", it also sends the address of the booking thank-you page. It never uploads the WordPress post text. When featured images are enabled, the server downloads public artwork into the media library; the image host sees the server IP address, but never the site key. It does not send visitor data. show.fm sends this site signed wake-up requests that carry no personal data.', 'showfm' ),
 			__( 'While connected, the site\'s server also asks show.fm for the account holder’s name and the names and addresses of the shows the site posts for, right after connecting and once a day. It keeps them in the WordPress database to show on the plugin\'s settings screen, and deletes them when the site disconnects or the plugin is uninstalled. When an administrator disconnects the site, the site\'s server asks show.fm to revoke the site\'s key. The plugin keeps a list of the last 20 changes it made to posts (the episode title, the show and the post), which only administrators see. For each administrator, the plugin also remembers which of its admin notices they dismissed.', 'showfm' ),
 			__( 'show.fm\'s privacy policy is at https://show.fm/privacy.', 'showfm' ),
 		);
-		return implode( "\n\n", $paragraphs );
+		return implode( "\n\n", array_filter( $paragraphs ) );
+	}
+
+	/**
+	 * What the two booking blocks request and keep. Empty when the site's show.fm
+	 * environment has no booking host: the blocks show nothing there.
+	 */
+	public static function booking(): string {
+		$origin = Environment::booking();
+		if ( null === $origin ) {
+			return '';
+		}
+		return sprintf(
+			/* translators: %s: show.fm booking host, such as book.show.fm. */
+			__( 'The Booking form block shows one of a show\'s booking links, so a guest can ask for a time without leaving this site. As soon as it appears, it loads the link\'s details and its free days and times from %1$s, and the show\'s cover from the address show.fm gives for it. What the visitor types, such as their name, email address and answers to the link\'s questions, stays in the page until they send the request. It then goes from the visitor\'s browser straight to %1$s, along with this site\'s address. It is not sent to this site\'s server, and this site stores nothing about a guest. When a booking link asks for a check that the visitor is not a bot, pressing the send button loads show.fm\'s check page from %1$s in a frame, and that page loads Cloudflare Turnstile from challenges.cloudflare.com. Cloudflare then sees the visitor\'s IP address and browser details. The Booking thank-you block is for the page a booking link sends a guest to afterwards. That page\'s address arrives with a one-time reference. The block takes the reference out of the address and sends it to %1$s, then thanks the guest by first name and shows the time they asked for, in their browser only. A reference works for 10 minutes. Neither booking block sets a cookie. The form keeps one thing in the visitor\'s browser, and only when the visitor presses it: its 12 or 24 hour switch remembers the choice, in the browser\'s local storage for this site, under the name showfm:booking-time-format. With "Load players only after a visitor clicks" turned on, the form shows a link to the booking page and the thank-you block shows "Thanks. Your request has been sent.", and neither requests anything until the site\'s consent tool loads show.fm content.', 'showfm' ),
+			(string) wp_parse_url( $origin, PHP_URL_HOST )
+		);
 	}
 }

@@ -20,6 +20,8 @@ show.fm hosts podcasts. This plugin brings a show.fm show into WordPress.
 * **Episode list:** a show's episodes as cards or a minimal list, filtered by season, with or without trailers and bonus episodes. The playing episode has a Transcript button when its transcript is on show.fm.
 * **Play button:** a button or a link in a sentence that plays an episode in a mini-player along the bottom of the page.
 * **Transcript:** a follow-along transcript that highlights the words as they are spoken.
+* **Booking form:** one of your show's booking links on your own page. A guest picks a day and a time, answers your questions and sends the request without leaving your site.
+* **Booking thank-you:** thanks a guest by first name on the page your booking link sends them to after a request.
 
 Each block previews the real player in the editor. Type the show's address, then pick an episode or "Latest episode". The same elements are available as the `[showfm]` shortcode, and a pasted show.fm link becomes a player.
 
@@ -41,11 +43,11 @@ The Migrate tab finds players from Buzzsprout, Libsyn, Captivate, Transistor, Sp
 
 **Source code**
 
-The plugin's source and build instructions are on GitHub at [ShowDotFM/showfm-wordpress](https://github.com/ShowDotFM/showfm-wordpress). The block editor scripts in `build/` are compiled from `src/` there with @wordpress/scripts. The player scripts in `assets/showfm-embed/` are copied unchanged from the MIT-licensed [@showfm/embed 1.8.0](https://github.com/ShowDotFM/showfm-embed/tree/v1.8.0) package, and a test checks every file byte for byte. The package's MIT licence is in `assets/showfm-embed-license.txt`. One of those files, `chunks/hls-*.js`, is the package's build of [hls.js](https://github.com/video-dev/hls.js) 1.7.4, which plays the video in every browser except Safari, and every browser on iPhone and iPad, where the browser plays it itself. hls.js is licensed under the Apache License 2.0. The Player loads it from the plugin's own folder the first time a visitor plays a video, and never for audio. The package's source, with the exact hls.js version it builds in, is at the link above. `assets/showfm-embed-third-party-notices.txt` holds the licences and notices of all the third-party code in the player scripts: hls.js, the six packages compiled into it (eventemitter3, url-toolkit and four @svta/cml packages), Svelte and esm-env, each with its version and source, and the notices that stand in hls.js's own code. The package's build wrote that file, so it names the files as the package lays them out (`dist/cdn/...`), and the plugin carries that folder as `assets/showfm-embed/`. With "Load players only after a visitor clicks" on, the plugin loads the package's self-hosting click loader (`click-loader-local.js`) instead of the player script. It names no host: it loads only the bundled `v1.js` the plugin gives it, after a visitor presses a block, and without that it does nothing. The package's CDN click loader is not in the plugin, and a release check fails if any script in the plugin names embed.cdn.media.
+The plugin's source and build instructions are on GitHub at [ShowDotFM/showfm-wordpress](https://github.com/ShowDotFM/showfm-wordpress). The block editor scripts in `build/` are compiled from `src/` there with @wordpress/scripts. The player scripts in `assets/showfm-embed/` are copied unchanged from the MIT-licensed [@showfm/embed 1.9.0](https://github.com/ShowDotFM/showfm-embed/tree/v1.9.0) package, and a test checks every file byte for byte. The package's MIT licence is in `assets/showfm-embed-license.txt`. One of those files, `chunks/hls-*.js`, is the package's build of [hls.js](https://github.com/video-dev/hls.js) 1.7.4, which plays the video in every browser except Safari, and every browser on iPhone and iPad, where the browser plays it itself. hls.js is licensed under the Apache License 2.0. The Player loads it from the plugin's own folder the first time a visitor plays a video, and never for audio. The package's source, with the exact hls.js version it builds in, is at the link above. `assets/showfm-embed-third-party-notices.txt` holds the licences and notices of all the third-party code in the player scripts: hls.js, the six packages compiled into it (eventemitter3, url-toolkit and four @svta/cml packages), Svelte and esm-env, each with its version and source, and the notices that stand in hls.js's own code. The package's build wrote that file, so it names the files as the package lays them out (`dist/cdn/...`), and the plugin carries that folder as `assets/showfm-embed/`. With "Load players only after a visitor clicks" on, the plugin loads the package's self-hosting click loader (`click-loader-local.js`) instead of the player script. It names no host: it loads only the bundled `v1.js` the plugin gives it, after a visitor presses a block, and without that it does nothing. The package's CDN click loader is not in the plugin, and a release check fails if any script in the plugin names embed.cdn.media.
 
 == External services ==
 
-This plugin connects to show.fm, a podcast hosting service run by show.fm Ltd. It sends nothing until you add a show or an episode to a page, paste a show.fm link, or connect the site to show.fm. It collects no analytics or telemetry. show.fm's [Terms of Service](https://show.fm/terms) and [Privacy Policy](https://show.fm/privacy) apply to every show.fm service below.
+This plugin connects to show.fm, a podcast hosting service run by show.fm Ltd. It sends nothing until you add a show, an episode or a booking form to a page, paste a show.fm link, or connect the site to show.fm. It collects no analytics or telemetry. show.fm's [Terms of Service](https://show.fm/terms) and [Privacy Policy](https://show.fm/privacy) apply to every show.fm service below.
 
 A site's own code can point the plugin at a different show.fm environment for testing, with the `showfm_environment` filter. The plugin then uses that environment's hosts instead of the ones below, and sends the site key only to that environment's API.
 
@@ -64,7 +66,7 @@ Used only after an administrator connects the site to a show.fm account.
 
 * Connecting: once, when the administrator returns from my.show.fm. Sent: a one-time code and the verifier this site created. show.fm answers with a site key and ping secret, which the plugin stores encrypted. With `wp showfm connect`, the plugin sends the site key you give it, the site's address and REST API address, and a one-time state and challenge.
 * Reporting in: right after connecting, and again before the next sync if that fails. Sent: the site key, the plugin, WordPress and PHP versions, and the site's name.
-* Health report: once a day while connected. Sent: the site key, the plugin, WordPress and PHP versions, the time of the last sync and the number of sync errors. After connecting and after each report, the plugin reads the account holder's name and the shows the key can read, to show on the settings screen. For a connection made before 1.0.1, the plugin also reads them once in the background, at most hourly, when an administrator opens the Publishing tab, to learn whether transcripts were approved.
+* Health report: once a day while connected. Sent: the site key, the plugin, WordPress and PHP versions, the time of the last sync and the number of sync errors. Only when an administrator has turned on "Tell show.fm the address of this page" (Settings > show.fm > Booking), it also sends the address of the booking thank-you page, so that page can be chosen in show.fm as where a booking link sends guests. The setting is off until someone turns it on, and the address is sent only while the page is published and on this site. So that show.fm does not wait a day to hear of it, the same report is sent once more, about a minute later, when that setting is turned on or off and, while it is on, when the page is published, unpublished, deleted or given a new address. After connecting and after each report, the plugin reads the account holder's name and the shows the key can read, to show on the settings screen. For a connection made before 1.0.1, the plugin also reads them once in the background, at most hourly, when an administrator opens the Publishing tab, to learn whether transcripts were approved.
 * Sync: every 15 minutes, when show.fm sends a wake-up ping, and when someone runs `wp showfm sync`. Sent: the site key and the last change the site applied. After each post is created, published or moved to the bin, the plugin reports the episode ID, post ID, post address, post status and the content hash show.fm sent for that post, so show.fm knows which version the post holds. No post text and no visitor data are sent.
 * Block editor: while connected, when someone who can publish posts adds a show.fm block, the site lists the account's shows and episodes, including scheduled ones. Sent: the site key, and show and episode IDs. The key never reaches the browser.
 * Migrate: when an administrator runs a scan, the plugin lists the account's shows and published episodes, with fingerprints of their audio files, to match old players. Post content and old player addresses stay on your site.
@@ -97,9 +99,27 @@ Used only by a Player set to `transcript="reader"`, which has no control in the 
 * When, in visitors' browsers: when the visitor opens the full-screen reader, and not before. With `speaker-photos="off"` no photo is loaded. Your server never loads the photos.
 * What is sent: the photo's address. The host it is on sees the visitor's IP address and browser details. No site key is sent.
 
+= show.fm booking (book.show.fm) =
+
+Shows a show's booking link and takes a guest's request for a time. Used only on a page with a show.fm Booking form or Booking thank-you block, or the same two as shortcodes.
+
+* When, in visitors' browsers: see "What visitors' browsers request" below. A page with a Booking form contacts the booking host on every view, for the link's details and its free days and times. A page with a Booking thank-you block contacts it only when the page's address carries a reference from a booking link.
+* What is sent: the booking link's address, the month or day the visitor is looking at and their time zone, and no cookies. When the visitor sends a request, the form sends what they typed, the time they chose and your site's address. The thank-you block sends the reference from the page's address. show.fm sees the visitor's IP address and browser details.
+* From your server: nothing. Your server never contacts the booking host, the site key is never used for booking, and nothing about a guest is saved in your WordPress database, in a post or in a page cache: the page your server sends is the same for every visitor.
+
+= Cloudflare Turnstile (challenges.cloudflare.com) =
+
+A check that a visitor is not a bot, run by Cloudflare, Inc. A booking link can ask for it before a request. The plugin's own scripts never load it: the form opens show.fm's check page from book.show.fm in a frame, and that page loads Turnstile from Cloudflare.
+
+* When, in visitors' browsers: when a visitor presses the booking form's send button, and only for a booking link that asks for the check. Never before that press, and never on a page without a Booking form.
+* What is sent: Cloudflare sees the visitor's IP address and browser details, and what Turnstile collects in the frame to tell people from bots. Nothing the visitor typed in the form is sent to Cloudflare. Your server never contacts Cloudflare.
+* Cloudflare's [Terms of Use](https://www.cloudflare.com/website-terms/), [Privacy Policy](https://www.cloudflare.com/privacypolicy/) and [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/) apply.
+
 = What visitors' browsers request =
 
 The Player loads the episode's details from api.show.fm and its artwork as soon as it appears, the audio when the visitor plays it, and the transcript file when the visitor opens the transcript (or as soon as it appears, if the transcript is set to open). With the transcript set to open as a full-screen reader, opening it also loads a photo of each of the episode's credited speakers, unless speakers' photos are turned off. When an episode has a video, the standard-size Player plays the video: it loads the video's poster image as soon as it appears, the video's playlist and segments when the visitor plays it, and its caption files while captions are on. A compact Player plays the audio. The Player has a "More options" button with a "Report this episode" link. It loads nothing until the visitor chooses it, and then opens show.fm's report form for that episode in a new tab. The Episode list loads the show's episode details from api.show.fm and each episode's artwork as soon as it appears, the audio when the visitor plays an episode, and that episode's transcript file when the visitor opens its transcript. The Play button loads the episode's details from api.show.fm as soon as it appears, and the audio and artwork when the visitor plays it. The Transcript loads the episode's details from api.show.fm and the transcript file as soon as it appears. Artwork, audio and transcript files come from m.cdn.media, or media.podcasterplus.com for some older episodes. A speaker's photo is loaded from the address in the episode's credits. That is usually show.fm's media host, but it can be another host, and that host then sees the visitor's IP address and browser details. With speakers' photos turned off, none is loaded. A video's poster, playlist, segments and captions come from v.cdn.media. The blocks set no cookies. They keep one thing in the visitor's browser, and only when the visitor presses it: a video's Captions button remembers whether captions are on, in the browser's local storage for this site, under the name showfm.captions. With "Load players only after a visitor clicks" turned on, each block first shows a button ("Play podcast episode", "Load episodes" or "Load transcript"), and nothing is requested from show.fm until the visitor presses it. The block then makes the requests above. Each request shows the host it goes to the visitor's IP address and browser details, as with any web request.
+
+The Booking form block shows one of a show's booking links, so a guest can ask for a time without leaving this site. As soon as it appears, it loads the link's details and its free days and times from book.show.fm, and the show's cover from the address show.fm gives for it. What the visitor types, such as their name, email address and answers to the link's questions, stays in the page until they send the request. It then goes from the visitor's browser straight to book.show.fm, along with this site's address. It is not sent to this site's server, and this site stores nothing about a guest. When a booking link asks for a check that the visitor is not a bot, pressing the send button loads show.fm's check page from book.show.fm in a frame, and that page loads Cloudflare Turnstile from challenges.cloudflare.com. Cloudflare then sees the visitor's IP address and browser details. The Booking thank-you block is for the page a booking link sends a guest to afterwards. That page's address arrives with a one-time reference. The block takes the reference out of the address and sends it to book.show.fm, then thanks the guest by first name and shows the time they asked for, in their browser only. A reference works for 10 minutes. Neither booking block sets a cookie. The form keeps one thing in the visitor's browser, and only when the visitor presses it: its 12 or 24 hour switch remembers the choice, in the browser's local storage for this site, under the name showfm:booking-time-format. With "Load players only after a visitor clicks" turned on, the form shows a link to the booking page and the thank-you block shows "Thanks. Your request has been sent.", and neither requests anything until the site's consent tool loads show.fm content.
 
 = show.fm embed CDN (embed.cdn.media) =
 
@@ -114,7 +134,8 @@ Not used. The plugin's own code never loads a script from a CDN: the player scri
 
 1. Install and activate the plugin from Plugins > Add New.
 2. Add a show.fm Player, Episode list, Play button or Transcript block to a post or page, and type your show's address.
-3. To post new episodes automatically, go to Settings > show.fm and choose Connect to show.fm.
+3. To take booking requests on your site, add a show.fm Booking form block and paste your booking link's address.
+4. To post new episodes automatically, go to Settings > show.fm and choose Connect to show.fm.
 
 == Frequently Asked Questions ==
 
@@ -132,7 +153,9 @@ On a connected site, only people who can publish posts (Authors, Editors and Adm
 
 = Can I use a shortcode? =
 
-Yes. `[showfm type="player" episode="<episode ID>"]` adds a player. `type` can be `player`, `episodes`, `play` or `transcript`, and the other attributes match the blocks' settings.
+Yes. `[showfm type="player" episode="<episode ID>"]` adds a player. `type` can be `player`, `episodes`, `play`, `transcript`, `booking` or `booking-receipt`, and the other attributes match the blocks' settings.
+
+`[showfm type="booking" link="https://book.show.fm/your-show/your-link"]` adds a booking form, and `[showfm type="booking-receipt"]` adds the thank-you message. Both take `theme` (`light` or `dark`), `accent` and `lang`, and nothing else.
 
 Two player settings have no control in the editor yet. `transcript="reader"` makes the Transcript button open the transcript as a full-screen reader, with the player at the top and each speaker's photo beside their lines. The photos load when a visitor opens the reader, from the address in the episode's credits: usually show.fm's media host, but it can be another host, which then sees the visitor's IP address. `speaker-photos="off"` shows the speakers' initials instead, and loads no photos.
 
@@ -142,9 +165,23 @@ The standard-size Player plays the video in the same space and at the same heigh
 
 On an episode with a video, the Transcript button is not offered under the player. The video's captions take its place when the video has them. A video without captions gets nothing in its place. A Transcript block, or `transcript="reader"`, still shows the transcript: with `transcript="reader"` the button stays, on the picture.
 
+= How do I take booking requests on my site? =
+
+Add a show.fm Booking form block and paste the address of one of your booking links from show.fm, such as `https://book.show.fm/your-show/your-link`. Guests pick a day and a time, answer your questions and send the request on your page. An address that isn't a booking link's is refused in the editor, and a block without a good address shows nothing to visitors. The site does not need to be connected to show.fm.
+
+To thank guests on your own site, go to Settings > show.fm > Booking and choose "Create a thank-you page". It publishes one new page, titled "Thank you", that holds the show.fm Booking thank-you block. It never changes a page you already have, and pressing it again gives you the same page. Then set that page as where your booking link sends guests, in show.fm. With "Tell show.fm the address of this page" on, a connected site sends show.fm the page's address so it can be chosen there.
+
+= Does the booking form store anything about my guests on my site? =
+
+No. What a guest types goes from their browser straight to show.fm. It never reaches your server, and nothing about a guest is saved in your WordPress database, in a post or in a page cache. The thank-you page your server sends is the same for everyone: the guest's first name and the time they asked for are filled in by their own browser, from show.fm, and only for 10 minutes after the request.
+
+= What does "Load players only after a visitor clicks" do to the booking blocks? =
+
+It applies to them too. While it is on, a Booking form shows a link to the booking page and a Booking thank-you block shows "Thanks. Your request has been sent.", and neither requests anything until your consent tool loads show.fm content by running `showfm.load()`. They have no button of their own to press.
+
 = Does the plugin store anything in a visitor's browser? =
 
-No cookies, and one setting. When a visitor presses a video's Captions button, the Player remembers whether captions are on for the next video on your site, in the browser's local storage under the name `showfm.captions`. Nothing is stored before that press, and nothing is stored for audio.
+No cookies, and two settings. When a visitor presses a video's Captions button, the Player remembers whether captions are on for the next video on your site, in the browser's local storage under the name `showfm.captions`. Nothing is stored before that press, and nothing is stored for audio. When a visitor presses the booking form's 12 or 24 hour switch, the form remembers the choice under the name `showfm:booking-time-format`. Nothing a guest types is stored.
 
 = What is "Report this episode"? =
 
@@ -152,7 +189,7 @@ The Player's "More options" button holds a link to show.fm's report form for the
 
 = Where are the settings? =
 
-Settings > show.fm. The Connection tab connects the site and shows the account, the connected shows and when the key expires. The Display tab has four site-wide switches: the "Powered by show.fm" credit (off), loading players only after a visitor clicks (off), episode structured data for search engines (on) and using your theme's colours and fonts (on). Publishing and Migrate appear once the site is connected.
+Settings > show.fm. The Connection tab connects the site and shows the account, the connected shows and when the key expires. The Booking tab creates the page that thanks guests after a booking request. The Display tab has four site-wide switches: the "Powered by show.fm" credit (off), loading players only after a visitor clicks (off), episode structured data for search engines (on) and using your theme's colours and fonts (on). Publishing and Migrate appear once the site is connected.
 
 = How do I choose how episodes are posted? =
 
@@ -213,7 +250,12 @@ The plugin's settings, cache, scheduled events and its own post meta. Your posts
 == Changelog ==
 
 = Unreleased =
-* Bundles @showfm/embed 1.8.0.
+* Bundles @showfm/embed 1.9.0.
+* New block: show.fm Booking form. Paste the address of a booking link from show.fm and guests pick a time and send their request on your own page. Also as `[showfm type="booking" link="..."]`.
+* New block: show.fm Booking thank-you, for the page a booking link sends guests to after a request. It thanks the guest by first name in their own browser. Nothing about a guest is in the page your server sends, or saved on your site. Also as `[showfm type="booking-receipt"]`.
+* Settings > show.fm has a Booking tab. "Create a thank-you page" publishes one new page that holds the thank-you block, and never changes a page you already have. "Tell show.fm the address of this page" is off until you turn it on. While it is on, a connected site sends the page's address in its health report: once a day, and about a minute after the setting or the page changes.
+* With "Load players only after a visitor clicks" on, the booking blocks show a link to the booking page, or a plain thank-you sentence, and request nothing until your consent tool loads show.fm content.
+* What a guest types goes from their browser to book.show.fm. When a booking link asks for a bot check, pressing send loads show.fm's check page in a frame, which loads Cloudflare Turnstile. The form remembers the visitor's choice of the 12 or 24 hour clock in the browser's local storage (`showfm:booking-time-format`).
 * An episode with a video now plays its video in the standard-size Player, in the same space and at the same height, with captions when the video has them, a choice of quality, picture in picture and full screen. A compact Player, and every episode without a video, plays the audio as before. Players already on your site pick this up with no change to the post: Player blocks, the `[showfm]` shortcode and pasted show.fm links. The video's poster loads with the Player, and the video itself only when a visitor plays it, from v.cdn.media.
 * On an episode with a video, a Player with the Transcript setting on shows no Transcript button. The video's captions take its place when the video has them, and a video without captions gets nothing in its place. A Transcript block, or `transcript="reader"`, still shows the transcript.
 * When a visitor presses a video's Captions button, the Player remembers the choice in the browser's local storage (`showfm.captions`). The blocks set no cookies.
