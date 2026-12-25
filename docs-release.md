@@ -177,8 +177,8 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
 
 - `wp showfm cache flush` clears the plugin's cache of show.fm data on one site, and
   `wp showfm cache flush --network` on every site of a network. It's the first thing to try
-  when a block shows old episode details. Pages fall back to each block's saved copy until
-  the background refresh catches up.
+  when a player block shows old episode details. Pages fall back to each player block's saved
+  copy until the background refresh catches up.
 
 ## The bundled package and WordPress.org
 

@@ -369,12 +369,14 @@ add_filter(
 ```
 
 Every part but `booking` is required. `api`, `app` and `booking` are https origins with no
-port, credentials or path. An environment given without `booking` has no booking host, and
-the booking blocks render nothing there (see
-[docs-server.md](docs-server.md#booking-blocks)). `listen` is the domain whose subdomains serve listen pages. `media` and `embed` list
-up to ten hosts. Hosts are plain names: no wildcards or IP addresses. If anything is
-missing or invalid, the whole value is ignored, production is used and WordPress logs a
-"doing it wrong" notice. show.fm's production listen, media and embed hosts stay recognised
+port, credentials or path. An environment given without `booking` has no booking host, and the
+booking blocks render nothing there (see [docs-server.md](docs-server.md#booking-blocks)). A
+`booking` value with an at sign, or with a colon and no port, in its host part also gives the
+environment no booking host: its other parts stand and no notice is logged. `listen` is the
+domain whose subdomains serve listen pages. `media` and `embed` list up to ten hosts. Hosts are
+plain names: no wildcards or IP addresses. If anything else is missing or invalid, a `booking`
+value with a port among them, the whole value is ignored, production is used and WordPress logs
+a "doing it wrong" notice. show.fm's production listen, media and embed hosts stay recognised
 alongside the environment's. The editor gets the listen domains and media hosts from
 `window.showfmEditor`, and on another environment the player gets its media hosts from
 `window.showfmMediaHosts`, set before the player script and the click loader.
@@ -415,7 +417,7 @@ npm run env:start           # WordPress on http://localhost:8888 (user admin, pa
 | `composer analyse`           | PHPStan level 6 with the WordPress extension.                                             |
 | `npm run test:php`           | PHPUnit inside `wp-env` (`tests-cli`).                                                    |
 | `npm run test:php:multisite` | The same suite as a multisite network.                                                    |
-| `npm run test:e2e`           | Playwright tests against the `wp-env` development site.                                   |
+| `npm run test:e2e`           | Playwright tests against the `wp-env` tests site (port 8889).                             |
 | `npm run test:js`            | Vitest (jsdom) unit tests: the editor in `src/test/`, the settings screen in `tests/js/`. |
 | `npm run lint:js`            | ESLint through `@wordpress/scripts`.                                                      |
 | `npm run i18n:pot`           | Builds, then regenerates `languages/showfm.pot` with WP-CLI in `wp-env`.                  |
@@ -429,9 +431,11 @@ npm run env:start           # WordPress on http://localhost:8888 (user admin, pa
 The PHPUnit suite runs the WP-CLI commands against a stand-in for `WP_CLI`
 (`tests/stubs/wp-cli.php`), which PHPStan also reads for the signatures.
 
-Run PHPUnit before Playwright, or on a fresh environment: the core test installer resets
-the tables of the `wp-env` tests site (port 8889), so the browser tests use the development
-site (port 8888).
+The browser tests run on the `wp-env` tests site (port 8889): `wp-scripts` points Playwright
+there, and the outgoing request guard described below is on in that site alone. Pointed at
+the development site (port 8888), the suite stops in its global setup. PHPUnit uses the
+tests site too, and the core test installer resets its tables, so after a PHPUnit run, run
+`npx wp-env clean tests` before Playwright.
 
 `npm run build` builds the block editor script, the settings app and the notice script from
 `src/` into `build/`. `bin/build-zip.sh` runs it when `src/` exists.

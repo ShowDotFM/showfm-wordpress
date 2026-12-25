@@ -102,7 +102,8 @@ saved address is such a link: see
   types print nothing, and production's host is never used in its place. An environment
   that is not production and names production's booking host gets none either. Any other
   value that is not an https origin makes the whole environment invalid, as a bad `api`
-  does. Outside production the elements also get `host="…"`.
+  does, but for a booking value with an at sign, or with a colon and no port, in its host
+  part (two bullets down). Outside production the elements also get `host="…"`.
 - "Production" there means `Environment::PRODUCTION` exactly: the same API, app and listen
   domain, and the same media and embed hosts in the same order. A value that differs in any
   of them, even by the order of two hosts, is another environment, and has a booking host
@@ -185,14 +186,16 @@ makes them. A page queues none. The address a block saves is such a link:
 
 The checks, as WordPress 7.2 makes them:
 
-| Check                                                     | Request                                                                                                                                                                                         | When                                                                                                                                                                                                                                         |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Enclosure (`do_enclose()`)                                | One `HEAD` per address.                                                                                                                                                                         | Always.                                                                                                                                                                                                                                      |
-| Pingback (`pingback()`, `discover_pingback_server_uri()`) | A `HEAD`, then a `GET` of the same address when the answer is a web page whose headers name no pingback address.                                                                                | With "Attempt to notify any blogs linked to from the post" on (Settings > Discussion, on by default), and only where the environment type is `production`: WordPress 7.1 and later send no pingbacks on `local`, `development` or `staging`. |
-| Update services (`generic_ping()`)                        | A `POST` to each address under "Update Services" (`https://rpc.pingomatic.com/` by default), and a second when the first is not accepted. It is about the site and holds no link from the post. | Only where the environment type is `production`.                                                                                                                                                                                             |
+| Check                                                     | Request                                                                                                                                                                                                                                         | When                                                                                                                                                                                                                                         |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enclosure (`do_enclose()`)                                | One `HEAD` per address.                                                                                                                                                                                                                         | Always.                                                                                                                                                                                                                                      |
+| Pingback (`pingback()`, `discover_pingback_server_uri()`) | A `HEAD`, then a `GET` of the same address when the answer is a web page whose headers name no pingback address. When the answer names one, a `POST` to that address (`pingback.ping`) that holds the post's own address and the address found. | With "Attempt to notify any blogs linked to from the post" on (Settings > Discussion, on by default), and only where the environment type is `production`: WordPress 7.1 and later send no pingbacks on `local`, `development` or `staging`. |
+| Update services (`generic_ping()`)                        | A `POST` to each address under "Update Services" (`https://rpc.pingomatic.com/` by default), and a second when the first is not accepted. It is about the site and holds no link from the post.                                                 | Only where the environment type is `production`.                                                                                                                                                                                             |
 
-The enclosure and pingback requests carry `WordPress/<version>; <the site's address>` as
-their user agent, and nothing from the post but the address.
+The enclosure request and the pingback `HEAD` and `GET` carry
+`WordPress/<version>; <the site's address>` as their user agent, and nothing from the post
+but the address. The pingback `POST` goes to the address the answer named, and holds the
+post's own address beside the address found.
 
 The browser tests hold the test site's server to this.
 `tests/e2e/plugins/showfm-e2e-guard` is on in the wp-env tests site from the start

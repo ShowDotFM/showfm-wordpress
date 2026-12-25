@@ -230,7 +230,7 @@ Yes. Create a site key in show.fm under Connected sites, then run `wp showfm con
 
 = How do I clear the plugin's cache? =
 
-Run `wp showfm cache flush`. It clears the show and episode details the blocks render from and the block editor's lookups, and says how many stored entries it removed. Pages show each block's saved copy until the background refresh fetches the data again. On a multisite network, `wp showfm cache flush --network` does it for every site. Nothing else in your site's cache is touched.
+Run `wp showfm cache flush`. It clears the show and episode details the player blocks render from and the block editor's lookups, and says how many stored entries it removed. Pages show each player block's saved copy until the background refresh fetches the data again. On a multisite network, `wp showfm cache flush --network` does it for every site. Nothing else in your site's cache is touched.
 
 = How is the connection stored? =
 
