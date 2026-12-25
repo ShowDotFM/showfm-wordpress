@@ -45,7 +45,7 @@ function copy() {
 		showfm_load_on_click: {
 			label: __( 'Load players only after a visitor clicks', 'showfm' ),
 			help: __(
-				'Nothing loads from show.fm until someone presses play. Turn this on if your cookie consent tool needs it.',
+				'Nothing loads from show.fm until someone presses play. A booking form has nothing to press: it stays a link to the booking page until your consent tool loads show.fm content. Turn this on if your cookie consent tool needs it.',
 				'showfm'
 			),
 		},

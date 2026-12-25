@@ -348,8 +348,8 @@ Contract reviewed against podcaster-plus-app `04f2718fc344f4fdecd9a90a6cfb9b8d56
 ### Another show.fm environment
 
 Every show.fm host comes from `ShowFM\Environment`: the API (the only host the site key is
-ever sent to), the app, the listen domain, the media hosts and the embed hosts. Production
-is built in. A site's own code, such as a must-use plugin, can select another show.fm
+ever sent to), the app, the listen domain, the media hosts, the embed hosts and the booking
+host. Production is built in. A site's own code, such as a must-use plugin, can select another show.fm
 environment for testing:
 
 ```php
@@ -362,13 +362,16 @@ add_filter(
 			'listen' => 'example.test',
 			'media'  => array( 'm.example.test' ),
 			'embed'  => array( 'embed.example.test' ),
+			'booking' => 'https://book.example.test',
 		);
 	}
 );
 ```
 
-Every part is required. `api` and `app` are https origins with no port, credentials or
-path. `listen` is the domain whose subdomains serve listen pages. `media` and `embed` list
+Every part but `booking` is required. `api`, `app` and `booking` are https origins with no
+port, credentials or path. An environment given without `booking` has no booking host, and
+the booking blocks render nothing there (see
+[docs-server.md](docs-server.md#booking-blocks)). `listen` is the domain whose subdomains serve listen pages. `media` and `embed` list
 up to ten hosts. Hosts are plain names: no wildcards or IP addresses. If anything is
 missing or invalid, the whole value is ignored, production is used and WordPress logs a
 "doing it wrong" notice. show.fm's production listen, media and embed hosts stay recognised
@@ -440,6 +443,12 @@ activate. It stores a local connection without contacting show.fm, and never shi
 The editor tests use a second test-only plugin, `tests/e2e/plugins/showfm-e2e-fixtures`,
 which answers the server's show.fm requests from fixtures and sets up a connection and
 synced posts. It never ships either.
+
+A third, `tests/e2e/plugins/showfm-e2e-guard`, keeps the test site's server from asking any
+other host. `.wp-env.json` turns it on in the tests site, the run's global setup
+(`tests/e2e/global-setup.js`) checks that it refuses, and the global teardown fails the run
+if a test made the server try: see
+[docs-server.md](docs-server.md#what-wordpress-asks-when-a-post-is-published).
 
 ## Rules
 

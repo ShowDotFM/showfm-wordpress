@@ -66,9 +66,16 @@ and the bundled-script policy apply to oEmbed as well.
 
 ## Booking blocks
 
-`Embed::render()` sends both types to `Embed::booking()`, which reads its own attributes and
-nothing else: no cache, no request, no connection, no site key, and nothing from the request
-(`$_GET`, `$_POST`, cookies, headers). The same attributes always give the same HTML.
+`Embed::render()` sends both types to `Embed::booking()`, which reads its own attributes, the
+environment's booking host and the "Load players only after a visitor clicks" setting, and
+nothing else: no cache, no connection, no site key, and nothing from the visitor's request
+(`$_GET`, `$_POST`, cookies, headers). It sends no request. On one site with one set of
+settings, the same attributes always give the same HTML.
+
+The plugin's own code sends nothing from the server for either type. WordPress itself looks
+at the links in a post each time the post (not a page) is published or saved, and a block's
+saved address is such a link: see
+[What WordPress asks when a post is published](#what-wordpress-asks-when-a-post-is-published).
 
 | Type              | Attributes (`Attributes::names()`) | Output                                                                                   |
 | ----------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -96,6 +103,14 @@ nothing else: no cache, no request, no connection, no site key, and nothing from
   that is not production and names production's booking host gets none either. Any other
   value that is not an https origin makes the whole environment invalid, as a bad `api`
   does. Outside production the elements also get `host="…"`.
+- "Production" there means `Environment::PRODUCTION` exactly: the same API, app and listen
+  domain, and the same media and embed hosts in the same order. A value that differs in any
+  of them, even by the order of two hosts, is another environment, and has a booking host
+  only if it names one of its own.
+- `Environment::origin()` checks `api`, `app` and `booking` (and the `SHOWFM_API_URL`
+  constant). It refuses a colon or an at sign in the host part, with or without anything
+  beside it, so `https://host:` is not an origin. An origin written as one
+  (`https://host`, with or without a trailing slash, in any case) gets what it got before.
 - With "Load players only after a visitor clicks" on, both elements get `load="click"` and the
   page loads `click-loader-local.js` as for every other block. The package draws no button
   for them: they show their fallback and ask the booking host nothing until the site's
@@ -109,11 +124,11 @@ nothing else: no cache, no request, no connection, no site key, and nothing from
 `showfm_report_thank_you_page` (false until an administrator turns it on). `Booking_Endpoint`
 adds three routes for the settings screen's Booking tab, all with the `wp_rest` nonce:
 
-| Route                                         | Needs                                | Does                                                                                  |
-| --------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------- |
-| `GET showfm/v1/admin/booking`                 | `manage_options`                     | The tab's data. Reading changes nothing.                                              |
-| `POST showfm/v1/admin/booking/thank-you-page` | `manage_options` and `publish_pages` | Makes the page (201), or answers with the one already made (200). Takes no arguments. |
-| `POST showfm/v1/admin/booking/report`         | `manage_options`                     | Saves `report` (a boolean, required; anything else is a 400).                         |
+| Route                                         | Needs                                | Does                                                                                                       |
+| --------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `GET showfm/v1/admin/booking`                 | `manage_options`                     | The tab's data. Reading changes nothing.                                                                   |
+| `POST showfm/v1/admin/booking/thank-you-page` | `manage_options` and `publish_pages` | Makes the page (201), or answers with the one already made (200). Takes no arguments.                      |
+| `POST showfm/v1/admin/booking/report`         | `manage_options`                     | Saves `report` (a boolean, required; anything else is a 400). `true` only while connected (409 otherwise). |
 
 - The page is published, titled "Thank you", holds `<!-- wp:showfm/booking-receipt /-->`
   alone, and is always a new post: WordPress gives it a free slug, and no existing page is
@@ -132,6 +147,11 @@ adds three routes for the settings screen's Booking tab, all with the `wp_rest` 
   (`Connect::teardown()`), and so does saving credentials for another site over the current
   ones, so a later connection reports nothing until an administrator turns it on again. A
   key refresh for the same site keeps it. Deactivating keeps it, as it keeps the connection.
+  `Connection::save()` keeps it only when the stored credentials can be read and are for the
+  same site: over credentials that cannot be read (changed salts, a copied database, a
+  damaged value) and on a first connection it is removed. The report route refuses to turn
+  it on while the site is not connected (409, `showfm_not_connected`), and always accepts
+  turning it off.
 - So that show.fm does not wait a day, `Health::schedule_soon()` queues one single event,
   `showfm_health_soon`, 60 seconds out. It runs `Health::run()`, the daily report's own
   function: the body is read when it runs, and a refusal is handled as the daily report's
@@ -147,6 +167,46 @@ adds three routes for the settings screen's Booking tab, all with the `wp_rest` 
   (`permalink_structure_changed`), and the front page setting changing
   (`update_option_show_on_front`, `update_option_page_on_front`). A change to the site's
   own address is left to the daily report.
+
+## What WordPress asks when a post is published
+
+The plugin's render path sends no request. WordPress itself sends some, for any link it finds
+in a post. Each time a post is published, or saved while published, WordPress queues its own
+checks of the post's links (`_publish_post_hook()` on `publish_post`) and its next cron run
+makes them. A page queues none. The address a block saves is such a link:
+
+| The post holds                                               | The address WordPress asks                                                                                                                                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Booking form, as a block or a shortcode                    | The booking link's address.                                                                                                                                                                                                                             |
+| A Player, Play button or Transcript set to an episode        | One address made of two: the snapshot's listen address with its audio address still attached (`https://<show>.show.fm/e/<episode>","audioUrl":"https://<media host>/<file>.mp3`). The request goes to the show's host, and none goes to the media host. |
+| The same, for an episode whose snapshot has no audio address | The listen address.                                                                                                                                                                                                                                     |
+| An Episode list, or a Player set to the latest episode       | The show's address when it has a path (`https://show.fm/<show>`). Nothing when it has none (`https://<show>.show.fm`): WordPress skips an address with no path and no query.                                                                            |
+| A Booking thank-you                                          | Nothing: it holds no address.                                                                                                                                                                                                                           |
+
+The checks, as WordPress 7.2 makes them:
+
+| Check                                                     | Request                                                                                                                                                                                         | When                                                                                                                                                                                                                                         |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enclosure (`do_enclose()`)                                | One `HEAD` per address.                                                                                                                                                                         | Always.                                                                                                                                                                                                                                      |
+| Pingback (`pingback()`, `discover_pingback_server_uri()`) | A `HEAD`, then a `GET` of the same address when the answer is a web page whose headers name no pingback address.                                                                                | With "Attempt to notify any blogs linked to from the post" on (Settings > Discussion, on by default), and only where the environment type is `production`: WordPress 7.1 and later send no pingbacks on `local`, `development` or `staging`. |
+| Update services (`generic_ping()`)                        | A `POST` to each address under "Update Services" (`https://rpc.pingomatic.com/` by default), and a second when the first is not accepted. It is about the site and holds no link from the post. | Only where the environment type is `production`.                                                                                                                                                                                             |
+
+The enclosure and pingback requests carry `WordPress/<version>; <the site's address>` as
+their user agent, and nothing from the post but the address.
+
+The browser tests hold the test site's server to this.
+`tests/e2e/plugins/showfm-e2e-guard` is on in the wp-env tests site from the start
+(`.wp-env.json`). It lets a request to the site itself through, leaves alone a request that
+another test plugin answered, answers a show.fm API request that no fixture answered with
+"not found", and refuses every other request. It keeps WordPress's link checks from starting,
+and runs any that are queued all the same at the end of the request that queued them, so
+that they meet the refusal while the post is still there. Each answered or refused request
+goes on a list. The run's global setup (`tests/e2e/global-setup.js`) checks that the guard
+refuses and empties the list, and the global teardown (`tests/e2e/global-teardown.js`)
+writes the list to `artifacts/outgoing-requests.json` and fails the run if one request was
+refused. WordPress's own calls to `api.wordpress.org`, `downloads.wordpress.org`,
+`planet.wordpress.org` and `wordpress.org` are refused too, listed apart, and do not fail
+the run.
 
 ## Cache changes and page caches
 
@@ -221,8 +281,9 @@ checks every player block: a facade, no request before the click, and an upgrade
 `tests/e2e/booking.spec.js` checks the booking blocks in that mode: the fallback, the click
 loader and not `v1.js`, and no request to the booking host. It also
 rewrites the page as an optimiser might: `data-src` stripped, the global dropped, both, and the
-loader run as a module without `currentScript`. Every element also carries `platform="wordpress"`
-(`Attributes::clean()` on the server, `elementAttributes()` in the editor). From 1.6.0 the
+loader run as a module without `currentScript`. Every player element also carries `platform="wordpress"`
+(`Attributes::clean()` on the server, `elementAttributes()` in the editor). The two booking
+elements carry no `platform` and no `credit`: they have no credit to show. From 1.6.0 the
 package hides "Powered by show.fm" for `credit="off"` only when the show's plan allows it,
 unless `platform="wordpress"` is set, so the plugin's default (`credit="off"`) hides it for
 every show and the Display tab's opt-in shows it. `tests/e2e/credit.spec.js` checks both on

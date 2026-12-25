@@ -71,13 +71,14 @@ release PR is merged and `main` is green:
 > also matches our GitHub repository (ShowDotFM/showfm-wordpress) and our npm package
 > (@showfm/embed).
 >
-> What it does: blocks, a shortcode and oEmbed for public show.fm podcasts, with no account
-> needed. Connecting a show.fm account adds posting new episodes as WordPress posts, and a
-> tool that swaps embeds from other podcast hosts for show.fm blocks.
+> What it does: player blocks, a shortcode and oEmbed for public show.fm podcasts, with no
+> account needed, and two booking blocks for a show's booking links. Connecting a show.fm
+> account adds posting new episodes as WordPress posts, and a tool that swaps embeds from
+> other podcast hosts for show.fm blocks.
 >
 > External services: the readme's External services section lists every request, what it
-> sends, and when. The plugin sends nothing until you add a show to a page or connect the
-> site. There is no telemetry.
+> sends, and when. The plugin sends nothing until you add a show or a booking form to a page
+> or connect the site. There is no telemetry.
 >
 > Bundled code: `assets/showfm-embed/` is an unmodified copy of our MIT-licensed
 > `@showfm/embed` package (source: github.com/ShowDotFM/showfm-embed). A test checks it
@@ -91,7 +92,7 @@ release PR is merged and `main` is green:
 > Credit: "Powered by show.fm" is off unless the site owner turns it on in
 > `Settings > show.fm > Display`.
 >
-> Testing: the blocks work with any public show.fm show. Type a show's address, such as
+> Testing: the player blocks work with any public show.fm show. Type a show's address, such as
 > <https://the.show.fm/>, into a Player block.
 
 ## Review history
@@ -213,8 +214,9 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
   from there with the rest, the asset check holds it byte for byte like every other file,
   and `assets/showfm-embed-third-party-notices.txt` and its hash go. It then needs a line
   in `bin/release-files.txt`, and the readme names the new path.
-- Every element carries `platform="wordpress"`, so with `credit="off"` (the default) no
-  show displays "Powered by show.fm" (guideline 10).
+- Every player element carries `platform="wordpress"`, so with `credit="off"` (the default)
+  no show displays "Powered by show.fm" (guideline 10). The two booking elements carry
+  neither attribute and show no credit: the bundled booking code has none to show.
 - Load on click uses the package's self-hosting `click-loader-local.js`. It names no host,
   and the CDN loader is not in the zip. `npm run release` fails if any shipped script names
   embed.cdn.media (guideline 8).

@@ -20,10 +20,15 @@ show.fm hosts podcasts. This plugin brings a show.fm show into WordPress.
 * **Episode list:** a show's episodes as cards or a minimal list, filtered by season, with or without trailers and bonus episodes. The playing episode has a Transcript button when its transcript is on show.fm.
 * **Play button:** a button or a link in a sentence that plays an episode in a mini-player along the bottom of the page.
 * **Transcript:** a follow-along transcript that highlights the words as they are spoken.
+
+Each player block previews the real player in the editor. Type the show's address, then pick an episode or "Latest episode". The same elements are available as the `[showfm]` shortcode, and a pasted show.fm link becomes a player.
+
+**Booking blocks, for your show's booking links**
+
 * **Booking form:** one of your show's booking links on your own page, where a guest picks a time and sends the request.
 * **Booking thank-you:** thanks the guest on the page your booking link sends them to.
 
-Each block previews the real player in the editor. Type the show's address, then pick an episode or "Latest episode". The same elements are available as the `[showfm]` shortcode, and a pasted show.fm link becomes a player.
+Both preview in the editor. The Booking form takes the address of a booking link, which you make in your show.fm account. The site does not need to be connected.
 
 **Publish to WordPress, for show.fm accounts**
 
@@ -41,10 +46,6 @@ The Migrate tab finds players from Buzzsprout, Libsyn, Captivate, Transistor, Sp
 * WP-CLI: `wp showfm connect`, `status`, `disconnect`, `sync`, `cache flush` and `migrate-embeds`.
 * Multisite: each site connects separately.
 
-**Source code**
-
-The plugin's source and build instructions are on GitHub at [ShowDotFM/showfm-wordpress](https://github.com/ShowDotFM/showfm-wordpress). The block editor scripts in `build/` are compiled from `src/` there with @wordpress/scripts. The player scripts in `assets/showfm-embed/` are copied unchanged from the MIT-licensed [@showfm/embed 1.9.1](https://github.com/ShowDotFM/showfm-embed/tree/v1.9.1) package, and a test checks every file byte for byte. The package's MIT licence is in `assets/showfm-embed-license.txt`. One of those files, `chunks/hls-*.js`, is the package's build of [hls.js](https://github.com/video-dev/hls.js) 1.7.4, which plays the video in every browser except Safari, and every browser on iPhone and iPad, where the browser plays it itself. hls.js is licensed under the Apache License 2.0. The Player loads it from the plugin's own folder the first time a visitor plays a video, and never for audio. The package's source, with the exact hls.js version it builds in, is at the link above. `assets/showfm-embed-third-party-notices.txt` holds the licences and notices of all the third-party code in the player scripts: hls.js, the six packages compiled into it (eventemitter3, url-toolkit and four @svta/cml packages), Svelte and esm-env, each with its version and source, and the notices that stand in hls.js's own code. The package's build wrote that file, so it names the files as the package lays them out (`dist/cdn/...`), and the plugin carries that folder as `assets/showfm-embed/`. With "Load players only after a visitor clicks" on, the plugin loads the package's self-hosting click loader (`click-loader-local.js`) instead of the player script. It names no host: it loads only the bundled `v1.js` the plugin gives it, after a visitor presses a block, and without that it does nothing. The package's CDN click loader is not in the plugin, and a release check fails if any script in the plugin names embed.cdn.media.
-
 == External services ==
 
 This plugin connects to show.fm, a podcast hosting service run by show.fm Ltd. It sends nothing until you add a show, an episode or a booking form to a page, paste a show.fm link, or connect the site to show.fm. It collects no analytics or telemetry. show.fm's [Terms of Service](https://show.fm/terms) and [Privacy Policy](https://show.fm/privacy) apply to every show.fm service below.
@@ -55,9 +56,9 @@ A site's own code can point the plugin at a different show.fm environment for te
 
 Gives the titles, descriptions, artwork, audio links and transcript links of public shows and episodes.
 
-* When: WP-Cron refreshes a show or episode you added to a page when its cached copy is missing or more than 15 minutes old. Pages read only the cache and never wait for a request. While the site is connected, the sync also fetches each newly published episode's public details (/v1/episodes/{id}) in the background, so the post's first view already has them. With featured images on, that same answer gives the artwork. In the block editor, the site looks up a show when someone who can edit posts enters its address or opens a show.fm block. WordPress asks /v1/oembed about a pasted show.fm link once, and keeps the answer in post meta.
+* When: WP-Cron refreshes a show or episode you added to a page when its cached copy is missing or more than 15 minutes old. Pages read only the cache and never wait for a request. While the site is connected, the sync also fetches each newly published episode's public details (/v1/episodes/{id}) in the background, so the post's first view already has them. With featured images on, that same answer gives the artwork. In the block editor, the site looks up a show when someone who can edit posts enters its address or opens a show.fm player block. WordPress asks /v1/oembed about a pasted show.fm link once, and keeps the answer in post meta.
 * On a connected site, opening Settings > show.fm may schedule a WP-Cron refresh of each connected show's public details (/v1/podcasts/{id}), for the artwork shown there. The screen itself makes no request.
-* In visitors' browsers: a show.fm block asks api.show.fm for the episode's or the show's details as soon as it appears, or after the visitor's press when "Load players only after a visitor clicks" is on. See "What do visitors' browsers request?" in the FAQ.
+* In visitors' browsers: a show.fm player block asks api.show.fm for the episode's or the show's details as soon as it appears, or after the visitor's press when "Load players only after a visitor clicks" is on. See "What do visitors' browsers request?" in the FAQ.
 * What is sent: the show or episode identifier, and your site's address in the User-Agent header. show.fm sees your server's IP address. From a browser, show.fm sees the visitor's IP address and browser details, as with any web request. No visitor data is sent from your server.
 
 = show.fm API for connected sites (api.show.fm) =
@@ -68,7 +69,7 @@ Used only after an administrator connects the site to a show.fm account.
 * Reporting in: right after connecting, and again before the next sync if that fails. Sent: the site key, the plugin, WordPress and PHP versions, and the site's name.
 * Health report: once a day while connected. Sent: the site key, the plugin, WordPress and PHP versions, the time of the last sync and the number of sync errors. With "Tell show.fm the address of this page" on (Settings > show.fm > Booking, off until an administrator turns it on), the report also carries the address of the booking thank-you page while that page is published and on this site, and is sent once more about a minute after that setting or the page changes. After connecting and after each report, the plugin reads the account holder's name and the shows the key can read, to show on the settings screen. For a connection made before 1.0.1, the plugin also reads them once in the background, at most hourly, when an administrator opens the Publishing tab, to learn whether transcripts were approved.
 * Sync: every 15 minutes, when show.fm sends a wake-up ping, and when someone runs `wp showfm sync`. Sent: the site key and the last change the site applied. After each post is created, published or moved to the bin, the plugin reports the episode ID, post ID, post address, post status and the content hash show.fm sent for that post, so show.fm knows which version the post holds. No post text and no visitor data are sent.
-* Block editor: while connected, when someone who can publish posts adds a show.fm block, the site lists the account's shows and episodes, including scheduled ones. Sent: the site key, and show and episode IDs. The key never reaches the browser.
+* Block editor: while connected, when someone who can publish posts adds a show.fm player block, the site lists the account's shows and episodes, including scheduled ones. Sent: the site key, and show and episode IDs. The key never reaches the browser.
 * Migrate: when an administrator runs a scan, the plugin lists the account's shows and published episodes, with fingerprints of their audio files, to match old players. Post content and old player addresses stay on your site.
 * Disconnecting: one request asks show.fm to revoke the site key. The plugin removes the key from the site whatever the answer.
 
@@ -99,13 +100,17 @@ Used only by a Player set to `transcript="reader"`, which has no control in the 
 * When, in visitors' browsers: when the visitor opens the full-screen reader, and not before. With `speaker-photos="off"` no photo is loaded. Your server never loads the photos.
 * What is sent: the photo's address. The host it is on sees the visitor's IP address and browser details. No site key is sent.
 
+= show.fm show pages (your show's address on show.fm) =
+
+The plugin never requests them: it only links to them. WordPress itself may send a request to that host, and may fetch what it answers, each time a post (not a page) that holds a show.fm player block is published or saved, as it does for any link in a post. It does so for a Player, Play button or Transcript block set to an episode, and for an Episode list or a Player set to the latest episode only when the show's address has a path (show.fm/your-show). That request names your site and nothing about a visitor.
+
 = show.fm booking (book.show.fm) =
 
 Shows a booking link and takes a guest's request for a time. Used only on a page with a Booking form or Booking thank-you block or shortcode.
 
 * When, in visitors' browsers: a Booking form contacts the booking host on every view. A Booking thank-you block contacts it only when the page's address carries a reference from a booking link. See "What do visitors' browsers request?" in the FAQ.
 * What is sent: the booking link's address, the month or day being looked at and the visitor's time zone. With a request: what the visitor typed, the time they chose and your site's address. The thank-you block sends the reference. show.fm sees the visitor's IP address and browser details. No cookies and no site key.
-* From your server: nothing, and nothing about a guest is saved on your site.
+* From your server: nothing from the plugin, and nothing about a guest is saved on your site. WordPress itself may ask a booking link's address for its headers, and may fetch it, each time a post (not a page) that holds it is published or saved, as it does for any link in a post. That request names your site and nothing about a guest.
 
 = Cloudflare Turnstile (challenges.cloudflare.com) =
 
@@ -135,7 +140,7 @@ Not used. The plugin's own code never loads a script from a CDN: the player scri
 
 = Do I need a show.fm account? =
 
-Not for the blocks. They work for any public show.fm show. Publish to WordPress and the Migrate tab need a show.fm account and a connected site.
+Not for the player blocks. They work for any public show.fm show. A Booking form shows a booking link, which is made in a show.fm account, though the site does not need to be connected. Publish to WordPress and the Migrate tab need a show.fm account and a connected site.
 
 = How do I add an episode to a post? =
 
@@ -238,6 +243,10 @@ Yes, when show.fm can be reached. Disconnect asks show.fm to revoke the key, the
 = What does uninstalling remove? =
 
 The plugin's settings, cache, scheduled events and its own post meta. Your posts and media stay. The "Thank you" page made on the Booking tab stays too, as your posts do: put it in the bin if you no longer want it. So do the copies of posts the migration saved before a swap. The migration's Undo goes with the plugin, so undo any swap you want to reverse before you uninstall.
+
+= Where is the plugin's source code? =
+
+The plugin's source and build instructions are on GitHub at [ShowDotFM/showfm-wordpress](https://github.com/ShowDotFM/showfm-wordpress). The block editor scripts in `build/` are compiled from `src/` there with @wordpress/scripts. The player scripts in `assets/showfm-embed/` are copied unchanged from the MIT-licensed [@showfm/embed 1.9.1](https://github.com/ShowDotFM/showfm-embed/tree/v1.9.1) package, and a test checks every file byte for byte. The package's MIT licence is in `assets/showfm-embed-license.txt`. One of those files, `chunks/hls-*.js`, is the package's build of [hls.js](https://github.com/video-dev/hls.js) 1.7.4, which plays the video in every browser except Safari, and every browser on iPhone and iPad, where the browser plays it itself. hls.js is licensed under the Apache License 2.0. The Player loads it from the plugin's own folder the first time a visitor plays a video, and never for audio. The package's source, with the exact hls.js version it builds in, is at the link above. `assets/showfm-embed-third-party-notices.txt` holds the licences and notices of all the third-party code in the player scripts: hls.js, the six packages compiled into it (eventemitter3, url-toolkit and four @svta/cml packages), Svelte and esm-env, each with its version and source, and the notices that stand in hls.js's own code. The package's build wrote that file, so it names the files as the package lays them out (`dist/cdn/...`), and the plugin carries that folder as `assets/showfm-embed/`. With "Load players only after a visitor clicks" on, the plugin loads the package's self-hosting click loader (`click-loader-local.js`) instead of the player script. It names no host: it loads only the bundled `v1.js` the plugin gives it, after a visitor presses a block, and without that it does nothing. The package's CDN click loader is not in the plugin, and a release check fails if any script in the plugin names embed.cdn.media.
 
 == Screenshots ==
 

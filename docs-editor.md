@@ -59,7 +59,10 @@ is not connected.
 
 `theme` is `light` or `dark`; "Follow visitor" stores nothing. Neither block has a `lang`
 control: the attribute is for the code editor and the shortcode. The thank-you block has no
-attribute that could hold anything about a guest, and can be on a page once.
+attribute that could hold anything about a guest. The editor lets a page hold it once
+(`supports.multiple` is false). That is the editor's rule and no more: the code editor or two
+shortcodes can put two on a page, and then both render, and only the first thanks the guest
+by name while the second shows the plain sentence.
 
 1. **Address.** The form starts with one field, "Booking link address". `bookingLinkAddress()`
    (`src/booking-link.js`) holds it to the server's rule (`Attributes::booking_link()`): https,
@@ -74,7 +77,8 @@ attribute that could hold anything about a guest, and can be on a page once.
    the same way. On the front end such a block prints nothing.
 3. **Preview.** The real element, inside `Disabled`, so nobody books from the editor. The
    preview asks the booking host for the link, as a visitor's browser does. "Change booking
-   link" in the toolbar and the inspector brings the field back; Cancel keeps the saved link.
+   link" in the toolbar and the inspector brings the field back, with focus in it; Cancel
+   keeps the saved link.
 
 Where the environment has no booking host (`bookingHost` is null) both blocks say "Booking
 forms aren't available in the show.fm environment this site uses." and show nothing else.

@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-25T18:08:31+00:00\n"
+"POT-Creation-Date: 2026-12-25T20:16:15+00:00\n"
 "Project-Id-Version: show.fm Podcast Player 1.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/ShowDotFM/showfm-wordpress/issues\n"
 "X-Domain: showfm\n"
@@ -141,6 +141,11 @@ msgstr ""
 #: build/admin.js:3
 #: build/index.js:21
 msgid "Booking forms aren’t available in the show.fm environment this site uses."
+msgstr ""
+
+#: includes/class-booking-endpoint.php:128
+#: build/admin.js:3
+msgid "Connect this site to show.fm on the Connection tab first."
 msgstr ""
 
 #: includes/class-booking.php:64
@@ -463,7 +468,7 @@ msgstr ""
 msgid "Book a time on show.fm"
 msgstr ""
 
-#: includes/class-environment.php:93
+#: includes/class-environment.php:98
 msgid "The show.fm environment needs an https api and app origin, a listen domain, and media and embed hosts. A booking origin, when given, must be an https origin too. Using production."
 msgstr ""
 
@@ -1253,10 +1258,6 @@ msgid "The page isn’t published, so its address isn’t sent."
 msgstr ""
 
 #: build/admin.js:3
-msgid "Connect this site to show.fm on the Connection tab first."
-msgstr ""
-
-#: build/admin.js:3
 msgid "Create the thank-you page first."
 msgstr ""
 
@@ -1353,7 +1354,7 @@ msgid "Swap embeds from other podcast hosts for show.fm blocks."
 msgstr ""
 
 #: build/admin.js:3
-msgid "Player, Episode list, Play button and Transcript blocks."
+msgid "Player, Episode list, Play button, Transcript, Booking form and Booking thank-you blocks."
 msgstr ""
 
 #: build/admin.js:3
@@ -1638,7 +1639,7 @@ msgid "Adds a small credit under the first player on each page."
 msgstr ""
 
 #: build/admin.js:15
-msgid "Nothing loads from show.fm until someone presses play. Turn this on if your cookie consent tool needs it."
+msgid "Nothing loads from show.fm until someone presses play. A booking form has nothing to press: it stays a link to the booking page until your consent tool loads show.fm content. Turn this on if your cookie consent tool needs it."
 msgstr ""
 
 #: build/admin.js:15
