@@ -107,10 +107,10 @@ saved address is such a link: see
   domain, and the same media and embed hosts in the same order. A value that differs in any
   of them, even by the order of two hosts, is another environment, and has a booking host
   only if it names one of its own.
-- `Environment::origin()` checks `api`, `app` and `booking` (and the `SHOWFM_API_URL`
-  constant). It refuses a colon or an at sign in the host part, with or without anything
-  beside it, so `https://host:` is not an origin. An origin written as one
-  (`https://host`, with or without a trailing slash, in any case) gets what it got before.
+- `Environment::origin()` reads `api`, `app` and the `SHOWFM_API_URL` constant as it always
+  has: `https://host:`, a colon with no port, is read as `https://host`. The booking origin
+  is read more narrowly: with a colon and no port, or with an at sign, in its host part the
+  environment has no booking host, and its other parts stand.
 - With "Load players only after a visitor clicks" on, both elements get `load="click"` and the
   page loads `click-loader-local.js` as for every other block. The package draws no button
   for them: they show their fallback and ask the booking host nothing until the site's

@@ -1401,6 +1401,9 @@ class Test_Booking extends WP_UnitTestCase {
 		// The paragraph as it stood in the Description, with the bundled version left open.
 		$paragraph = str_replace( '{embed}', Assets::VERSION, rtrim( (string) file_get_contents( SHOWFM_DIR . '/tests/fixtures/readme-source-code.txt' ), "\n" ) );
 		// phpcs:enable
+		// And with the words that came with the booking blocks: a consent tool loads the code too.
+		$paragraph = str_replace( 'after a visitor presses a block, and', 'after a visitor presses a block or once the site\'s consent tool loads show.fm content, and', $paragraph, $changed );
+		$this->assertSame( 1, $changed );
 
 		$this->assertSame( 1, preg_match( '/^== Frequently Asked Questions ==$.*?^= Where is the plugin\'s source code\? =\n\n(.*?)\n\n^=/ms', $readme, $answer ) );
 		$this->assertSame( $paragraph, $answer[1] );

@@ -131,6 +131,12 @@ class Test_Privacy extends WP_UnitTestCase {
 		foreach ( array( 'The Player', 'The Episode list', 'The Play button', 'The Transcript' ) as $block ) {
 			$this->assertStringContainsString( $block, $timing );
 		}
+		// What is said of the player blocks alone is said of them by name: the booking
+		// blocks have a paragraph of their own, which says something else of each.
+		$this->assertStringContainsString( 'The blocks set no cookies. The player blocks keep one thing in the visitor\'s browser', $timing );
+		$this->assertStringContainsString( 'each player block first shows a button', $timing );
+		$this->assertStringNotContainsString( 'They keep one thing', $timing );
+		$this->assertStringNotContainsString( 'each block first', $timing );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own readme.
 		$readme = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
 		// The readme says it once, as the answer to a question of its own in the FAQ.
