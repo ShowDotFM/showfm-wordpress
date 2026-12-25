@@ -166,6 +166,12 @@ export default function BookingTab() {
 								{ view.page.url }
 							</ExternalLink>
 						</p>
+						<p className="showfm-help">
+							{ __(
+								'This page is yours, like any page on your site. It stays if you remove the plugin: put it in the bin if you no longer want it.',
+								'showfm'
+							) }
+						</p>
 						{ ! view.page.hasBlock && (
 							<Notice status="warning" isDismissible={ false }>
 								{ __(

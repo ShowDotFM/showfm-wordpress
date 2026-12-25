@@ -1317,6 +1317,8 @@ class Test_Booking extends WP_UnitTestCase {
 			'It is not sent to this site\'s server, and this site stores nothing about a guest.',
 			'loads show.fm\'s check page from book.show.fm in a frame, and that page loads Cloudflare Turnstile.',
 			'Cloudflare then sees the visitor\'s IP address and browser details.',
+			'That page\'s address arrives with a reference. The block takes the reference out of the address',
+			'A reference works for 10 minutes.',
 			'Neither booking block sets a cookie.',
 			'in the browser\'s local storage for this site, under the name showfm:booking-time-format',
 			'neither requests anything until the site\'s consent tool loads show.fm content',
@@ -1328,6 +1330,10 @@ class Test_Booking extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'When an administrator has turned on "Tell show.fm the address of this page", it also sends the address of the booking thank-you page.', Privacy::text() );
 		// The words a site owner or guest reads say "thank-you" and "request".
 		foreach ( array( 'receipt', 'Receipt', 'confirmation', 'Confirmation', 'confirmed' ) as $word ) {
+			$this->assertStringNotContainsString( $word, $text );
+		}
+		// The reference can be read until it runs out: nothing says it is used up by one read.
+		foreach ( array( 'one-time', 'one time', 'single-use', 'single use', 'only once', 'used once' ) as $word ) {
 			$this->assertStringNotContainsString( $word, $text );
 		}
 	}
@@ -1349,6 +1355,8 @@ class Test_Booking extends WP_UnitTestCase {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own readme.
 		$readme = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
 		$this->assertSame( 1, preg_match( '/^== External services ==$(.*?)^== /ms', $readme, $services ) );
+		$this->assertSame( 1, preg_match( '/^= show\.fm media \(.*?\) =$(.*?)^= /ms', $services[1], $media ) );
+		$this->assertStringContainsString( 'A page with a Booking form loads the show\'s cover on every view', $media[1] );
 
 		foreach ( array( '= show.fm booking (book.show.fm) =', '= Cloudflare Turnstile (challenges.cloudflare.com) =', 'https://www.cloudflare.com/website-terms/', 'https://www.cloudflare.com/privacypolicy/', 'what the visitor typed', 'nothing about a guest is saved on your site' ) as $said ) {
 			$this->assertStringContainsString( $said, $services[1] );
@@ -1853,5 +1861,13 @@ class Test_Booking extends WP_UnitTestCase {
 		$this->assertFalse( get_option( Booking::PAGE_OPTION ) );
 		$this->assertFalse( get_option( Booking::REPORT_OPTION ) );
 		$this->assertSame( 'publish', get_post_status( $id ), 'The page is the site owner\'s: it stays.' );
+	}
+
+	public function test_the_readme_says_the_thank_you_page_stays_after_uninstalling(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own readme.
+		$readme = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
+		$this->assertSame( 1, preg_match( '/^= What does uninstalling remove\? =\n(.*?)^=/ms', $readme, $answer ) );
+
+		$this->assertStringContainsString( 'The "Thank you" page made on the Booking tab stays too, as your posts do: put it in the bin if you no longer want it.', $answer[1] );
 	}
 }

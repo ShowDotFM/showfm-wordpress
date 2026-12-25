@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-25T16:51:26+00:00\n"
+"POT-Creation-Date: 2026-12-25T18:08:31+00:00\n"
 "Project-Id-Version: show.fm Podcast Player 1.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/ShowDotFM/showfm-wordpress/issues\n"
 "X-Domain: showfm\n"
@@ -363,71 +363,71 @@ msgstr ""
 msgid "This site finished disconnecting."
 msgstr ""
 
-#: includes/class-connect.php:775
+#: includes/class-connect.php:778
 msgid "This connection request did not come from this browser session. Start again with Connect to show.fm."
 msgstr ""
 
-#: includes/class-connect.php:777
+#: includes/class-connect.php:780
 msgid "The connection request expired or was already used. Start again with Connect to show.fm."
 msgstr ""
 
-#: includes/class-connect.php:779
+#: includes/class-connect.php:782
 msgid "show.fm did not accept the connection. Codes last five minutes and work once. Start again with Connect to show.fm."
 msgstr ""
 
-#: includes/class-connect.php:781
+#: includes/class-connect.php:784
 msgid "That is not a show.fm site key. Copy the key from Connected sites in show.fm."
 msgstr ""
 
-#: includes/class-connect.php:783
+#: includes/class-connect.php:786
 msgid "show.fm did not accept that key. Site keys must be registered within 24 hours. Create a new one in show.fm under Connected sites."
 msgstr ""
 
-#: includes/class-connect.php:785
+#: includes/class-connect.php:788
 msgid "show.fm could not confirm that this site belongs to you. Check that the site is public, uses https and has the show.fm plugin active, then try again."
 msgstr ""
 
 #. translators: %d: number of seconds.
-#: includes/class-connect.php:789
+#: includes/class-connect.php:792
 #, php-format
 msgid "show.fm asked this site to wait. Try again in %d second."
 msgid_plural "show.fm asked this site to wait. Try again in %d seconds."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-connect.php:793
+#: includes/class-connect.php:796
 msgid "show.fm could not be reached. Try again in a few minutes."
 msgstr ""
 
-#: includes/class-connect.php:795
+#: includes/class-connect.php:798
 msgid "show.fm sent an answer this plugin does not understand. Update the plugin, then try again."
 msgstr ""
 
-#: includes/class-connect.php:797
+#: includes/class-connect.php:800
 msgid "The connection was cancelled."
 msgstr ""
 
-#: includes/class-connect.php:799
+#: includes/class-connect.php:802
 msgid "This site’s address must use https."
 msgstr ""
 
-#: includes/class-connect.php:801
+#: includes/class-connect.php:804
 msgid "The change took too long and another change took over part way through. Reload to see the connection as it is now."
 msgstr ""
 
-#: includes/class-connect.php:803
+#: includes/class-connect.php:806
 msgid "Another change to this site’s show.fm connection was in progress. Try again in a moment."
 msgstr ""
 
-#: includes/class-connect.php:805
+#: includes/class-connect.php:808
 msgid "The connection could not be saved. Your server needs the PHP sodium extension, or WordPress 6.6 or later. Then try again."
 msgstr ""
 
-#: includes/class-connect.php:807
+#: includes/class-connect.php:810
 msgid "Connected, but this site could not report in to show.fm yet. It tries again automatically."
 msgstr ""
 
-#: includes/class-connect.php:809
+#: includes/class-connect.php:812
 msgid "Something went wrong. Start again with Connect to show.fm."
 msgstr ""
 
@@ -463,7 +463,7 @@ msgstr ""
 msgid "Book a time on show.fm"
 msgstr ""
 
-#: includes/class-environment.php:91
+#: includes/class-environment.php:93
 msgid "The show.fm environment needs an https api and app origin, a listen domain, and media and embed hosts. A booking origin, when given, must be an https origin too. Using production."
 msgstr ""
 
@@ -1043,7 +1043,7 @@ msgstr ""
 #. translators: %s: show.fm booking host, such as book.show.fm.
 #: includes/class-privacy.php:72
 #, php-format
-msgid "The Booking form block shows one of a show's booking links, so a guest can ask for a time without leaving this site. As soon as it appears, it loads the link's details and its free days and times from %1$s, and the show's cover from the address show.fm gives for it. What the visitor types, such as their name, email address and answers to the link's questions, stays in the page until they send the request. It then goes from the visitor's browser straight to %1$s, along with this site's address. It is not sent to this site's server, and this site stores nothing about a guest. When a booking link asks for a check that the visitor is not a bot, pressing the send button loads show.fm's check page from %1$s in a frame, and that page loads Cloudflare Turnstile. Cloudflare then sees the visitor's IP address and browser details. The Booking thank-you block is for the page a booking link sends a guest to afterwards. That page's address arrives with a one-time reference. The block takes the reference out of the address and sends it to %1$s, then thanks the guest by first name and shows the time they asked for, in their browser only. A reference works for 10 minutes. Neither booking block sets a cookie. The form keeps one thing in the visitor's browser, and only when the visitor presses it: its 12 or 24 hour switch remembers the choice, in the browser's local storage for this site, under the name showfm:booking-time-format. With \"Load players only after a visitor clicks\" turned on, the form shows a link to the booking page and the thank-you block shows \"Thanks. Your request has been sent.\", and neither requests anything until the site's consent tool loads show.fm content."
+msgid "The Booking form block shows one of a show's booking links, so a guest can ask for a time without leaving this site. As soon as it appears, it loads the link's details and its free days and times from %1$s, and the show's cover from the address show.fm gives for it. What the visitor types, such as their name, email address and answers to the link's questions, stays in the page until they send the request. It then goes from the visitor's browser straight to %1$s, along with this site's address. It is not sent to this site's server, and this site stores nothing about a guest. When a booking link asks for a check that the visitor is not a bot, pressing the send button loads show.fm's check page from %1$s in a frame, and that page loads Cloudflare Turnstile. Cloudflare then sees the visitor's IP address and browser details. The Booking thank-you block is for the page a booking link sends a guest to afterwards. That page's address arrives with a reference. The block takes the reference out of the address and sends it to %1$s, then thanks the guest by first name and shows the time they asked for, in their browser only. A reference works for 10 minutes. Neither booking block sets a cookie. The form keeps one thing in the visitor's browser, and only when the visitor presses it: its 12 or 24 hour switch remembers the choice, in the browser's local storage for this site, under the name showfm:booking-time-format. With \"Load players only after a visitor clicks\" turned on, the form shows a link to the booking page and the thank-you block shows \"Thanks. Your request has been sent.\", and neither requests anything until the site's consent tool loads show.fm content."
 msgstr ""
 
 #: includes/class-publishing-endpoint.php:229
@@ -1262,6 +1262,10 @@ msgstr ""
 
 #: build/admin.js:3
 msgid "not published"
+msgstr ""
+
+#: build/admin.js:3
+msgid "This page is yours, like any page on your site. It stays if you remove the plugin: put it in the bin if you no longer want it."
 msgstr ""
 
 #: build/admin.js:3

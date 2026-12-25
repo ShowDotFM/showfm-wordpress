@@ -72,6 +72,12 @@ describe( 'Booking tab', () => {
 		expect(
 			screen.getByRole( 'link', { name: 'Edit the page' } )
 		).toHaveAttribute( 'href', PAGE.editUrl );
+		expect(
+			screen.getByText(
+				'This page is yours, like any page on your site. It stays if you remove the plugin: put it in the bin if you no longer want it.',
+				{ selector: 'p' }
+			)
+		).toBeInTheDocument();
 		// Once there is a page, the button that makes one is gone.
 		expect(
 			screen.queryByRole( 'button', { name: 'Create a thank-you page' } )
