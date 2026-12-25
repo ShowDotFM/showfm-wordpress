@@ -67,6 +67,12 @@ describe( 'Connection tab', () => {
 		expect(
 			screen.getByText( 'Works without connecting' )
 		).toBeInTheDocument();
+		// The booking blocks need no connection either, so the list names them.
+		expect(
+			screen.getByText(
+				'Player, Episode list, Play button, Transcript, Booking form and Booking thank-you blocks.'
+			)
+		).toBeInTheDocument();
 
 		const form = container.querySelector( 'form' );
 		expect( form ).toHaveAttribute(

@@ -8,6 +8,11 @@
 		"wp-content/plugins/showfm-e2e-fixtures": "./tests/e2e/plugins/showfm-e2e-fixtures",
 		"wp-content/plugins/showfm-e2e-states": "./tests/e2e/plugin"
 	},
+	"env": {
+		"tests": {
+			"plugins": [ "./tests/e2e/plugins/showfm-e2e-guard" ]
+		}
+	},
 	"config": {
 		"WP_DEBUG": true,
 		"WP_DEBUG_LOG": true,

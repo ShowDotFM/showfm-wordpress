@@ -42,6 +42,37 @@ add_action(
 				'callback'            => 'showfm_e2e_set_publishing',
 			)
 		);
+		register_rest_route(
+			'showfm-e2e/v1',
+			'/https-pages',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => static function () {
+					return current_user_can( 'manage_options' );
+				},
+				'callback'            => static function ( WP_REST_Request $request ) {
+					update_option( 'showfm_e2e_https_pages', true === $request->get_param( 'on' ), false );
+					return rest_ensure_response( array( 'on' => (bool) get_option( 'showfm_e2e_https_pages' ) ) );
+				},
+			)
+		);
+	}
+);
+
+/**
+ * While a test has turned `https-pages` on, a page's address is written as https with no
+ * port, as a connected site's is. The wp-env site is served over http on a port, and the
+ * plugin rightly reports no such address, so without this no test could turn the Booking
+ * tab's switch on. Nothing is served at the https address.
+ */
+add_filter(
+	'page_link',
+	static function ( $link ) {
+		$parts = get_option( 'showfm_e2e_https_pages' ) ? wp_parse_url( (string) $link ) : false;
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return $link;
+		}
+		return 'https://' . $parts['host'] . ( $parts['path'] ?? '/' ) . ( isset( $parts['query'] ) ? '?' . $parts['query'] : '' );
 	}
 );
 

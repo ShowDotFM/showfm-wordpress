@@ -13,7 +13,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Once a day a connected site posts `/v1/me/sites/{id}/health`: the plugin, WordPress and
- * PHP versions, the last sync time and the sync error count. After a success it refreshes
+ * PHP versions, the last sync time and the sync error count, and the address of the booking
+ * thank-you page when an administrator has chosen to report it. The same report is sent
+ * once more, about a minute after that choice or the page changes, so show.fm does not wait
+ * a day to hear of it. After a success it refreshes
  * the account name and shows for the settings screen. It finishes a verify that did
  * not go through at connect time first. It runs only while connected: after a 401 the
  * connection needs reconnecting and the client sends nothing, and after a 429 the client
@@ -26,6 +29,12 @@ final class Health {
 
 	/** Delay before the first report after connecting, in seconds. */
 	const FIRST_RUN_DELAY = 300;
+
+	/** Single WP-Cron hook: one report soon after the booking thank-you choice or its page changes. */
+	const SOON_HOOK = 'showfm_health_soon';
+
+	/** Delay before that report, in seconds. */
+	const SOON_DELAY = 60;
 
 	/** Option holding the time of the last successful sync (written by the sync). */
 	const LAST_SYNC_OPTION = 'showfm_last_sync_at';
@@ -137,6 +146,25 @@ final class Health {
 	}
 
 	/**
+	 * Schedules one report about a minute from now, for a change show.fm should not wait a
+	 * day to hear of. It is the daily report run once more: the same body, read when it
+	 * runs, the same checks and the same handling of the answer. However often this is
+	 * called, at most one such report is waiting. It leaves the daily report where it is,
+	 * and schedules nothing when the daily report is itself due within a few minutes, or
+	 * when the site is not connected. Makes no request.
+	 */
+	public static function schedule_soon(): void {
+		if ( ! Plugin::connection()->is_connected() || false !== wp_next_scheduled( self::SOON_HOOK ) ) {
+			return;
+		}
+		$daily = wp_next_scheduled( self::HOOK );
+		if ( false !== $daily && $daily <= time() + self::FIRST_RUN_DELAY ) {
+			return;
+		}
+		wp_schedule_single_event( time() + self::SOON_DELAY, self::SOON_HOOK );
+	}
+
+	/**
 	 * Puts the daily report back if a connected site lost it (for example, after the plugin
 	 * was deactivated and activated again). Runs on `admin_init`; makes no request.
 	 */
@@ -188,6 +216,12 @@ final class Health {
 		$payload                     = self::versions();
 		$payload['last_sync_at']     = $last_sync > 0 ? gmdate( 'Y-m-d\TH:i:s\Z', $last_sync ) : null;
 		$payload['sync_error_count'] = max( 0, (int) get_option( self::SYNC_ERRORS_OPTION, 0 ) );
+		// The thank-you page's address, only when an administrator has chosen to report it
+		// and it is on this site. Otherwise the field is left out altogether.
+		$thank_you = Booking::reported_address();
+		if ( null !== $thank_you ) {
+			$payload['thank_you_url'] = $thank_you;
+		}
 		return $payload;
 	}
 

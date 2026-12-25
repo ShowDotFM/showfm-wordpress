@@ -78,6 +78,7 @@ test.describe( 'show.fm settings', () => {
 		await expect( page.getByRole( 'tab' ) ).toHaveText( [
 			'Connection',
 			'Display',
+			'Booking',
 		] );
 		await expect( page.getByText( 'Connecting adds' ) ).toBeVisible();
 
@@ -443,6 +444,7 @@ test.describe( 'show.fm settings', () => {
 			'Connection',
 			'Publishing',
 			'Display',
+			'Booking',
 			'Migrate',
 		] ) {
 			await expect( page.getByRole( 'tab', { name } ) ).toBeInViewport();

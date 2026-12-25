@@ -12,6 +12,10 @@ const DEFAULTS = {
 	// The environment's listen domains and media hosts (`Environment` on the server).
 	listenRoots: [ 'show.fm' ],
 	mediaHosts: [ 'm.cdn.media', 'media.podcasterplus.com' ],
+	// The environment's booking host, or null when it has none.
+	bookingHost: 'https://book.show.fm',
+	// The site's "Load players only after a visitor clicks" setting.
+	loadOnClick: false,
 };
 
 /**

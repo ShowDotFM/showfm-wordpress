@@ -681,6 +681,9 @@ final class Connect {
 		// The old connection's sync health: a new connection shows "never" until it syncs.
 		Connection::forget_sync_health();
 		Connection::remove( Account::OPTION );
+		// The choice to report the booking thank-you page was made for this connection. A
+		// later one reports nothing until an administrator turns it on again.
+		Connection::remove( Booking::REPORT_OPTION );
 		Connection::guarded( array( Ping_Endpoint::class, 'forget_nonces' ) );
 	}
 

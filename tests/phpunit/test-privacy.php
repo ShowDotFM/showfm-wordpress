@@ -92,8 +92,15 @@ class Test_Privacy extends WP_UnitTestCase {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled file.
 		$this->assertStringContainsString( '"showfm.captions"', (string) file_get_contents( $chunks[0] ) );
 
-		// And it is the only thing any bundled script keeps: no other file uses the browser's
-		// storage, and none reads or sets a cookie.
+		// The booking form keeps one more thing, and the text names that too.
+		$booking = glob( SHOWFM_DIR . '/assets/showfm-embed/chunks/booking-*.js' );
+		$this->assertCount( 1, $booking );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled file.
+		$this->assertStringContainsString( '"showfm:booking-time-format"', (string) file_get_contents( $booking[0] ) );
+		$this->assertStringContainsString( 'in the browser\'s local storage for this site, under the name showfm:booking-time-format', $text );
+
+		// And those are the only things any bundled script keeps: no other file uses the
+		// browser's storage, and none reads or sets a cookie.
 		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( SHOWFM_DIR . '/assets/showfm-embed', FilesystemIterator::SKIP_DOTS ) );
 		$seen  = 0;
 		foreach ( $files as $file ) {
@@ -106,11 +113,11 @@ class Test_Privacy extends WP_UnitTestCase {
 			foreach ( array( 'sessionStorage', 'indexedDB', 'cookie' ) as $storage ) {
 				$this->assertStringNotContainsString( $storage, $source, $file->getFilename() );
 			}
-			if ( $file->getPathname() !== $chunks[0] ) {
+			if ( $file->getPathname() !== $chunks[0] && $file->getPathname() !== $booking[0] ) {
 				$this->assertStringNotContainsString( 'localStorage', $source, $file->getFilename() );
 			}
 		}
-		$this->assertGreaterThanOrEqual( 9, $seen );
+		$this->assertGreaterThanOrEqual( 10, $seen );
 	}
 
 	public function test_browser_requests_match_the_readme_word_for_word(): void {
@@ -124,7 +131,17 @@ class Test_Privacy extends WP_UnitTestCase {
 		foreach ( array( 'The Player', 'The Episode list', 'The Play button', 'The Transcript' ) as $block ) {
 			$this->assertStringContainsString( $block, $timing );
 		}
+		// What is said of the player blocks alone is said of them by name: the booking
+		// blocks have a paragraph of their own, which says something else of each.
+		$this->assertStringContainsString( 'The blocks set no cookies. The player blocks keep one thing in the visitor\'s browser', $timing );
+		$this->assertStringContainsString( 'each player block first shows a button', $timing );
+		$this->assertStringNotContainsString( 'They keep one thing', $timing );
+		$this->assertStringNotContainsString( 'each block first', $timing );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own readme.
-		$this->assertStringContainsString( $timing, (string) file_get_contents( SHOWFM_DIR . '/readme.txt' ) );
+		$readme = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
+		// The readme says it once, as the answer to a question of its own in the FAQ.
+		$this->assertSame( 1, substr_count( $readme, $timing ) );
+		$this->assertSame( 1, preg_match( '/^== Frequently Asked Questions ==$.*?^= What do visitors\' browsers request\? =\n(.*?)^= /ms', $readme, $answer ) );
+		$this->assertStringContainsString( $timing, $answer[1] );
 	}
 }

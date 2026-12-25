@@ -1,0 +1,42 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "showfm/booking-receipt",
+	"version": "1.1.0",
+	"title": "show.fm Booking thank-you",
+	"category": "embed",
+	"icon": "calendar-alt",
+	"description": "Thanks a guest after a booking request, on the page a booking link sends them to.",
+	"keywords": [ "podcast", "booking", "thank you" ],
+	"textdomain": "showfm",
+	"attributes": {
+		"theme": {
+			"type": "string"
+		},
+		"accent": {
+			"type": "string"
+		},
+		"lang": {
+			"type": "string"
+		}
+	},
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"color": {
+			"text": true,
+			"background": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true,
+			"__experimentalFontFamily": true
+		}
+	},
+	"editorScript": "showfm-block-editor",
+	"editorStyle": "showfm-block-editor"
+}

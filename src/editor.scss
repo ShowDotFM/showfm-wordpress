@@ -357,3 +357,29 @@ $showfm-blue: #3858e9;
 	flex-direction: column;
 	gap: 1px;
 }
+
+// The booking block's address field, under the placeholder's instructions.
+.showfm-booking-form {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	width: 100%;
+	max-width: 480px;
+
+	.components-notice {
+		margin: 0;
+	}
+}
+
+.showfm-booking-form__actions {
+	display: flex;
+	gap: 8px;
+}
+
+.showfm-booking-address {
+	overflow-wrap: anywhere;
+}
+
+.showfm-booking-notice.components-notice {
+	margin: 0 0 12px;
+}

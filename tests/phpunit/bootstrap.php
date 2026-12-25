@@ -76,6 +76,15 @@ function showfm_test_environment(): array {
 }
 
 /**
+ * The example environment with a booking host of its own.
+ *
+ * @return array<string,mixed>
+ */
+function showfm_test_environment_with_booking(): array {
+	return showfm_test_environment() + array( 'booking' => 'https://book.example.test' );
+}
+
+/**
  * Selects the example environment for the rest of the test (WP_UnitTestCase restores
  * hooks afterwards).
  */
