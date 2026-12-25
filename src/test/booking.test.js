@@ -93,7 +93,7 @@ describe( 'booking link address', () => {
 	);
 
 	it( 'holds every shared case', () => {
-		expect( shared.cases.length ).toBeGreaterThanOrEqual( 49 );
+		expect( shared.cases.length ).toBeGreaterThanOrEqual( 52 );
 	} );
 
 	it.each( [

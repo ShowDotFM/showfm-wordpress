@@ -184,6 +184,11 @@ final class Connection {
 				if ( null === $previous || strtolower( $previous ) !== strtolower( $site_id ) ) {
 					self::forget_sync_health();
 				}
+				// The choice to report the booking thank-you page belongs to the site it was
+				// made for: credentials for another site start with it off.
+				if ( null !== $previous && strtolower( $previous ) !== strtolower( $site_id ) ) {
+					self::remove( Booking::REPORT_OPTION );
+				}
 				self::remove( self::STATE_OPTION );
 				self::remove( self::REFUSED_AT_OPTION );
 				self::remove( self::PAUSED_OPTION );

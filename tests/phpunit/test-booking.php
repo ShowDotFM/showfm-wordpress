@@ -219,10 +219,120 @@ class Test_Booking extends WP_UnitTestCase {
 			'http'        => array( 'http://book.example.test' ),
 			'a path'      => array( 'https://book.example.test/x' ),
 			'a host only' => array( 'book.example.test' ),
-			'null'        => array( null ),
-			'empty'       => array( '' ),
+			'a port'      => array( 'https://book.example.test:8443' ),
+			'a space'     => array( ' ' ),
+			'zero'        => array( 0 ),
+			'the text 0'  => array( '0' ),
+			'true'        => array( true ),
 			'a list'      => array( array( 'https://book.example.test' ) ),
+			'no items'    => array( array() ),
 		);
+	}
+
+	/**
+	 * @dataProvider no_booking_host
+	 *
+	 * @param mixed $booking A value that says the environment has no booking host.
+	 */
+	public function test_nothing_given_for_the_booking_host_means_the_environment_has_none( $booking ): void {
+		$given = showfm_test_environment() + array( 'booking' => $booking );
+
+		$this->assertSame( showfm_test_environment() + array( 'booking' => null ), Environment::validate( $given ) );
+
+		add_filter(
+			'showfm_environment',
+			static function () use ( $given ) {
+				return $given;
+			}
+		);
+		$this->assertFalse( Environment::is_production() );
+		$this->assertSame( 'https://api.example.test', Environment::get()['api'] );
+		$this->assertNull( Environment::booking() );
+		$this->assertSame( '', $this->block( 'booking', array( 'link' => self::LINK ) ) );
+		$this->assertSame( '', $this->block( 'booking-receipt' ) );
+		$this->assertSame( 409, $this->dispatch( 'POST', '/showfm/v1/admin/booking/thank-you-page' )->get_status() );
+	}
+
+	/**
+	 * @dataProvider no_booking_host
+	 *
+	 * @param mixed $booking A value that says nothing about the booking host.
+	 */
+	public function test_productions_own_values_with_nothing_for_booking_are_production( $booking ): void {
+		$this->assertSame( Environment::PRODUCTION, Environment::validate( array_merge( Environment::PRODUCTION, array( 'booking' => $booking ) ) ) );
+	}
+
+	/**
+	 * @return array<string,array{mixed}>
+	 */
+	public function no_booking_host(): array {
+		return array(
+			'null'  => array( null ),
+			'empty' => array( '' ),
+			'false' => array( false ),
+		);
+	}
+
+	/**
+	 * @dataProvider any_booking_value
+	 *
+	 * @param mixed $booking Anything the filter might give for the booking host.
+	 */
+	public function test_no_booking_value_makes_another_environment_use_productions_booking_host( $booking ): void {
+		$valid = Environment::validate( showfm_test_environment() + array( 'booking' => $booking ) );
+
+		if ( null === $valid ) {
+			// The whole value is refused, so every host is production's, the API with it.
+			$this->assertTrue( true );
+			return;
+		}
+		$this->assertSame( 'https://api.example.test', $valid['api'] );
+		$this->assertNotSame( Environment::PRODUCTION['booking'], $valid['booking'] );
+
+		add_filter(
+			'showfm_environment',
+			static function () use ( $booking ) {
+				return showfm_test_environment() + array( 'booking' => $booking );
+			}
+		);
+		$this->assertFalse( Environment::is_production() );
+		foreach ( array( $this->block( 'booking', array( 'link' => self::LINK ) ), do_shortcode( '[showfm type="booking" link="' . self::LINK . '"]' ), do_shortcode( '[showfm type="booking" link="the-long-table/guest-interview"]' ), $this->block( 'booking-receipt' ), do_shortcode( '[showfm type="booking-receipt"]' ) ) as $html ) {
+			$this->assertStringNotContainsString( 'book.show.fm', $html );
+		}
+		$this->assertNotSame( Environment::PRODUCTION['booking'], Editor_Api::settings()['bookingHost'] );
+	}
+
+	/**
+	 * @return array<string,array{mixed}>
+	 */
+	public function any_booking_value(): array {
+		return array(
+			'null'                        => array( null ),
+			'empty'                       => array( '' ),
+			'false'                       => array( false ),
+			'zero'                        => array( 0 ),
+			'the text 0'                  => array( '0' ),
+			'true'                        => array( true ),
+			'no items'                    => array( array() ),
+			'a list'                      => array( array( 'https://book.show.fm' ) ),
+			'productions host'            => array( 'https://book.show.fm' ),
+			'productions host, upper'     => array( 'HTTPS://BOOK.SHOW.FM' ),
+			'productions host, a slash'   => array( 'https://book.show.fm/' ),
+			'productions host, a port'    => array( 'https://book.show.fm:443' ),
+			'productions host, a path'    => array( 'https://book.show.fm/x' ),
+			'productions host, spaces'    => array( ' https://book.show.fm ' ),
+			'productions host, http'      => array( 'http://book.show.fm' ),
+			'productions host, no scheme' => array( 'book.show.fm' ),
+			'its own host'                => array( 'https://book.example.test' ),
+		);
+	}
+
+	public function test_another_environment_that_names_productions_booking_host_gets_none(): void {
+		$valid = Environment::validate( showfm_test_environment() + array( 'booking' => 'https://book.show.fm' ) );
+
+		$this->assertSame( showfm_test_environment() + array( 'booking' => null ), $valid );
+		// Production's own values may name it: that is production.
+		$this->assertSame( Environment::PRODUCTION, Environment::validate( Environment::PRODUCTION ) );
 	}
 
 	public function test_the_production_environment_given_through_the_filter_keeps_its_booking_host(): void {
@@ -269,7 +379,7 @@ class Test_Booking extends WP_UnitTestCase {
 	}
 
 	public function test_the_shared_address_cases_are_all_there(): void {
-		$this->assertGreaterThanOrEqual( 49, count( $this->addresses() ) - 4 );
+		$this->assertGreaterThanOrEqual( 52, count( $this->addresses() ) - 4 );
 	}
 
 	public function test_the_form_renders_its_element_around_a_link_to_the_booking_page(): void {
@@ -1662,6 +1772,76 @@ class Test_Booking extends WP_UnitTestCase {
 		Plugin::deactivate( true );
 
 		$this->assertSame( 0, $this->waiting() );
+	}
+
+	public function test_disconnecting_turns_the_choice_off_and_a_new_connection_reports_nothing(): void {
+		$this->connected_site_with_page( true );
+		$this->assertArrayHasKey( 'thank_you_url', Health::payload() );
+
+		Plugin::connect()->disconnect();
+
+		$this->assertFalse( Booking::reporting() );
+		$this->assertFalse( get_option( Booking::REPORT_OPTION ), 'The option is gone, not only read as off.' );
+		$this->assertNotNull( Booking::page(), 'The page stays.' );
+
+		// Connected again, to this account or another.
+		$this->assertTrue( Plugin::connection()->save( self::KEY, str_repeat( 'd', 64 ), '1c6e7a1f-2d3e-4f4a-9b0c-1d2e3f4a5b6c', 0 ) );
+		$this->http->respond( 200, '{"data":{"recorded":true}}' );
+		Plugin::health()->report();
+
+		$this->assertFalse( Booking::reporting() );
+		$this->assertArrayNotHasKey( 'thank_you_url', Health::payload() );
+		$this->assertStringNotContainsString( 'thank_you', $this->http->requests[0]['args']['body'] );
+		$view = $this->dispatch( 'GET', '/showfm/v1/admin/booking' )->get_data();
+		$this->assertFalse( $view['report'], 'The tab shows the switch off.' );
+		$this->assertTrue( $view['connected'] );
+		$this->assertTrue( $view['reportable'], 'It can be turned on again with a press.' );
+
+		$this->dispatch( 'POST', '/showfm/v1/admin/booking/report', array( 'report' => true ) );
+		$this->assertArrayHasKey( 'thank_you_url', Health::payload() );
+	}
+
+	public function test_credentials_for_another_site_start_with_the_choice_off(): void {
+		$this->connected_site_with_page( true );
+
+		// A key refresh or a reconnect of the same site keeps the choice.
+		$this->assertTrue( Plugin::connection()->save( self::KEY, str_repeat( 'e', 64 ), strtoupper( self::SITE_ID ), 0 ) );
+		$this->assertTrue( Booking::reporting() );
+
+		// Another site, registered without a disconnect first, does not.
+		$this->assertTrue( Plugin::connection()->save( self::KEY, str_repeat( 'f', 64 ), '1c6e7a1f-2d3e-4f4a-9b0c-1d2e3f4a5b6c', 0 ) );
+		$this->assertFalse( Booking::reporting() );
+		$this->assertArrayNotHasKey( 'thank_you_url', Health::payload() );
+	}
+
+	public function test_deactivating_keeps_the_choice_as_it_keeps_the_connection(): void {
+		$this->connected_site_with_page( true );
+
+		Plugin::deactivate();
+
+		$this->assertTrue( Plugin::connection()->is_connected() );
+		$this->assertTrue( Booking::reporting() );
+		$this->assertSame( 'https://example.org/thank-you/', Health::payload()['thank_you_url'] );
+	}
+
+	public function test_on_a_network_disconnecting_one_site_leaves_anothers_choice_alone(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$this->connected_site_with_page( true );
+		$other = self::factory()->blog->create();
+		switch_to_blog( $other );
+		update_option( Booking::REPORT_OPTION, true, false );
+		restore_current_blog();
+
+		Plugin::connect()->disconnect();
+
+		$this->assertFalse( Booking::reporting() );
+		switch_to_blog( $other );
+		$elsewhere = get_option( Booking::REPORT_OPTION );
+		delete_option( Booking::REPORT_OPTION );
+		restore_current_blog();
+		$this->assertTrue( (bool) $elsewhere );
 	}
 
 	public function test_uninstalling_removes_the_options_and_keeps_the_page(): void {

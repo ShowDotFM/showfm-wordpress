@@ -76,8 +76,8 @@ nothing else: no cache, no request, no connection, no site key, and nothing from
 | `booking-receipt` | `theme`, `accent`, `lang`          | `<showfm-booking-receipt>` around `<p>Thanks. Your request has been sent.</p>`           |
 
 - `Attributes::booking_link()` keeps a link only when it is a booking link's address on the
-  environment's booking host: https, that host exactly, no port, no sign-in part, and a path
-  of the show and the link (`[a-z0-9-]`, 1 to 100 characters each). A trailing slash, a
+  environment's booking host: https, that host exactly, no port, no sign-in part (nor a
+  colon or an at sign with nothing beside it), and a path of the show and the link (`[a-z0-9-]`, 1 to 100 characters each). A trailing slash, a
   query and a fragment are dropped, and `show/link` alone is accepted. The element gets the
   address written out in full. A form without such a link prints nothing.
 - `theme` is `light` or `dark`, `accent` a hex colour, `lang` letters, digits, hyphens and
@@ -91,8 +91,11 @@ nothing else: no cache, no request, no connection, no site key, and nothing from
   values and compares the bytes.
 - `Environment::booking()` is the booking host: `https://book.show.fm` in production. An
   environment given through `showfm_environment` may add `'booking' => 'https://…'` (an https
-  origin). Without one it has no booking host: both types print nothing, and production's
-  host is never used in its place. Outside production the elements also get `host="…"`.
+  origin). Without one, or with null, `''` or false for it, it has no booking host: both
+  types print nothing, and production's host is never used in its place. An environment
+  that is not production and names production's booking host gets none either. Any other
+  value that is not an https origin makes the whole environment invalid, as a bad `api`
+  does. Outside production the elements also get `host="…"`.
 - With "Load players only after a visitor clicks" on, both elements get `load="click"` and the
   page loads `click-loader-local.js` as for every other block. The package draws no button
   for them: they show their fallback and ask the booking host nothing until the site's
@@ -125,6 +128,10 @@ adds three routes for the settings screen's Booking tab, all with the `wp_rest` 
   `home_url()` (the address the plugin registers with show.fm), under its path for a site in
   a subdirectory, with no port, sign-in part or fragment. Otherwise the field is left out of
   the body altogether. The uninstaller removes both options and keeps the page.
+- The choice belongs to the connection it was made on. Disconnecting removes it
+  (`Connect::teardown()`), and so does saving credentials for another site over the current
+  ones, so a later connection reports nothing until an administrator turns it on again. A
+  key refresh for the same site keeps it. Deactivating keeps it, as it keeps the connection.
 - So that show.fm does not wait a day, `Health::schedule_soon()` queues one single event,
   `showfm_health_soon`, 60 seconds out. It runs `Health::run()`, the daily report's own
   function: the body is read when it runs, and a refusal is handled as the daily report's

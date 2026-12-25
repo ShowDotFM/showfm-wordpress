@@ -107,6 +107,10 @@ final class Attributes {
 		if ( strlen( $value ) > 2048 || ! preg_match( '~\Ahttps://[^\s\\\\]+\z~i', $value ) ) {
 			return null;
 		}
+		// A colon or an at sign in the host part, even with nothing after it.
+		if ( preg_match( '~\Ahttps://[^/?#]*[@:]~i', $value ) ) {
+			return null;
+		}
 		$parts = wp_parse_url( $value );
 		if (
 			! is_array( $parts )

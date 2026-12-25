@@ -132,6 +132,21 @@
 			"kept": null
 		},
 		{
+			"name": "a colon with no port",
+			"typed": "https://book.show.fm:/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "a colon with no port, upper case",
+			"typed": "HTTPS://BOOK.SHOW.FM:/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
+			"name": "an at sign with nothing before it",
+			"typed": "https://@book.show.fm/the-long-table/guest-interview",
+			"kept": null
+		},
+		{
 			"name": "the show alone",
 			"typed": "https://book.show.fm/the-long-table",
 			"kept": null

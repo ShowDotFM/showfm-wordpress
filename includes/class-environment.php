@@ -36,8 +36,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * invalid the whole value is ignored and production is used.
  *
  * `booking` is the https origin that serves the environment's booking pages. An environment
- * given without one has no booking host: the booking blocks render nothing there, and
- * production's booking host is never used in its place.
+ * given without one, or with null, '' or false for it, has no booking host: the booking
+ * blocks render nothing there, and production's booking host is never used in its place.
+ * That holds when another environment names production's booking host too: it gets none.
+ * Any other value that is not an https origin makes the whole value invalid, as above.
  */
 final class Environment {
 
@@ -160,13 +162,21 @@ final class Environment {
 		if ( in_array( null, $valid, true ) ) {
 			return null;
 		}
-		if ( array_key_exists( 'booking', $environment ) ) {
-			$valid['booking'] = self::origin( $environment['booking'] );
-			return null === $valid['booking'] ? null : $valid;
-		}
 		$production = self::PRODUCTION;
 		unset( $production['booking'] );
-		$valid['booking'] = $valid === $production ? self::PRODUCTION['booking'] : null;
+		$is_production = $valid === $production;
+		$given         = $environment['booking'] ?? null;
+		if ( null === $given || '' === $given || false === $given ) {
+			// No booking host, said or left unsaid. Production's own values are production.
+			$valid['booking'] = $is_production ? self::PRODUCTION['booking'] : null;
+			return $valid;
+		}
+		$booking = self::origin( $given );
+		if ( null === $booking ) {
+			return null;
+		}
+		// Production's booking host goes with production's other hosts and with nothing else.
+		$valid['booking'] = ! $is_production && self::PRODUCTION['booking'] === $booking ? null : $booking;
 		return $valid;
 	}
 
