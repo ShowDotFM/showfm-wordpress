@@ -101,6 +101,7 @@ showfm/assets/showfm-embed/v1-fallback.css
 showfm/assets/showfm-embed/click-loader-local.js
 showfm/assets/showfm-embed/locales/de.js
 showfm/assets/showfm-embed/locales/fr.js
+showfm/assets/showfm-embed/chunks/booking-*.js
 showfm/assets/showfm-embed/chunks/episodes-*.js
 showfm/assets/showfm-embed/chunks/hls-*.js
 showfm/assets/showfm-embed/chunks/play-*.js

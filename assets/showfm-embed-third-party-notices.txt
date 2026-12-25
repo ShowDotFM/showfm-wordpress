@@ -1222,7 +1222,7 @@ Notices that stand in the code of hls.js 1.7.4, word for word:
 svelte 5.56.8
 Source: https://github.com/sveltejs/svelte
 Licence: MIT
-In: dist/cdn/chunks/episodes-*.js, dist/cdn/v1.js, dist/index.js
+In: dist/cdn/chunks/booking-*.js, dist/cdn/chunks/episodes-*.js, dist/cdn/v1.js, dist/index.js
 ------------------------------------------------------------------------------
 LICENSE.md, as svelte 5.56.8 publishes it:
 ------------------------------------------------------------------------------
