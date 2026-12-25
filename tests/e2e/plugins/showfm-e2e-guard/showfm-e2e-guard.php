@@ -129,7 +129,7 @@ function showfm_e2e_guard_note( string $what, string $address, array $args ): vo
 				'method' => strtoupper( (string) ( $args['method'] ?? 'GET' ) ),
 				'url'    => $address,
 				'host'   => showfm_e2e_guard_host( $address ),
-				'during' => wp_doing_cron() ? 'cron' : ( isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : 'cli' ),
+				'during' => wp_doing_cron() ? 'cron' : ( empty( $_SERVER['REQUEST_URI'] ) ? 'cli' : esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ),
 				// The end of the call chain: the functions nearest the request.
 				'from'   => substr( wp_debug_backtrace_summary( null, 3 ), -600 ),
 			)
