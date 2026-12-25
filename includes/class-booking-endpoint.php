@@ -115,12 +115,19 @@ final class Booking_Endpoint {
 	}
 
 	/**
-	 * Saves whether the page's address is reported.
+	 * Saves whether the page's address is reported. It can be turned on only while the site
+	 * is connected, so the choice is always made for a connection. It can be turned off at
+	 * any time.
 	 *
 	 * @param \WP_REST_Request $request Request with `report`.
+	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function report( \WP_REST_Request $request ): \WP_REST_Response {
-		Booking::set_reporting( true === $request->get_param( 'report' ) );
+	public function report( \WP_REST_Request $request ) {
+		$report = true === $request->get_param( 'report' );
+		if ( $report && ! $this->connection->is_connected() ) {
+			return new \WP_Error( 'showfm_not_connected', __( 'Connect this site to show.fm on the Connection tab first.', 'showfm' ), array( 'status' => 409 ) );
+		}
+		Booking::set_reporting( $report );
 		return self::private_response( Booking::view( $this->connection ) );
 	}
 

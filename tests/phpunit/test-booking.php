@@ -1035,6 +1035,7 @@ class Test_Booking extends WP_UnitTestCase {
 	}
 
 	public function test_the_report_choice_is_saved_and_starts_off(): void {
+		$this->connect();
 		$this->assertFalse( $this->dispatch( 'GET', '/showfm/v1/admin/booking' )->get_data()['report'] );
 
 		$on = $this->dispatch( 'POST', '/showfm/v1/admin/booking/report', array( 'report' => true ) );
@@ -1491,7 +1492,8 @@ class Test_Booking extends WP_UnitTestCase {
 		$this->serve_from( 'https://example.org' );
 		$id = $this->dispatch( 'POST', '/showfm/v1/admin/booking/thank-you-page' )->get_data()['page']['id'];
 
-		$this->dispatch( 'POST', '/showfm/v1/admin/booking/report', array( 'report' => true ) );
+		// The route refuses to turn it on here, so this is a choice the site got some other way.
+		Booking::set_reporting( true );
 		wp_update_post(
 			array(
 				'ID'        => $id,
@@ -1870,4 +1872,252 @@ class Test_Booking extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'The "Thank you" page made on the Booking tab stays too, as your posts do: put it in the bin if you no longer want it.', $answer[1] );
 	}
+
+	/**
+	 * @dataProvider unreadable_credentials
+	 *
+	 * @param callable $spoil Makes the stored credentials unreadable.
+	 */
+	public function test_credentials_saved_over_ones_that_cannot_be_read_start_with_the_choice_off( callable $spoil ): void {
+		$this->connected_site_with_page( true );
+		$spoil();
+		$this->assertNull( Plugin::connection()->site_id(), 'The stored credentials cannot be read.' );
+		$this->assertTrue( Booking::reporting(), 'Not being able to read them changes nothing by itself.' );
+
+		// Connected again, to the same site id or another: which site the old ones were for is not known.
+		$this->assertTrue( Plugin::connection()->save( self::KEY, str_repeat( 'd', 64 ), self::SITE_ID, 0 ) );
+
+		$this->assertFalse( get_option( Booking::REPORT_OPTION ) );
+		$this->assertArrayNotHasKey( 'thank_you_url', Health::payload() );
+		$this->http->respond( 200, '{"data":{"recorded":true}}' );
+		Plugin::health()->report();
+		$this->assertStringNotContainsString( 'thank_you', $this->http->requests[0]['args']['body'] );
+	}
+
+	/**
+	 * @return array<string,array{callable}>
+	 */
+	public function unreadable_credentials(): array {
+		return array(
+			'changed salts'                => array(
+				static function (): void {
+					add_filter(
+						'salt',
+						static function () {
+							return 'a-completely-different-salt-after-a-rotation';
+						}
+					);
+				},
+			),
+			'a damaged value'              => array(
+				static function (): void {
+					$stored      = get_option( Connection::OPTION );
+					$stored['c'] = base64_encode( str_repeat( 'x', 64 ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The stored value's own encoding.
+					update_option( Connection::OPTION, $stored, false );
+				},
+			),
+			'a value of the wrong shape'   => array(
+				static function (): void {
+					update_option( Connection::OPTION, 'not credentials', false );
+				},
+			),
+			'another installs credentials' => array(
+				static function (): void {
+					// As after a database was copied: sealed with keys this install does not have.
+					$salt = static function () {
+						return 'the-salt-of-the-install-the-database-came-from';
+					};
+					add_filter( 'salt', $salt );
+					Plugin::connection()->save( self::KEY, str_repeat( 'e', 64 ), '1c6e7a1f-2d3e-4f4a-9b0c-1d2e3f4a5b6c', 0 );
+					remove_filter( 'salt', $salt );
+					update_option( Booking::REPORT_OPTION, true, false );
+				},
+			),
+		);
+	}
+
+	public function test_a_first_connection_starts_with_the_choice_off_whatever_the_option_held(): void {
+		$this->serve_from( 'https://example.org' );
+		$this->dispatch( 'POST', '/showfm/v1/admin/booking/thank-you-page' );
+		update_option( Booking::REPORT_OPTION, true, false );
+
+		$this->connect();
+
+		$this->assertFalse( get_option( Booking::REPORT_OPTION ) );
+		$this->assertArrayNotHasKey( 'thank_you_url', Health::payload() );
+	}
+
+	public function test_the_choice_cannot_be_turned_on_while_the_site_is_not_connected(): void {
+		$this->serve_from( 'https://example.org' );
+		$this->dispatch( 'POST', '/showfm/v1/admin/booking/thank-you-page' );
+
+		$refused = $this->dispatch( 'POST', '/showfm/v1/admin/booking/report', array( 'report' => true ) );
+
+		$this->assertSame( 409, $refused->get_status() );
+		$this->assertSame( 'showfm_not_connected', $refused->get_data()['code'] );
+		$this->assertSame( 'Connect this site to show.fm on the Connection tab first.', $refused->get_data()['message'] );
+		$this->assertFalse( get_option( Booking::REPORT_OPTION ), 'Nothing is saved.' );
+		$this->assertSame( 0, $this->waiting() );
+
+		// So a connection made afterwards has no choice waiting for it.
+		$this->connect();
+		$this->assertFalse( Booking::reporting() );
+		$this->assertArrayNotHasKey( 'thank_you_url', Health::payload() );
+		$this->assertSame( array(), $this->http->requests );
+	}
+
+	public function test_the_choice_can_be_turned_off_while_the_site_is_not_connected(): void {
+		// A choice the site got some other way, as a value written straight to the option.
+		update_option( Booking::REPORT_OPTION, true, false );
+
+		$off = $this->dispatch( 'POST', '/showfm/v1/admin/booking/report', array( 'report' => false ) );
+
+		$this->assertSame( 200, $off->get_status() );
+		$this->assertFalse( $off->get_data()['report'] );
+		$this->assertFalse( $off->get_data()['connected'] );
+		$this->assertFalse( Booking::reporting() );
+	}
+
+	public function test_the_choice_cannot_be_turned_on_over_credentials_that_cannot_be_read(): void {
+		$this->connected_site_with_page( false );
+		add_filter(
+			'salt',
+			static function () {
+				return 'a-completely-different-salt-after-a-rotation';
+			}
+		);
+
+		$refused = $this->dispatch( 'POST', '/showfm/v1/admin/booking/report', array( 'report' => true ) );
+
+		$this->assertSame( 409, $refused->get_status() );
+		$this->assertFalse( Booking::reporting() );
+	}
+
+	public function test_on_a_network_the_choice_is_turned_on_only_on_a_connected_site(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$this->connected_site_with_page( false );
+		$other = self::factory()->blog->create();
+
+		// The other site is not connected, though this one is.
+		switch_to_blog( $other );
+		$refused   = $this->dispatch( 'POST', '/showfm/v1/admin/booking/report', array( 'report' => true ) );
+		$elsewhere = get_option( Booking::REPORT_OPTION );
+		restore_current_blog();
+		$this->assertSame( 409, $refused->get_status() );
+		$this->assertFalse( $elsewhere );
+		$this->assertFalse( Booking::reporting(), 'And this site\'s choice is as it was.' );
+
+		$on = $this->dispatch( 'POST', '/showfm/v1/admin/booking/report', array( 'report' => true ) );
+		$this->assertSame( 200, $on->get_status() );
+		$this->assertTrue( Booking::reporting() );
+		switch_to_blog( $other );
+		$elsewhere = get_option( Booking::REPORT_OPTION );
+		restore_current_blog();
+		$this->assertFalse( $elsewhere );
+	}
+
+	public function test_on_a_network_credentials_that_cannot_be_read_turn_off_that_sites_choice_alone(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$this->connected_site_with_page( true );
+		$other = self::factory()->blog->create();
+		switch_to_blog( $other );
+		update_option( Booking::REPORT_OPTION, true, false );
+		restore_current_blog();
+		$stored      = get_option( Connection::OPTION );
+		$stored['c'] = base64_encode( str_repeat( 'x', 64 ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The stored value's own encoding.
+		update_option( Connection::OPTION, $stored, false );
+
+		$this->assertTrue( Plugin::connection()->save( self::KEY, str_repeat( 'd', 64 ), self::SITE_ID, 0 ) );
+
+		$this->assertFalse( Booking::reporting() );
+		switch_to_blog( $other );
+		$elsewhere = get_option( Booking::REPORT_OPTION );
+		delete_option( Booking::REPORT_OPTION );
+		restore_current_blog();
+		$this->assertTrue( (bool) $elsewhere );
+	}
+
+	/**
+	 * @dataProvider not_origins
+	 *
+	 * @param string $address An address with a colon or an at sign in its host part.
+	 */
+	public function test_an_origin_has_no_colon_and_no_at_sign_in_its_host_part( string $address ): void {
+		$this->assertNull( Environment::origin( $address ) );
+		foreach ( array( 'api', 'app', 'booking' ) as $part ) {
+			$this->assertNull( Environment::validate( array( $part => $address ) + showfm_test_environment_with_booking() ), "As the environment's $part." );
+		}
+	}
+
+	/**
+	 * @return array<string,array{string}>
+	 */
+	public function not_origins(): array {
+		return array(
+			'a colon and no port'             => array( 'https://api.example.test:' ),
+			'a colon and no port, upper case' => array( 'HTTPS://API.EXAMPLE.TEST:' ),
+			'a colon, no port and a slash'    => array( 'https://api.example.test:/' ),
+			'a port'                          => array( 'https://api.example.test:443' ),
+			'an at sign and no name'          => array( 'https://@api.example.test' ),
+			'a name'                          => array( 'https://name@api.example.test' ),
+			'a name and a password'           => array( 'https://name:word@api.example.test' ),
+		);
+	}
+
+	public function test_an_origin_written_as_one_is_kept_as_before(): void {
+		$this->assertSame( 'https://api.example.test', Environment::origin( 'https://api.example.test' ) );
+		$this->assertSame( 'https://api.example.test', Environment::origin( 'https://api.example.test/' ) );
+		$this->assertSame( 'https://api.example.test', Environment::origin( 'HTTPS://API.Example.Test' ) );
+		$this->assertSame( showfm_test_environment_with_booking(), Environment::validate( showfm_test_environment_with_booking() ) );
+		$this->assertSame( Environment::PRODUCTION, Environment::validate( Environment::PRODUCTION ) );
+	}
+
+	public function test_productions_booking_host_with_a_colon_and_no_port_rejects_another_environment(): void {
+		// Refused as a value that is not an origin, like any other, and never taken as a booking host.
+		$this->assertNull( Environment::validate( showfm_test_environment() + array( 'booking' => 'https://book.show.fm:' ) ) );
+	}
+
+	/**
+	 * @dataProvider near_copies_of_production
+	 *
+	 * @param array<string,mixed> $change What differs from production's own values.
+	 */
+	public function test_a_near_copy_of_production_is_another_environment_with_no_booking_host( array $change ): void {
+		$copy = $change + Environment::PRODUCTION;
+
+		// Naming production's booking host, as the copy does here, gives it none.
+		$valid = Environment::validate( $copy );
+		$this->assertIsArray( $valid );
+		$this->assertNull( $valid['booking'] );
+
+		// And so does leaving the booking host out.
+		unset( $copy['booking'] );
+		$this->assertNull( Environment::validate( $copy )['booking'] );
+
+		add_filter(
+			'showfm_environment',
+			static function () use ( $copy ) {
+				return $copy;
+			}
+		);
+		$this->assertNull( Environment::booking() );
+		$this->assertSame( '', $this->block( 'booking', array( 'link' => self::LINK ) ) );
+	}
+
+	/**
+	 * @return array<string,array{array<string,mixed>}>
+	 */
+	public function near_copies_of_production(): array {
+		return array(
+			'the media hosts in another order' => array( array( 'media' => array_reverse( Environment::PRODUCTION['media'] ) ) ),
+			'one more media host'              => array( array( 'media' => array_merge( Environment::PRODUCTION['media'], array( 'm.example.test' ) ) ) ),
+			'one more embed host'              => array( array( 'embed' => array_merge( Environment::PRODUCTION['embed'], array( 'embed.example.test' ) ) ) ),
+			'another app'                      => array( array( 'app' => 'https://my.example.test' ) ),
+		);
+	}
+
 }

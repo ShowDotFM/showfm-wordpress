@@ -241,6 +241,14 @@ describe( 'preview attributes', () => {
 } );
 
 describe( 'Booking form block', () => {
+	it( 'leaves focus where it is when a new block shows its field', () => {
+		render( <Form /> );
+
+		expect(
+			screen.getByLabelText( 'Booking link address' )
+		).not.toHaveFocus();
+	} );
+
 	it( 'starts with the address field and saves a good address', () => {
 		const onSet = vi.fn();
 		const { container } = render( <Form onSet={ onSet } /> );
@@ -360,6 +368,8 @@ describe( 'Booking form block', () => {
 		expect( screen.getByLabelText( 'Booking link address' ) ).toHaveValue(
 			LINK
 		);
+		// The button that was pressed is gone, so focus is in the field that replaced it.
+		expect( screen.getByLabelText( 'Booking link address' ) ).toHaveFocus();
 		fireEvent.change( screen.getByLabelText( 'Booking link address' ), {
 			target: { value: 'not an address' },
 		} );

@@ -16,7 +16,7 @@ import {
 	ToolbarButton,
 	ToolbarGroup,
 } from '@wordpress/components';
-import { useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { bookingLinkAddress } from '../booking-link';
 import { AccentControl, Segmented } from '../components/controls';
@@ -101,6 +101,14 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 	// A stored address that is not one (typed into the code editor, or saved for another
 	// show.fm environment) is shown as wrong from the start.
 	const [ refused, setRefused ] = useState( !! attributes.link && ! saved );
+	// "Change booking link" takes its button away with the preview, so focus goes to the
+	// field that takes its place. A new block's field is left alone.
+	const field = useRef();
+	useEffect( () => {
+		if ( editing ) {
+			field.current?.focus();
+		}
+	}, [ editing ] );
 
 	if ( ! bookingHost ) {
 		return (
@@ -152,6 +160,7 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 						} }
 					>
 						<TextControl
+							ref={ field }
 							__nextHasNoMarginBottom
 							__next40pxDefaultSize
 							type="url"

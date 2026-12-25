@@ -40,6 +40,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * blocks render nothing there, and production's booking host is never used in its place.
  * That holds when another environment names production's booking host too: it gets none.
  * Any other value that is not an https origin makes the whole value invalid, as above.
+ *
+ * "Production" here means the values of PRODUCTION exactly: the same API, app and listen
+ * domain, and the same media and embed hosts in the same order. A value that differs in any
+ * of them, even by the order of two hosts, is another environment, and has a booking host
+ * only if it names one of its own.
  */
 final class Environment {
 
@@ -182,10 +187,15 @@ final class Environment {
 
 	/**
 	 * An https origin on a valid host, with no port, credentials, path, query or fragment.
+	 * A colon or an at sign with nothing beside it (`https://host:`) is refused too.
 	 *
 	 * @param mixed $url Candidate.
 	 */
 	public static function origin( $url ): ?string {
+		// An origin has no port and no sign-in part, so its host part holds neither sign.
+		if ( is_string( $url ) && preg_match( '~\Ahttps://[^/?#]*[@:]~i', $url ) ) {
+			return null;
+		}
 		$parts = is_string( $url ) ? wp_parse_url( $url ) : false;
 		if (
 			! is_array( $parts )
