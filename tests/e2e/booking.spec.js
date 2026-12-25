@@ -7,7 +7,10 @@
  * a stand-in in this file (`page.route`), which plays one booking link with two free days
  * and one thank-you reference. It is not the booking host: it only proves that the bundled
  * elements load, ask the booking host what they should, and draw what it answers. Every
- * other request that would leave the site is refused and recorded.
+ * other request of the browser's that would leave the site is refused and recorded.
+ *
+ * The test site's server asks no other host either: the outgoing request guard
+ * (`tests/e2e/guard.js`) refuses it and fails the run if it tried.
  */
 const { randomUUID } = require( 'node:crypto' );
 const { test, expect } = require( '@wordpress/e2e-test-utils-playwright' );
@@ -335,6 +338,39 @@ function kept( page ) {
 	} ) );
 }
 
+/**
+ * Activates or deactivates a plugin by its file.
+ *
+ * @param {Object} requestUtils Request utilities.
+ * @param {string} plugin       Plugin file without `.php`.
+ * @param {string} status       `active` or `inactive`.
+ */
+async function setPlugin( requestUtils, plugin, status ) {
+	await requestUtils.rest( {
+		method: 'PUT',
+		path: `/wp/v2/plugins/${ plugin }`,
+		data: { status },
+	} );
+}
+
+/**
+ * Whether the editor's inserter offers a block, or shows it as unavailable.
+ *
+ * @param {import('@playwright/test').Page} page Page.
+ * @param {string}                          name Block name.
+ * @return {Promise<boolean>} True when it can be inserted.
+ */
+function offered( page, name ) {
+	return page.evaluate(
+		( block ) =>
+			window.wp.data
+				.select( 'core/block-editor' )
+				.getInserterItems()
+				.find( ( item ) => item.name === block )?.isDisabled === false,
+		name
+	);
+}
+
 test.describe( 'show.fm booking blocks', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
 		await requestUtils.rest( {
@@ -449,6 +485,121 @@ test.describe( 'show.fm booking blocks', () => {
 		);
 		expect( plain.seen.booking ).toEqual( [] );
 		await plain.context.close();
+	} );
+
+	test( 'Booking form: "Change booking link" pressed by keyboard puts focus in the field', async ( {
+		admin,
+		editor,
+		page,
+	} ) => {
+		await standIn( page );
+		await admin.createNewPost();
+		await editor.insertBlock( {
+			name: 'showfm/booking',
+			attributes: { link: LINK },
+		} );
+		await expect(
+			editor.canvas.locator( `showfm-booking[link="${ LINK }"]` )
+		).toHaveCount( 1 );
+		const field = editor.canvas.getByLabel( 'Booking link address' );
+
+		// From the block toolbar.
+		await editor.showBlockToolbar();
+		await page
+			.getByRole( 'toolbar', { name: 'Block tools' } )
+			.getByRole( 'button', { name: 'Change booking link' } )
+			.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( field ).toBeFocused();
+		await expect( field ).toHaveValue( LINK );
+		// What is typed next goes into the field, with no click.
+		await page.keyboard.press( 'End' );
+		await page.keyboard.type( '-two' );
+		await expect( field ).toHaveValue( `${ LINK }-two` );
+		await editor.canvas.getByRole( 'button', { name: 'Cancel' } ).click();
+		await expect(
+			editor.canvas.locator( `showfm-booking[link="${ LINK }"]` )
+		).toHaveCount( 1 );
+
+		// From the sidebar.
+		await editor.openDocumentSettingsSidebar();
+		await page
+			.getByRole( 'region', { name: 'Editor settings' } )
+			.getByRole( 'button', { name: 'Change booking link' } )
+			.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( field ).toBeFocused();
+		await page.keyboard.press( 'End' );
+		await page.keyboard.type( '-three' );
+		await expect( field ).toHaveValue( `${ LINK }-three` );
+	} );
+
+	test( 'Booking thank-you: the editor lets a page hold one, and a page may hold several forms', async ( {
+		admin,
+		editor,
+		page,
+	} ) => {
+		await standIn( page );
+		await admin.createNewPost();
+		expect( await offered( page, 'showfm/booking-receipt' ) ).toBe( true );
+		expect( await offered( page, 'showfm/booking' ) ).toBe( true );
+
+		await editor.insertBlock( { name: 'showfm/booking-receipt' } );
+		await editor.insertBlock( {
+			name: 'showfm/booking',
+			attributes: { link: LINK },
+		} );
+
+		expect( await offered( page, 'showfm/booking-receipt' ) ).toBe( false );
+		expect( await offered( page, 'showfm/booking' ) ).toBe( true );
+	} );
+
+	test( 'Booking thank-you: two on one page by shortcode both show, and the first thanks the guest', async ( {
+		browser,
+		page,
+		requestUtils,
+	} ) => {
+		// The editor allows one. Two shortcodes are the way a page can still hold two.
+		const made = await requestUtils.rest( {
+			method: 'POST',
+			path: '/wp/v2/pages',
+			data: {
+				title: 'Two thank-yous',
+				status: 'publish',
+				content:
+					'<!-- wp:shortcode -->[showfm type="booking-receipt"]<!-- /wp:shortcode -->\n\n<!-- wp:shortcode -->[showfm type="booking-receipt"]<!-- /wp:shortcode -->',
+			},
+		} );
+		const withReference = new URL( made.link );
+		withReference.searchParams.set( 'showfm_receipt', REFERENCE );
+
+		const html = await (
+			await page.request.get( withReference.href )
+		).text();
+		expect( html.split( '<showfm-booking-receipt>' ) ).toHaveLength( 3 );
+		expect( html ).not.toContain( 'Ada' );
+		expect( html ).not.toContain( REFERENCE );
+
+		const guest = await visitor( browser );
+		await guest.page.goto( withReference.href );
+		const both = guest.page.locator( 'showfm-booking-receipt' );
+		await expect( both ).toHaveCount( 2 );
+		await expect
+			.poll( () => said( both.nth( 0 ) ) )
+			.toContain( 'Thanks, Ada.' );
+		await expect.poll( () => said( both.nth( 1 ) ) ).toContain( GENERIC );
+		expect( await said( both.nth( 1 ) ) ).not.toContain( 'Ada' );
+		// The reference is asked about once and taken out of the address.
+		expect( guest.seen.booking ).toEqual( [
+			`/api/embed/v1/receipts/${ REFERENCE }?contract=1`,
+		] );
+		expect( guest.page.url() ).toBe( made.link );
+		await guest.context.close();
+		await requestUtils.rest( {
+			method: 'DELETE',
+			path: `/wp/v2/pages/${ made.id }`,
+			params: { force: true },
+		} );
 	} );
 
 	test( 'Booking thank-you: the preview, the plain page and a guest’s page', async ( {
@@ -611,6 +762,116 @@ test.describe( 'show.fm booking blocks', () => {
 			.toContain( GENERIC );
 		expect( visit.seen.booking ).toEqual( [] );
 		await visit.context.close();
+	} );
+
+	test( 'Settings: the page button pressed in two tabs makes one page, and the switch turns on and off', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		const STATES = 'showfm-e2e-states/showfm-e2e-states';
+		const REPORT = 'Tell show.fm the address of this page';
+		const tab = () =>
+			requestUtils.rest( { path: '/showfm/v1/admin/booking' } );
+		const httpsPages = ( on ) =>
+			requestUtils.rest( {
+				method: 'POST',
+				path: '/showfm-e2e/v1/https-pages',
+				data: { on },
+			} );
+		const setState = ( state ) =>
+			requestUtils.rest( {
+				method: 'POST',
+				path: '/showfm-e2e/v1/state',
+				data: { state, result: '', revoke: 'unreachable' },
+			} );
+		const button = ( view ) =>
+			view.getByRole( 'button', { name: 'Create a thank-you page' } );
+		const notice = ( view, text ) =>
+			view.locator( '.showfm-notice' ).getByText( text );
+
+		await requestUtils.deleteAllPages();
+		await setPlugin( requestUtils, STATES, 'active' );
+		try {
+			// A connected site whose pages have https addresses, as a real one's do.
+			await setState( 'connected' );
+			await httpsPages( true );
+
+			await admin.visitAdminPage(
+				'options-general.php',
+				'page=showfm&tab=booking'
+			);
+			// A second tab that still shows the button after the first has made the page.
+			const second = await page.context().newPage();
+			await second.goto( page.url() );
+			await expect( button( second ) ).toBeVisible();
+			const report = page.getByRole( 'checkbox', { name: REPORT } );
+			await expect( report ).toBeDisabled();
+
+			await button( page ).focus();
+			await page.keyboard.press( 'Enter' );
+			await expect(
+				notice( page, 'The thank-you page is published.' )
+			).toBeVisible();
+			await expect( button( page ) ).toHaveCount( 0 );
+
+			await button( second ).click();
+			await expect(
+				notice( second, 'This site already has its thank-you page.' )
+			).toBeVisible();
+			await expect( button( second ) ).toHaveCount( 0 );
+			await second.close();
+			const pages = await requestUtils.rest( {
+				path: '/wp/v2/pages',
+				params: {
+					status: 'publish,draft,pending,private,future',
+					context: 'edit',
+					_fields: 'id,content,status',
+				},
+			} );
+			expect( pages ).toHaveLength( 1 );
+			expect( pages[ 0 ].status ).toBe( 'publish' );
+			expect( pages[ 0 ].content.raw ).toBe( THANKS_BLOCK );
+
+			// With the page there, the switch is live and off. On, by keyboard.
+			await expect( report ).toBeEnabled();
+			await expect( report ).not.toBeChecked();
+			expect( ( await tab() ).report ).toBe( false );
+			await report.focus();
+			await page.keyboard.press( 'Space' );
+			await expect( report ).toBeChecked();
+			await expect(
+				notice(
+					page,
+					'Saved. show.fm is told the page’s address within a few minutes on most sites, and at the latest with this site’s daily report.'
+				)
+			).toBeVisible();
+			let view = await tab();
+			expect( view.report ).toBe( true );
+			expect( view.connected ).toBe( true );
+			expect( view.reportable ).toBe( true );
+
+			// It is still on after a reload, and a press turns it off again.
+			await page.reload();
+			await expect( report ).toBeChecked();
+			await report.click();
+			await expect( report ).not.toBeChecked();
+			await expect(
+				notice(
+					page,
+					'Saved. show.fm is told that the address is no longer shared within a few minutes on most sites, and at the latest with this site’s daily report.'
+				)
+			).toBeVisible();
+			view = await tab();
+			expect( view.report ).toBe( false );
+			await page.reload();
+			await expect( report ).not.toBeChecked();
+			await expect( report ).toBeEnabled();
+		} finally {
+			await httpsPages( false );
+			await setState( 'not_connected' );
+			await setPlugin( requestUtils, STATES, 'inactive' );
+		}
 	} );
 
 	test( 'Load on click: the booking blocks wait, a Player’s own press loads the Player alone, and showfm.load() then loads the rest', async ( {

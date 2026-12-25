@@ -146,6 +146,11 @@ describe( 'editor settings', () => {
 } );
 
 describe( 'block metadata', () => {
+	it( 'lets a page hold the thank-you block once, and the form as often as it likes', () => {
+		expect( bookingReceiptMetadata.supports.multiple ).toBe( false );
+		expect( bookingMetadata.supports ).not.toHaveProperty( 'multiple' );
+	} );
+
 	it( 'names the blocks as a site owner reads them', () => {
 		expect( bookingMetadata.name ).toBe( 'showfm/booking' );
 		expect( bookingMetadata.title ).toBe( 'show.fm Booking form' );

@@ -2120,4 +2120,19 @@ class Test_Booking extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_thank_you_block_can_be_on_a_page_once(): void {
+		$registry = WP_Block_Type_Registry::get_instance();
+
+		$this->assertFalse( $registry->get_registered( 'showfm/booking-receipt' )->supports['multiple'] );
+		// A page may hold several forms, for several booking links.
+		$this->assertArrayNotHasKey( 'multiple', (array) $registry->get_registered( 'showfm/booking' )->supports );
+	}
+
+	public function test_two_thank_you_elements_on_one_page_both_render_and_neither_holds_a_guest(): void {
+		// The editor allows one. The code editor or two shortcodes can still put two on a page.
+		$html = do_shortcode( '[showfm type="booking-receipt"][showfm type="booking-receipt"]' );
+
+		$this->assertSame( 2, substr_count( $html, '<showfm-booking-receipt' ) );
+		$this->assertSame( 2, substr_count( $html, 'Thanks. Your request has been sent.' ) );
+	}
 }

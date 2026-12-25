@@ -239,6 +239,59 @@ describe( 'Booking tab', () => {
 		}
 	} );
 
+	it.each( [
+		[
+			'the site is not connected',
+			{ ...WITH_PAGE, connected: false },
+			'Connect this site to show.fm on the Connection tab first.',
+		],
+		[
+			'the page is not published',
+			{
+				...WITH_PAGE,
+				reportable: false,
+				page: { ...PAGE, published: false },
+			},
+			'The page isn’t published, so its address isn’t sent.',
+		],
+		[
+			'the page’s address is not an https address on the site',
+			{ ...WITH_PAGE, reportable: false },
+			'The page’s address isn’t an https address on this site, so it isn’t sent.',
+		],
+		[
+			'there is no page and the site is not connected',
+			{ ...EMPTY, connected: false },
+			'Create the thank-you page first.',
+		],
+	] )(
+		'keeps the report switch off and locked while %s',
+		async ( name, view, reason ) => {
+			apiFetch.mockResolvedValueOnce( view );
+			render( <BookingTab /> );
+
+			const report = await screen.findByRole( 'checkbox', {
+				name: REPORT,
+			} );
+			expect( report ).not.toBeChecked();
+			expect( report ).toBeDisabled();
+			expect( screen.getByText( reason ) ).toBeInTheDocument();
+
+			// A press does nothing: no request beyond the one that read the tab.
+			await userEvent.click( report );
+			expect( apiFetch ).toHaveBeenCalledTimes( 1 );
+		}
+	);
+
+	it( 'leaves the report switch live once nothing stands in its way', async () => {
+		apiFetch.mockResolvedValueOnce( WITH_PAGE );
+		render( <BookingTab /> );
+
+		const report = await screen.findByRole( 'checkbox', { name: REPORT } );
+		expect( report ).not.toBeChecked();
+		expect( report ).toBeEnabled();
+	} );
+
 	it( 'can always be turned off, even when the address is not being sent', async () => {
 		apiFetch.mockResolvedValueOnce( {
 			...WITH_PAGE,

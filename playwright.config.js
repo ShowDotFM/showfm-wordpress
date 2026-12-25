@@ -12,6 +12,9 @@ const baseConfig = require( '@wordpress/scripts/config/playwright.config.js' );
 module.exports = {
 	...baseConfig,
 	testDir: './tests/e2e',
+	// The test site's server asks no other host: see tests/e2e/guard.js.
+	globalSetup: require.resolve( './tests/e2e/global-setup.js' ),
+	globalTeardown: require.resolve( './tests/e2e/global-teardown.js' ),
 	webServer: {
 		...baseConfig.webServer,
 		command: 'npm run env:start',
