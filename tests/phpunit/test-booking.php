@@ -2084,30 +2084,91 @@ class Test_Booking extends WP_UnitTestCase {
 	}
 
 	/**
-	 * @dataProvider not_origins
+	 * What each part that existed before the booking host makes of a colon with no port.
+	 * Nothing here names the booking host, so the same holds on a site without it.
 	 *
-	 * @param string $address An address with a colon or an at sign in its host part.
+	 * @dataProvider older_parts_with_a_colon_and_no_port
+	 *
+	 * @param string      $part  The part of the environment.
+	 * @param mixed       $given What the filter gives for it.
+	 * @param mixed|false $read  What the plugin reads, or false when the environment is not valid.
 	 */
-	public function test_an_origin_has_no_colon_and_no_at_sign_in_its_host_part( string $address ): void {
-		$this->assertNull( Environment::origin( $address ) );
-		foreach ( array( 'api', 'app', 'booking' ) as $part ) {
-			$this->assertNull( Environment::validate( array( $part => $address ) + showfm_test_environment_with_booking() ), "As the environment's $part." );
+	public function test_a_colon_and_no_port_in_an_older_part_is_read_as_before( string $part, $given, $read ): void {
+		$valid = Environment::validate( array( $part => $given ) + showfm_test_environment() );
+		if ( false === $read ) {
+			$this->assertNull( $valid );
+			return;
 		}
+		$this->assertIsArray( $valid );
+		$this->assertSame( $read, $valid[ $part ] );
+	}
+
+	/**
+	 * @return array<string,array{string,mixed,mixed}>
+	 */
+	public function older_parts_with_a_colon_and_no_port(): array {
+		return array(
+			'api'                  => array( 'api', 'https://api.example.test:', 'https://api.example.test' ),
+			'api, upper case'      => array( 'api', 'HTTPS://API.EXAMPLE.TEST:', 'https://api.example.test' ),
+			'api, and a slash'     => array( 'api', 'https://api.example.test:/', 'https://api.example.test' ),
+			'app'                  => array( 'app', 'https://my.example.test:', 'https://my.example.test' ),
+			'listen'               => array( 'listen', 'example.test:', false ),
+			'media'                => array( 'media', array( 'm.example.test:' ), false ),
+			'embed'                => array( 'embed', array( 'embed.example.test:' ), false ),
+			'api, a port'          => array( 'api', 'https://api.example.test:443', false ),
+			'api, a name'          => array( 'api', 'https://name@api.example.test', false ),
+			'api, an at sign only' => array( 'api', 'https://@api.example.test', false ),
+		);
+	}
+
+	/**
+	 * @dataProvider booking_origins_with_a_colon_and_no_port_or_an_at_sign
+	 *
+	 * @param string $booking What the filter gives for the booking host.
+	 */
+	public function test_a_booking_origin_with_a_colon_and_no_port_or_an_at_sign_gives_no_booking_host( string $booking ): void {
+		// The rest of the environment stands.
+		$this->assertSame(
+			showfm_test_environment() + array( 'booking' => null ),
+			Environment::validate( showfm_test_environment() + array( 'booking' => $booking ) )
+		);
+
+		add_filter(
+			'showfm_environment',
+			static function () use ( $booking ) {
+				return showfm_test_environment() + array( 'booking' => $booking );
+			}
+		);
+		$this->assertNull( Environment::booking() );
+		$this->assertSame( 'https://api.example.test', Environment::get()['api'] );
+		$this->assertSame( '', $this->block( 'booking', array( 'link' => self::LINK ) ) );
+		$this->assertSame( '', $this->block( 'booking-receipt' ) );
 	}
 
 	/**
 	 * @return array<string,array{string}>
 	 */
-	public function not_origins(): array {
+	public function booking_origins_with_a_colon_and_no_port_or_an_at_sign(): array {
 		return array(
-			'a colon and no port'             => array( 'https://api.example.test:' ),
-			'a colon and no port, upper case' => array( 'HTTPS://API.EXAMPLE.TEST:' ),
-			'a colon, no port and a slash'    => array( 'https://api.example.test:/' ),
-			'a port'                          => array( 'https://api.example.test:443' ),
-			'an at sign and no name'          => array( 'https://@api.example.test' ),
-			'a name'                          => array( 'https://name@api.example.test' ),
-			'a name and a password'           => array( 'https://name:word@api.example.test' ),
+			'a colon and no port'             => array( 'https://book.example.test:' ),
+			'a colon and no port, upper case' => array( 'HTTPS://BOOK.EXAMPLE.TEST:' ),
+			'a colon, no port and a slash'    => array( 'https://book.example.test:/' ),
+			'an at sign and no name'          => array( 'https://@book.example.test' ),
+			'a name'                          => array( 'https://name@book.example.test' ),
+			'a name and a password'           => array( 'https://name:word@book.example.test' ),
+			'productions host and a colon'    => array( 'https://book.show.fm:' ),
 		);
+	}
+
+	public function test_productions_own_values_with_such_a_booking_origin_have_no_booking_host_either(): void {
+		$valid = Environment::validate( array( 'booking' => 'https://book.show.fm:' ) + Environment::PRODUCTION );
+		$this->assertIsArray( $valid );
+		$this->assertNull( $valid['booking'] );
+		$this->assertSame( Environment::PRODUCTION['api'], $valid['api'] );
+	}
+
+	public function test_a_booking_origin_with_a_port_still_makes_the_environment_invalid(): void {
+		$this->assertNull( Environment::validate( showfm_test_environment() + array( 'booking' => 'https://book.example.test:8443' ) ) );
 	}
 
 	public function test_an_origin_written_as_one_is_kept_as_before(): void {
@@ -2116,11 +2177,6 @@ class Test_Booking extends WP_UnitTestCase {
 		$this->assertSame( 'https://api.example.test', Environment::origin( 'HTTPS://API.Example.Test' ) );
 		$this->assertSame( showfm_test_environment_with_booking(), Environment::validate( showfm_test_environment_with_booking() ) );
 		$this->assertSame( Environment::PRODUCTION, Environment::validate( Environment::PRODUCTION ) );
-	}
-
-	public function test_productions_booking_host_with_a_colon_and_no_port_rejects_another_environment(): void {
-		// Refused as a value that is not an origin, like any other, and never taken as a booking host.
-		$this->assertNull( Environment::validate( showfm_test_environment() + array( 'booking' => 'https://book.show.fm:' ) ) );
 	}
 
 	/**

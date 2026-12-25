@@ -39,7 +39,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * given without one, or with null, '' or false for it, has no booking host: the booking
  * blocks render nothing there, and production's booking host is never used in its place.
  * That holds when another environment names production's booking host too: it gets none.
- * Any other value that is not an https origin makes the whole value invalid, as above.
+ * So does a booking origin with a colon and no port, or with an at sign, in its host part:
+ * the environment has no booking host and its other parts stand. Any other value that is
+ * not an https origin makes the whole value invalid, as above.
  *
  * "Production" here means the values of PRODUCTION exactly: the same API, app and listen
  * domain, and the same media and embed hosts in the same order. A value that differs in any
@@ -176,6 +178,12 @@ final class Environment {
 			$valid['booking'] = $is_production ? self::PRODUCTION['booking'] : null;
 			return $valid;
 		}
+		// The booking origin is read more narrowly than the older parts: a colon with no port,
+		// or an at sign, in its host part gives no booking host, and the rest stands.
+		if ( is_string( $given ) && preg_match( '~\Ahttps://[^/?#]*(?:@|:(?![0-9]))~i', $given ) ) {
+			$valid['booking'] = null;
+			return $valid;
+		}
 		$booking = self::origin( $given );
 		if ( null === $booking ) {
 			return null;
@@ -187,15 +195,10 @@ final class Environment {
 
 	/**
 	 * An https origin on a valid host, with no port, credentials, path, query or fragment.
-	 * A colon or an at sign with nothing beside it (`https://host:`) is refused too.
 	 *
 	 * @param mixed $url Candidate.
 	 */
 	public static function origin( $url ): ?string {
-		// An origin has no port and no sign-in part, so its host part holds neither sign.
-		if ( is_string( $url ) && preg_match( '~\Ahttps://[^/?#]*[@:]~i', $url ) ) {
-			return null;
-		}
 		$parts = is_string( $url ) ? wp_parse_url( $url ) : false;
 		if (
 			! is_array( $parts )
