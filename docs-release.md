@@ -181,7 +181,7 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
 
 ## The bundled package and WordPress.org
 
-- The plugin bundles @showfm/embed 1.9.0 and checks every file against the npm release.
+- The plugin bundles @showfm/embed 1.9.1 and checks every file against the npm release.
 - From 1.8.0 the package builds in hls.js (Apache License 2.0) as `chunks/hls-*.js`, for
   video. hls.js's own build holds six more packages (eventemitter3, url-toolkit and four
   `@svta/cml-*`) and three source files with notices of their own, and `v1.js` holds
@@ -189,8 +189,8 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
   ships the licences and notices of all of that as
   `assets/showfm-embed-third-party-notices.txt`, and the readme names it.
 - I do not write that file by hand. The package's build writes it from the installed
-  packages. 1.9.0, like 1.8.0, was released before that, so the file here is what the
-  package's generator wrote from the `v1.9.0` tag, whose build equals the npm release file
+  packages. 1.9.1, like 1.8.0, was released before that, so the file here is what the
+  package's generator wrote from the `v1.9.1` tag, whose build equals the npm release file
   for file.
   It is kept byte for byte, with no heading of the plugin's own, so it names the files as
   the package lays them out (`dist/cdn/...`, `dist/index.js`). The plugin carries
@@ -222,7 +222,8 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
   no CDN URL in any shipped script.
 - A bump can change what a Player already on a site shows, loads or stores, with no change
   to the post: 1.8.0 added video and "Report this episode" that way. 1.9.0 added the booking
-  elements, which a page gets only from a booking block or shortcode. So with each bump I
+  elements, which a page gets only from a booking block or shortcode, and 1.9.1 made
+  `showfm.load()` load them. So with each bump I
   read the package's changelog and README for both, and bring the readme's "What do
   visitors' browsers request?" (in its FAQ) and the suggested privacy text (`Privacy::text()`, the same words) in
   line. `tests/phpunit/test-privacy.php` fails if a bundled script uses the browser's

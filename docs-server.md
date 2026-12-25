@@ -2,7 +2,7 @@
 
 Run `npm ci`, `npm run build` and `composer install` before starting WordPress.
 `npm run zip` builds the editor entry point and copies every file from the exact
-`@showfm/embed@1.9.0` CDN distribution. `npm run test:assets` compares file lists
+`@showfm/embed@1.9.1` CDN distribution. `npm run test:assets` compares file lists
 and SHA-256 hashes, including locales and future chunks. The package's MIT
 licence is in `assets/showfm-embed-license.txt`. The package builds hls.js into
 `chunks/hls-*.js`; the licences and notices of the third-party code in the bundle are in
@@ -203,7 +203,7 @@ result; CI regenerates and rejects a diff. PHPUnit compares every output byte,
 including serialised JSON-LD. Run single-site and multisite PHPUnit plus the
 Playwright no-JavaScript fallback test.
 
-The pinned 1.9.0 package registers all six elements (`showfm-player`, `showfm-episodes`,
+The pinned 1.9.1 package registers all six elements (`showfm-player`, `showfm-episodes`,
 `showfm-play`, `showfm-transcript`, `showfm-booking` and `showfm-booking-receipt`), loading the
 list, play button, transcript, video and booking code, and hls.js, from `chunks/` next to
 `v1.js`. A page with no booking element never loads the booking chunk. With "Load players only after a visitor clicks" on, the front end
