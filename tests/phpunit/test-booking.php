@@ -1386,6 +1386,11 @@ class Test_Booking extends WP_UnitTestCase {
 			$pages[1]
 		);
 		$this->assertSame( 0, substr_count( $readme, 'WordPress itself may' ) );
+
+		// The changelog says which stored enclosure is removed, and which is left.
+		$changelog = explode( '== Changelog ==', $readme )[1];
+		$this->assertStringContainsString( 'The enclosure that WordPress made of a block\'s two addresses is removed: from a post when it is next saved, and from existing posts in the background after the update. An enclosure that is one whole address is left, also when it is the audio file of a block\'s episode. Enclosures added by a podcasting plugin or by you are not touched.', $changelog );
+		$this->assertStringNotContainsString( 'Enclosures that WordPress stored for those blocks before', $readme );
 		$this->assertSame( 2, substr_count( $services[1], 'WordPress checks the links in a post each time the post is published or saved, and the plugin keeps' ) );
 
 		// The media entry says of the server what it said before the booking blocks.
