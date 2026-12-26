@@ -345,6 +345,366 @@ test.describe( 'show.fm blocks in the editor', () => {
 	} );
 } );
 
+/**
+ * Presses a button by keyboard: focus on it, then Enter.
+ *
+ * @param {import('@playwright/test').Page}    page   Page.
+ * @param {import('@playwright/test').Locator} button The button.
+ */
+async function press( page, button ) {
+	await button.focus();
+	await page.keyboard.press( 'Enter' );
+}
+
+/**
+ * Says where keyboard focus is, in words a failure can show: the element and its name, in
+ * the editor's canvas or in the page around it.
+ *
+ * @param {Object}                          editor Editor utils.
+ * @param {import('@playwright/test').Page} page   Page.
+ * @return {Promise<string>} For example `canvas: input "Search episodes"`.
+ */
+async function focusIsOn( editor, page ) {
+	const describe = ( body ) => {
+		const element = body.ownerDocument.activeElement;
+		if ( ! element || element === body ) {
+			return 'nothing';
+		}
+		if ( element.tagName === 'IFRAME' ) {
+			return 'IFRAME';
+		}
+		const name =
+			element.getAttribute( 'aria-label' ) ||
+			element.labels?.[ 0 ]?.textContent ||
+			element.textContent;
+		return `${ element.tagName.toLowerCase() } "${ name
+			.trim()
+			.replace( /\s+/g, ' ' )
+			.slice( 0, 60 ) }"`;
+	};
+	const outside = await page.locator( 'body' ).evaluate( describe );
+	if ( outside !== 'IFRAME' ) {
+		return `page: ${ outside }`;
+	}
+	return `canvas: ${ await editor.canvas
+		.locator( 'body' )
+		.evaluate( describe ) }`;
+}
+
+/**
+ * Waits for focus to be on the named element. A step that fails does not end the test, so
+ * that one run says where focus is after every press.
+ *
+ * @param {Object}                          editor Editor utils.
+ * @param {import('@playwright/test').Page} page   Page.
+ * @param {string}                          where  What focusIsOn() should say.
+ * @param {string}                          after  What was just pressed, for the failure.
+ */
+async function expectFocus( editor, page, where, after ) {
+	await expect
+		.configure( { soft: true } )
+		.poll( () => focusIsOn( editor, page ), {
+			message: `Where focus is after ${ after }`,
+			timeout: 5000,
+		} )
+		.toBe( where );
+}
+
+const ADDRESS = 'canvas: input "Show address or slug"';
+const SEARCH = 'canvas: input "Search episodes"';
+
+/**
+ * Opens the Block tab of the sidebar.
+ *
+ * @param {Object}                          editor Editor utils.
+ * @param {import('@playwright/test').Page} page   Page.
+ * @return {Promise<import('@playwright/test').Locator>} The sidebar.
+ */
+async function blockSidebar( editor, page ) {
+	await editor.openDocumentSettingsSidebar();
+	const sidebar = page.getByRole( 'region', { name: 'Editor settings' } );
+	await sidebar.getByRole( 'tab', { name: 'Block' } ).click();
+	return sidebar;
+}
+
+test.describe( 'show.fm blocks by keyboard: a button that swaps the block’s controls', () => {
+	test.beforeAll( async ( { requestUtils } ) => {
+		await requestUtils.activatePlugin( 'show-fm-podcast-player' );
+		await requestUtils.activatePlugin( 'test-fixtures-for-show-fm' );
+		await setConnection( requestUtils, false );
+	} );
+
+	test.afterAll( async ( { requestUtils } ) => {
+		await setConnection( requestUtils, false );
+		await requestUtils.deleteAllPosts();
+		await requestUtils.deactivatePlugin( 'test-fixtures-for-show-fm' );
+	} );
+
+	test.beforeEach( async ( { admin, page } ) => {
+		await routePublicApi( page );
+		await admin.createNewPost();
+	} );
+
+	test( 'Player: focus goes to what takes the controls’ place', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		const toolbar = page.getByRole( 'toolbar', { name: 'Block tools' } );
+		const block = 'canvas: div "Block: show.fm Player"';
+		await editor.insertBlock( { name: 'showfm/player' } );
+
+		// Continue: the address form goes and the episode picker comes.
+		await canvas
+			.getByLabel( 'Show address or slug' )
+			.fill( 'the-long-table.show.fm' );
+		await canvas.getByLabel( 'Show address or slug' ).press( 'Enter' );
+		await expectFocus( editor, page, SEARCH, 'Continue' );
+
+		// Use this episode: the picker goes and the player comes.
+		await canvas.getByRole( 'radio', { name: /Sourdough/ } ).check();
+		await press(
+			page,
+			canvas.getByRole( 'button', { name: 'Use this episode' } )
+		);
+		await expect(
+			canvas.locator( `showfm-player[episode="${ SOURDOUGH }"]` )
+		).toHaveCount( 1 );
+		await expectFocus( editor, page, block, '"Use this episode"' );
+
+		// Change episode, in the block toolbar.
+		await editor.showBlockToolbar();
+		await press(
+			page,
+			toolbar.getByRole( 'button', { name: 'Change episode' } )
+		);
+		await expectFocus(
+			editor,
+			page,
+			SEARCH,
+			'"Change episode" in the toolbar'
+		);
+		// What is typed next goes into the field, with no click.
+		await page.keyboard.type( 'sour' );
+		await expect
+			.soft( canvas.getByLabel( 'Search episodes' ) )
+			.toHaveValue( 'sour' );
+
+		// Cancel: the picker goes and the player is back.
+		await press( page, canvas.getByRole( 'button', { name: 'Cancel' } ) );
+		await expectFocus( editor, page, block, '"Cancel"' );
+
+		// Change episode, in the sidebar.
+		const sidebar = await blockSidebar( editor, page );
+		await press(
+			page,
+			sidebar.getByRole( 'button', { name: 'Change episode' } )
+		);
+		await expectFocus(
+			editor,
+			page,
+			SEARCH,
+			'"Change episode" in the sidebar'
+		);
+
+		// Change, beside the show's name in the picker.
+		await press(
+			page,
+			canvas.getByRole( 'button', { name: 'Change', exact: true } )
+		);
+		await expectFocus( editor, page, ADDRESS, '"Change" in the picker' );
+	} );
+
+	test( 'Episode list and Play button: the same', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		const toolbar = page.getByRole( 'toolbar', { name: 'Block tools' } );
+		await editor.insertBlock( { name: 'showfm/episodes' } );
+		await canvas
+			.getByLabel( 'Show address or slug' )
+			.fill( 'the-long-table.show.fm' );
+		await canvas.getByLabel( 'Show address or slug' ).press( 'Enter' );
+		await expect(
+			canvas.locator( `showfm-episodes[podcast="${ PODCAST }"]` )
+		).toHaveCount( 1 );
+		await expectFocus(
+			editor,
+			page,
+			'canvas: div "Block: show.fm Episode list"',
+			'Continue'
+		);
+
+		await editor.showBlockToolbar();
+		await press(
+			page,
+			toolbar.getByRole( 'button', { name: 'Change show' } )
+		);
+		await expectFocus(
+			editor,
+			page,
+			ADDRESS,
+			'"Change show" in the toolbar'
+		);
+		await canvas
+			.getByLabel( 'Show address or slug' )
+			.fill( 'the-long-table.show.fm' );
+		await canvas.getByLabel( 'Show address or slug' ).press( 'Enter' );
+		await expect(
+			canvas.locator( `showfm-episodes[podcast="${ PODCAST }"]` )
+		).toHaveCount( 1 );
+
+		const sidebar = await blockSidebar( editor, page );
+		await press(
+			page,
+			sidebar.getByRole( 'button', { name: 'Change show' } )
+		);
+		await expectFocus(
+			editor,
+			page,
+			ADDRESS,
+			'"Change show" in the sidebar'
+		);
+
+		// A Play button, set to an episode.
+		await editor.insertBlock( { name: 'showfm/play' } );
+		await chooseByAddress( editor, 'Sourdough' );
+		await expect(
+			canvas.locator( `showfm-play[episode="${ SOURDOUGH }"]` )
+		).toHaveCount( 1 );
+		await editor.showBlockToolbar();
+		await press(
+			page,
+			toolbar.getByRole( 'button', { name: 'Change episode' } )
+		);
+		await expectFocus(
+			editor,
+			page,
+			SEARCH,
+			'"Change episode" in a Play button’s toolbar'
+		);
+	} );
+
+	test( 'Transcript: choosing a player, changing it, and one episode instead', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		const toolbar = page.getByRole( 'toolbar', { name: 'Block tools' } );
+		const block = 'canvas: div "Block: show.fm Transcript"';
+		// A Player set to the latest episode: a transcript that follows it has no episode
+		// of its own.
+		await editor.insertBlock( { name: 'showfm/player' } );
+		await chooseByAddress( editor, 'Latest episode' );
+		await expect(
+			canvas.locator( `showfm-player[podcast="${ PODCAST }"]` )
+		).toHaveCount( 1 );
+		await editor.insertBlock( { name: 'showfm/transcript' } );
+		const players = canvas.locator(
+			'[data-type="showfm/transcript"] .showfm-show'
+		);
+		await expect( players ).toHaveCount( 1 );
+		const firstPlayer = `canvas: button "${ (
+			await players.first().textContent()
+		).trim() }"`;
+
+		// A player's button: the list goes and the transcript comes.
+		await press( page, players.first() );
+		await expect( canvas.locator( 'showfm-transcript' ) ).toHaveCount( 1 );
+		await expectFocus( editor, page, block, 'a player’s button' );
+
+		// Change player, in the toolbar: the list is back.
+		await editor.showBlockToolbar();
+		await press(
+			page,
+			toolbar.getByRole( 'button', { name: 'Change player' } )
+		);
+		await expectFocus( editor, page, firstPlayer, '"Change player"' );
+
+		// One episode's transcript instead: the address form comes.
+		await press(
+			page,
+			canvas.getByRole( 'button', {
+				name: 'Show one episode’s transcript instead',
+			} )
+		);
+		await expectFocus(
+			editor,
+			page,
+			ADDRESS,
+			'"Show one episode’s transcript instead"'
+		);
+	} );
+
+	test( 'Connected: the list of shows and the address form', async ( {
+		admin,
+		editor,
+		page,
+		requestUtils,
+	} ) => {
+		await setConnection( requestUtils, true );
+		await admin.createNewPost();
+		const canvas = editor.canvas;
+		await editor.insertBlock( { name: 'showfm/player' } );
+		const shows = canvas.locator(
+			'[data-type="showfm/player"] .showfm-show'
+		);
+		await expect( shows.first() ).toBeVisible();
+		const firstShow = `canvas: button "${ (
+			await shows.first().textContent()
+		)
+			.trim()
+			.replace( /\s+/g, ' ' )
+			.slice( 0, 60 ) }"`;
+
+		await press(
+			page,
+			canvas.getByRole( 'button', {
+				name: 'Use the address of another public show',
+			} )
+		);
+		await expectFocus(
+			editor,
+			page,
+			ADDRESS,
+			'"Use the address of another public show"'
+		);
+
+		await press(
+			page,
+			canvas.getByRole( 'button', { name: 'Choose from your shows' } )
+		);
+		await expectFocus(
+			editor,
+			page,
+			firstShow,
+			'"Choose from your shows"'
+		);
+
+		// A show's button: the list goes and the episode picker comes.
+		await press( page, shows.first() );
+		await expectFocus( editor, page, SEARCH, 'a show’s button' );
+		await setConnection( requestUtils, false );
+	} );
+
+	test( 'Not found: "Check the address" brings the address form', async ( {
+		editor,
+		page,
+	} ) => {
+		await editor.insertBlock( {
+			name: 'showfm/episodes',
+			attributes: { podcast: '00000000-0000-4000-8000-000000000000' },
+		} );
+		const check = editor.canvas.getByRole( 'button', {
+			name: 'Check the address',
+		} );
+		await expect( check ).toBeVisible();
+		await press( page, check );
+		await expectFocus( editor, page, ADDRESS, '"Check the address"' );
+	} );
+} );
+
 test.describe( 'show.fm post panel', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
 		await requestUtils.activatePlugin( 'show-fm-podcast-player' );

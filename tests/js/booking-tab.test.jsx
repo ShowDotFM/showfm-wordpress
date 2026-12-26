@@ -84,6 +84,45 @@ describe( 'Booking tab', () => {
 		).toBeNull();
 	} );
 
+	it( 'puts focus on "Edit the page" once the page is made', async () => {
+		apiFetch.mockResolvedValueOnce( EMPTY );
+		render( <BookingTab /> );
+		apiFetch.mockResolvedValueOnce( { ...WITH_PAGE, created: true } );
+
+		await userEvent.click(
+			await screen.findByRole( 'button', {
+				name: 'Create a thank-you page',
+			} )
+		);
+
+		// The button that was pressed is gone: focus is on the link that took its place.
+		await waitFor( () =>
+			expect(
+				screen.getByRole( 'link', { name: 'Edit the page' } )
+			).toHaveFocus()
+		);
+	} );
+
+	it( 'puts focus back on the button when the page couldn’t be made', async () => {
+		apiFetch.mockResolvedValueOnce( EMPTY );
+		render( <BookingTab /> );
+		apiFetch.mockRejectedValueOnce( { code: 'other', message: 'No.' } );
+
+		await userEvent.click(
+			await screen.findByRole( 'button', {
+				name: 'Create a thank-you page',
+			} )
+		);
+
+		await waitFor( () =>
+			expect(
+				screen.getByRole( 'button', {
+					name: 'Create a thank-you page',
+				} )
+			).toHaveFocus()
+		);
+	} );
+
 	it( 'says so when the site already had its page', async () => {
 		apiFetch.mockResolvedValueOnce( EMPTY );
 		render( <BookingTab /> );

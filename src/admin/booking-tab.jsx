@@ -13,7 +13,7 @@ import {
 	Spinner,
 	ToggleControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 /** The tab's data. */
@@ -79,6 +79,16 @@ export default function BookingTab() {
 	const [ view, setView ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const [ message, setMessage ] = useState( null );
+	// "Create a thank-you page" is replaced by "Edit the page", so focus goes there. When
+	// the page couldn't be made, focus goes back to the button, which was off meanwhile.
+	const createButton = useRef();
+	const editLink = useRef();
+	const [ pressed, setPressed ] = useState( 0 );
+	useEffect( () => {
+		if ( pressed ) {
+			( editLink.current || createButton.current )?.focus();
+		}
+	}, [ pressed ] );
 
 	useEffect( () => {
 		apiFetch( { path: BOOKING_PATH } )
@@ -130,7 +140,7 @@ export default function BookingTab() {
 							'showfm'
 						),
 			__( 'The thank-you page couldn’t be created. Try again.', 'showfm' )
-		);
+		).then( () => setPressed( ( count ) => count + 1 ) );
 
 	const setReport = ( report ) =>
 		send(
@@ -239,6 +249,7 @@ export default function BookingTab() {
 					>
 						{ view.page ? (
 							<Button
+								ref={ editLink }
 								variant="secondary"
 								href={ view.page.editUrl }
 								__next40pxDefaultSize
@@ -247,6 +258,7 @@ export default function BookingTab() {
 							</Button>
 						) : (
 							<Button
+								ref={ createButton }
 								variant="primary"
 								onClick={ createPage }
 								isBusy={ busy }

@@ -274,6 +274,7 @@ The plugin's source and build instructions are on GitHub at [ShowDotFM/showfm-wo
 * "External services" and the suggested privacy policy text say what the Player now requests and stores.
 * Fixed: WordPress checks the links in a post when the post is published or saved, and it read the addresses a show.fm block saves as links. For a Player, Play button or Transcript block set to an episode it read two addresses as one, asked the show's address for it, and stored it on the post as an enclosure, which the site's feed then printed. The plugin now keeps the addresses its blocks and shortcodes save out of those checks. Links you write in a post yourself are checked as before.
 * Enclosures that WordPress stored for those blocks before are removed: from a post when it is next saved, and from existing posts in the background after the update. Enclosures added by a podcasting plugin or by you are not touched.
+* Fixed: in the editor, a button that swaps a show.fm block's controls, such as "Change episode" or "Change show", now moves keyboard focus to the control that takes its place. Before, focus was lost. The same for "Create a thank-you page" on the Booking tab.
 
 = 1.1.0 =
 * Embed migration covers custom post types as well as posts and pages: every published post of a type that is public, can be viewed and uses the editor, such as the episodes of Seriously Simple Podcasting. The Migrate tab names the post types it checks, and the `showfm_migrate_post_types` filter adds or leaves out a type.

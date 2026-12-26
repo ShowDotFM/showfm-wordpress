@@ -1,0 +1,209 @@
+/**
+ * Keyboard focus after a press that swaps a block's controls.
+ */
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { useState } from '@wordpress/element';
+import { moveFocusInto, useSwapFocus } from '../focus';
+
+/**
+ * A block's wrapper with the given markup in it.
+ *
+ * @param {string} html Markup.
+ * @return {HTMLElement} The wrapper, in the document.
+ */
+function block( html ) {
+	const wrapper = document.createElement( 'div' );
+	wrapper.tabIndex = 0;
+	wrapper.innerHTML = html;
+	document.body.replaceChildren( wrapper );
+	return wrapper;
+}
+
+// What a test put in the page goes with it.
+afterEach( () => document.body.replaceChildren() );
+
+describe( 'moveFocusInto', () => {
+	it( 'puts focus in the address field', () => {
+		const wrapper = block(
+			'<form class="showfm-address"><input aria-label="Show address or slug"><button>Continue</button></form><button class="showfm-switch">Choose from your shows</button>'
+		);
+		moveFocusInto( wrapper );
+		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
+	} );
+
+	it( 'puts focus in the booking link field', () => {
+		const wrapper = block(
+			'<form class="showfm-booking-form"><input aria-label="Booking link address"></form>'
+		);
+		moveFocusInto( wrapper );
+		expect( screen.getByLabelText( 'Booking link address' ) ).toHaveFocus();
+	} );
+
+	it( 'puts focus in the episode search, not on "Change" before it', () => {
+		const wrapper = block(
+			'<div class="showfm-picker"><div class="showfm-picker__show"><button>Change</button></div><div class="showfm-picker__filters"><input aria-label="Search episodes"></div></div>'
+		);
+		moveFocusInto( wrapper );
+		expect( screen.getByLabelText( 'Search episodes' ) ).toHaveFocus();
+	} );
+
+	it( 'puts focus on the first of a list of shows or players', () => {
+		const wrapper = block(
+			'<div class="showfm-shows"><button>The Long Table</button><button>Second Helpings</button></div>'
+		);
+		moveFocusInto( wrapper );
+		expect(
+			screen.getByRole( 'button', { name: 'The Long Table' } )
+		).toHaveFocus();
+	} );
+
+	it( 'puts focus on the first button under a message', () => {
+		const wrapper = block(
+			'<div class="showfm-state__actions"><button>Check the address</button><button>Use another show</button></div>'
+		);
+		moveFocusInto( wrapper );
+		expect(
+			screen.getByRole( 'button', { name: 'Check the address' } )
+		).toHaveFocus();
+	} );
+
+	it( 'puts focus on the block when it shows its preview', () => {
+		const wrapper = block( '<showfm-player></showfm-player>' );
+		moveFocusInto( wrapper );
+		expect( wrapper ).toHaveFocus();
+	} );
+
+	it( 'holds focus on the block while it loads, then gives it to the control', async () => {
+		const wrapper = block(
+			'<div class="showfm-loading" role="status">Loading show…</div>'
+		);
+		moveFocusInto( wrapper );
+		expect( wrapper ).toHaveFocus();
+		wrapper.innerHTML =
+			'<div class="showfm-picker__filters"><input aria-label="Search episodes"></div>';
+		await waitFor( () =>
+			expect( screen.getByLabelText( 'Search episodes' ) ).toHaveFocus()
+		);
+	} );
+
+	it( 'leaves focus where it went while the block loaded', async () => {
+		const wrapper = block( '<div class="showfm-loading"></div>' );
+		const outside = document.createElement( 'button' );
+		document.body.append( outside );
+		moveFocusInto( wrapper );
+		outside.focus();
+		wrapper.innerHTML =
+			'<div class="showfm-picker__filters"><input aria-label="Search episodes"></div>';
+		await act( () => Promise.resolve() );
+		expect( outside ).toHaveFocus();
+	} );
+
+	it( 'keeps focus on the block when loading ends in its preview', async () => {
+		const wrapper = block( '<div class="showfm-loading"></div>' );
+		moveFocusInto( wrapper );
+		wrapper.innerHTML = '<showfm-player></showfm-player>';
+		await act( () => Promise.resolve() );
+		expect( wrapper ).toHaveFocus();
+	} );
+
+	it( 'puts focus in a field that is there while a list still loads', () => {
+		const wrapper = block(
+			'<div class="showfm-picker__filters"><input aria-label="Search episodes"></div><div class="showfm-loading"></div>'
+		);
+		moveFocusInto( wrapper );
+		expect( screen.getByLabelText( 'Search episodes' ) ).toHaveFocus();
+	} );
+
+	it( 'moves focus once: what the block shows later does not take it back', async () => {
+		const wrapper = block(
+			'<div class="showfm-picker__filters"><input aria-label="Search episodes"></div><button>Cancel</button>'
+		);
+		moveFocusInto( wrapper );
+		const cancel = screen.getByRole( 'button', { name: 'Cancel' } );
+		cancel.focus();
+		wrapper.append( document.createElement( 'p' ) );
+		await act( () => Promise.resolve() );
+		expect( cancel ).toHaveFocus();
+	} );
+
+	it( 'stops waiting when asked to', async () => {
+		const wrapper = block( '<div class="showfm-loading"></div>' );
+		const outside = document.createElement( 'button' );
+		document.body.append( outside );
+		const stop = moveFocusInto( wrapper );
+		stop();
+		outside.focus();
+		wrapper.innerHTML =
+			'<div class="showfm-picker__filters"><input aria-label="Search episodes"></div>';
+		await act( () => Promise.resolve() );
+		expect( outside ).toHaveFocus();
+	} );
+
+	it( 'does nothing without a block', () => {
+		expect( () => moveFocusInto( null )() ).not.toThrow();
+	} );
+} );
+
+describe( 'useSwapFocus', () => {
+	function Block() {
+		const [ wrapper, swapped ] = useSwapFocus();
+		const [ editing, setEditing ] = useState( false );
+		return (
+			<div ref={ wrapper } tabIndex={ 0 } data-testid="block">
+				{ editing ? (
+					<form className="showfm-address">
+						<input aria-label="Show address or slug" />
+						<button
+							type="button"
+							onClick={ () => {
+								setEditing( false );
+								swapped();
+							} }
+						>
+							Continue
+						</button>
+					</form>
+				) : (
+					<button
+						type="button"
+						onClick={ () => {
+							setEditing( true );
+							swapped();
+						} }
+					>
+						Change show
+					</button>
+				) }
+			</div>
+		);
+	}
+
+	it( 'leaves focus alone until a press swaps the controls', () => {
+		render( <Block /> );
+		expect( screen.getByTestId( 'block' ) ).not.toHaveFocus();
+		expect(
+			screen.getByRole( 'button', { name: 'Change show' } )
+		).not.toHaveFocus();
+	} );
+
+	it( 'moves focus to what the press brought, each time', () => {
+		render( <Block /> );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Change show' } )
+		);
+		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+		expect( screen.getByTestId( 'block' ) ).toHaveFocus();
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Change show' } )
+		);
+		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
+	} );
+} );

@@ -76,12 +76,14 @@ export function showMeta( show ) {
  * @param {string}                 props.label        Block name.
  * @param {string}                 props.instructions What the show is for.
  * @param {(show: Object) => void} props.onSelect     Called with the chosen show.
+ * @param {() => void}             props.onSwap       Called when the list and the address field change places.
  */
 export default function ShowPlaceholder( {
 	icon,
 	label,
 	instructions,
 	onSelect,
+	onSwap,
 } ) {
 	const settings = getSettings();
 	// Only people who can publish see the connected account's show list.
@@ -212,6 +214,7 @@ export default function ShowPlaceholder( {
 					onClick={ () => {
 						setProblem( null );
 						setMode( 'address' );
+						onSwap?.();
 					} }
 				>
 					{ __( 'Use the address of another public show', 'showfm' ) }
@@ -271,6 +274,7 @@ export default function ShowPlaceholder( {
 					onClick={ () => {
 						setProblem( null );
 						setMode( 'list' );
+						onSwap?.();
 					} }
 				>
 					{ __( 'Choose from your shows', 'showfm' ) }

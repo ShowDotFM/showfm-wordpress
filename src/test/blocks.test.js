@@ -620,6 +620,113 @@ describe( 'Transcript', () => {
 	} );
 } );
 
+describe( 'keyboard focus after a press that swaps the controls', () => {
+	const ANSWERS = {
+		shows: { state: 'ok', connected: true, shows: [ SHOW ] },
+		show: { state: 'ok', show: SHOW },
+		episodes: { state: 'ok', episodes: [ EPISODE ] },
+		episode: { state: 'ok', episode: EPISODE },
+	};
+
+	it( 'goes from the list of shows to the episode search, back to the list, and to the address field', async () => {
+		answer( ANSWERS );
+		render( <Harness /> );
+
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		await waitFor( () =>
+			expect( screen.getByLabelText( 'Search episodes' ) ).toHaveFocus()
+		);
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Change' } ) );
+		await waitFor( () =>
+			expect(
+				screen.getByText( 'The Long Table' ).closest( 'button' )
+			).toHaveFocus()
+		);
+
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: 'Use the address of another public show',
+			} )
+		);
+		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
+
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Choose from your shows' } )
+		);
+		await waitFor( () =>
+			expect(
+				screen.getByText( 'The Long Table' ).closest( 'button' )
+			).toHaveFocus()
+		);
+	} );
+
+	it( 'goes to the episode search from "Change episode"', async () => {
+		answer( ANSWERS );
+		render(
+			<Harness
+				initial={ {
+					episode: EPISODE.id,
+					podcast: SHOW.id,
+					snapshot: { title: 'Sourdough' },
+				} }
+			/>
+		);
+
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Change episode' } )
+		);
+		await waitFor( () =>
+			expect( screen.getByLabelText( 'Search episodes' ) ).toHaveFocus()
+		);
+	} );
+
+	it( 'goes to the address field from a message’s "Check the address"', async () => {
+		window.showfmEditor = { connected: false };
+		answer( { show: { state: 'not_found' } } );
+		render(
+			<Harness
+				needsEpisode={ false }
+				initial={ { podcast: 'nobody', snapshot: {} } }
+			/>
+		);
+
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Check the address' } )
+		);
+		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
+	} );
+
+	it( 'takes no focus for a block that was only added', async () => {
+		answer( ANSWERS );
+		render( <Harness /> );
+
+		const show = ( await screen.findByText( 'The Long Table' ) ).closest(
+			'button'
+		);
+		expect( show ).not.toHaveFocus();
+	} );
+
+	it( 'Transcript: goes to the address field from "Show one episode’s transcript instead"', () => {
+		window.showfmEditor = { connected: false };
+		followable.push( {
+			clientId: 'aaaaaaaa-1',
+			name: 'showfm/player',
+			attributes: { id: 'p1', snapshot: { title: 'The Long Table' } },
+		} );
+		render(
+			<TranscriptEdit attributes={ {} } setAttributes={ vi.fn() } />
+		);
+
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: 'Show one episode’s transcript instead',
+			} )
+		);
+		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
+	} );
+} );
+
 describe( 'post panel', () => {
 	const options = [
 		{ value: 'e-knives', label: 'Knives', meta: 'S2 · E2 · 20 Aug 2026' },

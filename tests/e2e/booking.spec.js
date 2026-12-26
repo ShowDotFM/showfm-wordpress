@@ -534,6 +534,41 @@ test.describe( 'show.fm booking blocks', () => {
 		await expect( field ).toHaveValue( `${ LINK }-three` );
 	} );
 
+	test( 'Booking form: "Add booking form" and "Cancel" pressed by keyboard put focus on the block', async ( {
+		admin,
+		editor,
+		page,
+	} ) => {
+		await standIn( page );
+		await admin.createNewPost();
+		await editor.insertBlock( { name: 'showfm/booking' } );
+		const block = editor.canvas.locator( '[data-type="showfm/booking"]' );
+		const field = editor.canvas.getByLabel( 'Booking link address' );
+
+		// Enter in the field: the form goes and the preview comes.
+		await field.fill( LINK );
+		await field.press( 'Enter' );
+		await expect(
+			editor.canvas.locator( `showfm-booking[link="${ LINK }"]` )
+		).toHaveCount( 1 );
+		await expect.soft( block ).toBeFocused();
+
+		// Cancel: the same.
+		await editor.showBlockToolbar();
+		await page
+			.getByRole( 'toolbar', { name: 'Block tools' } )
+			.getByRole( 'button', { name: 'Change booking link' } )
+			.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( field ).toBeFocused();
+		await editor.canvas.getByRole( 'button', { name: 'Cancel' } ).focus();
+		await page.keyboard.press( 'Enter' );
+		await expect(
+			editor.canvas.locator( `showfm-booking[link="${ LINK }"]` )
+		).toHaveCount( 1 );
+		await expect( block ).toBeFocused();
+	} );
+
 	test( 'Booking thank-you: the editor lets a page hold one, and a page may hold several forms', async ( {
 		admin,
 		editor,
@@ -762,6 +797,72 @@ test.describe( 'show.fm booking blocks', () => {
 			.toContain( GENERIC );
 		expect( visit.seen.booking ).toEqual( [] );
 		await visit.context.close();
+	} );
+
+	test( 'Settings: "Create a thank-you page" pressed by keyboard puts focus on "Edit the page", or back on itself', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		await requestUtils.deleteAllPages();
+		await admin.visitAdminPage(
+			'options-general.php',
+			'page=showfm&tab=booking'
+		);
+		const create = page.getByRole( 'button', {
+			name: 'Create a thank-you page',
+		} );
+
+		// The page can't be made the first time: the button is back, with focus on it.
+		await page.route(
+			( url ) =>
+				decodeURIComponent( url.href ).includes(
+					'/showfm/v1/admin/booking/thank-you-page'
+				),
+			( route ) =>
+				route.fulfill( {
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify( { code: 'other', message: 'No.' } ),
+				} ),
+			{ times: 1 }
+		);
+		await create.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect(
+			page
+				.locator( '.showfm-notice' )
+				.getByText(
+					'The thank-you page couldn’t be created. Try again.'
+				)
+		).toBeVisible();
+		await expect.soft( create ).toBeFocused();
+
+		await create.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect(
+			page
+				.locator( '.showfm-notice' )
+				.getByText( 'The thank-you page is published.' )
+		).toBeVisible();
+
+		// The button is gone: focus is on the link that took its place.
+		await expect
+			.poll(
+				() =>
+					page.locator( 'body' ).evaluate( ( body ) => {
+						const element = body.ownerDocument.activeElement;
+						return element && element !== body
+							? `${ element.tagName.toLowerCase() } "${ element.textContent.trim() }"`
+							: 'nothing';
+					} ),
+				{
+					message: 'Where focus is after "Create a thank-you page"',
+					timeout: 5000,
+				}
+			)
+			.toBe( 'a "Edit the page"' );
+		await requestUtils.deleteAllPages();
 	} );
 
 	test( 'Settings: the page button pressed in two tabs makes one page, and the switch turns on and off', async ( {

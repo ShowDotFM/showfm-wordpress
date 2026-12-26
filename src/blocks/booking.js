@@ -16,11 +16,12 @@ import {
 	ToolbarButton,
 	ToolbarGroup,
 } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { bookingLinkAddress } from '../booking-link';
 import { AccentControl, Segmented } from '../components/controls';
 import ElementPreview from '../components/element-preview';
+import { useSwapFocus } from '../focus';
 import { bookingIcon } from '../icons';
 import { getSettings } from '../settings';
 
@@ -93,7 +94,11 @@ export function LoadOnClickNotice( { children } ) {
 }
 
 export default function BookingEdit( { attributes, setAttributes } ) {
-	const blockProps = useBlockProps();
+	// A press that swaps the field and the preview takes its own button away, so focus
+	// goes to what takes its place: the field, or the block when it shows its preview. A new
+	// block's field is left alone.
+	const [ block, swapped ] = useSwapFocus();
+	const blockProps = useBlockProps( { ref: block } );
 	const { bookingHost, loadOnClick } = getSettings();
 	const saved = bookingLinkAddress( attributes.link, bookingHost );
 	const [ editing, setEditing ] = useState( false );
@@ -101,14 +106,6 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 	// A stored address that is not one (typed into the code editor, or saved for another
 	// show.fm environment) is shown as wrong from the start.
 	const [ refused, setRefused ] = useState( !! attributes.link && ! saved );
-	// "Change booking link" takes its button away with the preview, so focus goes to the
-	// field that takes its place. A new block's field is left alone.
-	const field = useRef();
-	useEffect( () => {
-		if ( editing ) {
-			field.current?.focus();
-		}
-	}, [ editing ] );
 
 	if ( ! bookingHost ) {
 		return (
@@ -126,12 +123,18 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 		);
 	}
 
+	const change = () => {
+		swapped();
+		setDraft( saved );
+		setEditing( true );
+	};
 	const apply = () => {
 		const address = bookingLinkAddress( draft, bookingHost );
 		if ( ! address ) {
 			setRefused( true );
 			return;
 		}
+		swapped();
 		setRefused( false );
 		setEditing( false );
 		setDraft( address );
@@ -160,7 +163,6 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 						} }
 					>
 						<TextControl
-							ref={ field }
 							__nextHasNoMarginBottom
 							__next40pxDefaultSize
 							type="url"
@@ -197,6 +199,7 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 									variant="tertiary"
 									__next40pxDefaultSize
 									onClick={ () => {
+										swapped();
 										setDraft( saved );
 										setRefused( false );
 										setEditing( false );
@@ -216,12 +219,7 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 		<div { ...blockProps }>
 			<BlockControls group="other">
 				<ToolbarGroup>
-					<ToolbarButton
-						onClick={ () => {
-							setDraft( saved );
-							setEditing( true );
-						} }
-					>
+					<ToolbarButton onClick={ change }>
 						{ __( 'Change booking link', 'showfm' ) }
 					</ToolbarButton>
 				</ToolbarGroup>
@@ -232,10 +230,7 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 					<Button
 						variant="secondary"
 						__next40pxDefaultSize
-						onClick={ () => {
-							setDraft( saved );
-							setEditing( true );
-						} }
+						onClick={ change }
 					>
 						{ __( 'Change booking link', 'showfm' ) }
 					</Button>

@@ -12,6 +12,7 @@ import { useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 import { request } from '../api';
+import { useSwapFocus } from '../focus';
 import { useEditorData } from '../hooks';
 import { episodeSnapshot, showSnapshot } from '../snapshot';
 import ElementPreview from './element-preview';
@@ -61,6 +62,7 @@ function ScheduledPreview( { episode } ) {
  * @param {Object}                       props.attributes      Block attributes.
  * @param {(attributes: Object) => void} props.setAttributes   Block setter.
  * @param {Object}                       props.editState       Shared picker state from the block.
+ * @param {Array}                        props.swapFocus       The block's own `useSwapFocus()`, when it has one.
  */
 export default function ShowfmBlockEdit( {
 	type,
@@ -75,8 +77,13 @@ export default function ShowfmBlockEdit( {
 	attributes,
 	setAttributes,
 	editState,
+	swapFocus,
 } ) {
-	const blockProps = useBlockProps();
+	// A press that swaps the block's controls takes its own button away, so focus goes to
+	// what the block shows next.
+	const ownSwapFocus = useSwapFocus();
+	const [ block, swapped ] = swapFocus || ownSwapFocus;
+	const blockProps = useBlockProps( { ref: block } );
 	const [ ownPicking, setOwnPicking ] = useState( false );
 	const [ picking, setPicking ] = editState || [ ownPicking, setOwnPicking ];
 	const [ changingShow, setChangingShow ] = useState( false );
@@ -103,6 +110,7 @@ export default function ShowfmBlockEdit( {
 	);
 
 	const chooseShow = ( show ) => {
+		swapped();
 		setChangingShow( false );
 		const next = { podcast: show.id };
 		if ( needsEpisode ) {
@@ -116,6 +124,7 @@ export default function ShowfmBlockEdit( {
 	};
 
 	const chooseEpisode = ( choice, show ) => {
+		swapped();
 		setPicking( false );
 		chosen.current = choice === LATEST ? LATEST : choice.id;
 		if ( choice === LATEST ) {
@@ -148,8 +157,23 @@ export default function ShowfmBlockEdit( {
 	};
 
 	const changeShow = () => {
+		swapped();
 		setPicking( false );
 		setChangingShow( true );
+	};
+
+	const startPicking = () => {
+		swapped();
+		setPicking( true );
+	};
+
+	const cancelPicking = () => {
+		swapped();
+		if ( configured ) {
+			setPicking( false );
+		} else {
+			setAttributes( { podcast: undefined } );
+		}
 	};
 
 	const pickerShow = showAnswer.data?.show;
@@ -165,6 +189,7 @@ export default function ShowfmBlockEdit( {
 				label={ label }
 				instructions={ instructions }
 				onSelect={ chooseShow }
+				onSwap={ swapped }
 			/>
 		);
 	} else if ( needsEpisode && ( picking || ! configured ) ) {
@@ -197,11 +222,7 @@ export default function ShowfmBlockEdit( {
 					onChoose={ ( choice ) =>
 						chooseEpisode( choice, pickerShow )
 					}
-					onCancel={ () =>
-						configured
-							? setPicking( false )
-							: setAttributes( { podcast: undefined } )
-					}
+					onCancel={ cancelPicking }
 					onChangeShow={ changeShow }
 				/>
 			);
@@ -228,7 +249,7 @@ export default function ShowfmBlockEdit( {
 				icon={ icon }
 				label={ label }
 				state="no_transcript"
-				onChooseEpisode={ () => setPicking( true ) }
+				onChooseEpisode={ startPicking }
 			/>
 		);
 	} else if ( data.state === 'ok' ) {
@@ -260,9 +281,7 @@ export default function ShowfmBlockEdit( {
 				label={ label }
 				state={ data.state || 'error' }
 				data={ data }
-				onChooseEpisode={
-					needsEpisode ? () => setPicking( true ) : undefined
-				}
+				onChooseEpisode={ needsEpisode ? startPicking : undefined }
 				onChangeShow={ changeShow }
 			/>
 		);
@@ -287,11 +306,7 @@ export default function ShowfmBlockEdit( {
 				<BlockControls group="other">
 					<ToolbarGroup>
 						<ToolbarButton
-							onClick={
-								needsEpisode
-									? () => setPicking( true )
-									: changeShow
-							}
+							onClick={ needsEpisode ? startPicking : changeShow }
 						>
 							{ needsEpisode
 								? __( 'Change episode', 'showfm' )
@@ -304,7 +319,7 @@ export default function ShowfmBlockEdit( {
 				<InspectorControls>
 					{ renderInspector( {
 						data,
-						startPicking: () => setPicking( true ),
+						startPicking,
 						changeShow,
 					} ) }
 				</InspectorControls>

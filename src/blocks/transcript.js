@@ -23,6 +23,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import ShowfmBlockEdit from '../components/block-edit';
 import ElementPreview from '../components/element-preview';
 import { StateMessage } from '../components/state-message';
+import { useSwapFocus } from '../focus';
 import { useEditorData } from '../hooks';
 import { transcriptIcon } from '../icons';
 
@@ -76,7 +77,11 @@ export function elementIdFor( block, taken ) {
 
 export default function TranscriptEdit( props ) {
 	const { attributes, setAttributes } = props;
-	const blockProps = useBlockProps();
+	// A press that swaps the block's controls takes its own button away, so focus goes to
+	// what the block shows next.
+	const swapFocus = useSwapFocus();
+	const [ wrapper, swapped ] = swapFocus;
+	const blockProps = useBlockProps( { ref: wrapper } );
 	const [ ownEpisode, setOwnEpisode ] = useState( false );
 	const picking = useState( false );
 	const followable = useSelect( ( select ) => {
@@ -128,6 +133,11 @@ export default function TranscriptEdit( props ) {
 			podcast: undefined,
 			snapshot: {},
 		} );
+	};
+
+	const changePlayer = () => {
+		swapped();
+		setAttributes( { for: undefined } );
 	};
 
 	const followPanel = (
@@ -196,7 +206,10 @@ export default function TranscriptEdit( props ) {
 									type="button"
 									key={ block.clientId }
 									className="showfm-show"
-									onClick={ () => follow( block.clientId ) }
+									onClick={ () => {
+										swapped();
+										follow( block.clientId );
+									} }
 								>
 									<span className="showfm-show__name">
 										{ followLabel( block, index ) }
@@ -207,7 +220,10 @@ export default function TranscriptEdit( props ) {
 						<Button
 							variant="link"
 							className="showfm-switch"
-							onClick={ () => setOwnEpisode( true ) }
+							onClick={ () => {
+								swapped();
+								setOwnEpisode( true );
+							} }
 						>
 							{ __(
 								'Show one episode’s transcript instead',
@@ -223,11 +239,7 @@ export default function TranscriptEdit( props ) {
 				<div { ...blockProps }>
 					<BlockControls group="other">
 						<ToolbarGroup>
-							<ToolbarButton
-								onClick={ () =>
-									setAttributes( { for: undefined } )
-								}
-							>
+							<ToolbarButton onClick={ changePlayer }>
 								{ __( 'Change player', 'showfm' ) }
 							</ToolbarButton>
 						</ToolbarGroup>
@@ -261,9 +273,7 @@ export default function TranscriptEdit( props ) {
 						>
 							<Button
 								variant="secondary"
-								onClick={ () =>
-									setAttributes( { for: undefined } )
-								}
+								onClick={ changePlayer }
 							>
 								{ __( 'Change player', 'showfm' ) }
 							</Button>
@@ -278,6 +288,7 @@ export default function TranscriptEdit( props ) {
 		<ShowfmBlockEdit
 			{ ...props }
 			editState={ picking }
+			swapFocus={ swapFocus }
 			type="transcript"
 			name="showfm/transcript"
 			label={ __( 'show.fm Transcript', 'showfm' ) }
