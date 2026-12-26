@@ -179,19 +179,22 @@ makes them. A page queues none.
 WordPress's link finder (`wp_extract_urls()`) reads the whole content, block comments
 included, so it reads the addresses a block saves as well:
 
-| The post holds                                               | What WordPress's link finder reads from it                                                                                                                                        |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A Booking form, as a block or a shortcode                    | The booking link's address.                                                                                                                                                       |
-| A Player, Play button or Transcript set to an episode        | One address made of two: the snapshot's listen address with its audio address still attached (`https://<show>.show.fm/e/<episode>","audioUrl":"https://<media host>/<file>.mp3`). |
-| The same, for an episode whose snapshot has no audio address | The listen address.                                                                                                                                                               |
-| An Episode list, or a Player set to the latest episode       | The show's address. WordPress's checks skip an address with no path and no query (`https://<show>.show.fm`), and ask one with a path (`https://show.fm/<show>`).                  |
-| A Booking thank-you, and every other `[showfm]` shortcode    | Nothing: they hold no address.                                                                                                                                                    |
+| The post holds                                                                                            | What WordPress's link finder reads from it                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Booking form, as a block or a shortcode                                                                 | The booking link's address.                                                                                                                                                       |
+| A Player, Play button or Transcript set to an episode                                                     | One address made of two: the snapshot's listen address with its audio address still attached (`https://<show>.show.fm/e/<episode>","audioUrl":"https://<media host>/<file>.mp3`). |
+| The same, for an episode whose snapshot has no audio address                                              | The listen address.                                                                                                                                                               |
+| The same, for an episode whose page is not on a show.fm address: its snapshot has the audio address alone | The audio file's address, one whole address.                                                                                                                                      |
+| An Episode list, or a Player set to the latest episode                                                    | The show's address. WordPress's checks skip an address with no path and no query (`https://<show>.show.fm`), and ask one with a path (`https://show.fm/<show>`).                  |
+| A Booking thank-you, and every other `[showfm]` shortcode                                                 | Nothing: they hold no address.                                                                                                                                                    |
 
 Up to 1.1.0 WordPress then checked those addresses as it checks a link an author wrote. It
 asked the show's host for the address made of two and, because that address ends like an
 audio file, stored it on the post as an `enclosure` of type `audio/mpeg`, whatever the host
 answered. The site's feed printed that entry with the quotes taken out:
 `<enclosure url="https://<show>.show.fm/e/<episode>,audioUrl:https://<media host>/<file>.mp3" length="0" type="audio/mpeg" />`.
+For a snapshot with the audio address alone it asked the media host, and stored the audio
+file's address as an enclosure like any other.
 
 `Link_Checks` (`includes/class-link-checks.php`) keeps the plugin's addresses out of the
 checks, and removes what was stored:
@@ -204,6 +207,12 @@ checks, and removes what was stored:
   readings, so it is not the plugin's own, and WordPress checks it as before. A shortcode
   written between doubled brackets for a reader, and the text between a shortcode's opening
   and closing tags, are the author's. Saved content is never changed.
+- **Where a block's comment ends.** A comment is taken with its attributes, from the first
+  brace to the last one before the comment's end, and a comment ends at its first `-->`.
+  The editor never saves `-->` inside a block's attributes: it writes two hyphens as
+  `\u002d\u002d`. A comment changed by hand, whose attributes are not closed where it ends or
+  hold `-->`, is not taken for one of the plugin's. WordPress checks what it reads there, as
+  it did up to 1.1.0, and nothing that follows such a comment is taken along with it.
 - **Where they are taken out.** On `pre_ping` (the pingback check) and `enclosure_links`
   (the enclosure check): the two places where WordPress uses what its link finder read.
   Both hooks name the post, and the plugin reads that post's stored content. Every other
@@ -216,18 +225,28 @@ checks, and removes what was stored:
 - **What was stored before.** `Link_Checks::clean()` removes an `enclosure` entry only when
   two things both hold. The entry's address, its first line, has a double quote in it: no
   single address has one. And that address is, character for character, one that `own()`
-  gives for the post's content as it is now. Anything else is left: an enclosure from
-  another plugin or the author, an entry for the audio file alone, and an entry whose block
-  has since been taken out of the post. (WordPress itself removes an entry whose link is no
-  longer in the post, at its own check after the post is next saved while published.) It
-  runs for a post each time the post is saved (`wp_after_insert_post`).
+  gives for the post's content as it is now, in the form WordPress stored it: without its
+  fragment, and without the backslashes a block comment writes in an address (`\/` for a
+  slash, `\u0026` for an ampersand, `\u002d\u002d` for two hyphens), which WordPress read as
+  part of the address and dropped when it stored the entry. Anything else is left: an
+  enclosure from another plugin or the author, an entry whose block has since been taken
+  out of the post, and an entry for the audio file alone. That last one is one whole
+  address, which a podcasting plugin or the author could have stored for the same file, so
+  it stays, and the feed prints it, for as long as the block is in the post. (WordPress
+  itself removes an entry whose link is no longer in the post, at its own check after the
+  post is next saved while published.) It runs for a post each time the post is saved
+  (`wp_after_insert_post`), and removes an entry by its row id.
 - **Existing posts.** Once per site, `Link_Checks::schedule()` (on `init`) looks, with one
   query, for an `enclosure` row that has a double quote in it. A site with none is marked
   done in the option `showfm_enclosure_cleanup`, and nothing is scheduled for it. Otherwise
   the WP-Cron event `showfm_enclosure_cleanup` looks at up to 200 such rows a run, in the
   order of their row ids, removes the ones the rule above names, notes the last row id in
-  the option and asks for the next run a minute later, until a run finds fewer than 200. A
-  row is removed by its id, so a second run, or two runs at once, remove nothing more. On a
+  the option and asks for the next run a minute later, until a run finds fewer than 200.
+  The minute is not always kept: WP-Cron takes an event off its list before it runs it, and
+  a request that reaches `init` in that moment queues the next run for at once. A run is
+  200 rows at most either way. A site whose only quoted rows are another plugin's gets the
+  runs too, and they remove nothing. A row is removed by its id, so a second run, or two
+  runs at once, remove nothing more. On a
   network each site has its own option and its own event, started by that site's own
   requests. Deactivating clears the event, and uninstalling removes the option.
 

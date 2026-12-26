@@ -49,10 +49,14 @@ final class Link_Checks {
 	const PAUSE = 60;
 
 	/**
-	 * An opening or self-closing comment of one of the plugin's blocks, as WordPress's block
-	 * parser reads one.
+	 * An opening or self-closing comment of one of the plugin's blocks, with its attributes:
+	 * from the first brace to the last one before the comment's end. A comment ends at its
+	 * first `-->`, and the editor never saves one inside a block's attributes (it writes two
+	 * hyphens as `\u002d\u002d`). So a comment changed by hand, whose attributes are not
+	 * closed where it ends or have `-->` inside them, is not taken for one of the plugin's:
+	 * WordPress checks what it reads there, and what follows it is never taken along.
 	 */
-	const BLOCK_COMMENT = '~<!--\s+wp:showfm/[a-z][a-z0-9_-]*\s+(?:\{(?:(?:[^}]+|\}+(?=\})|(?!\}\s+/?-->).)*+)?\}\s+)?/?-->~s';
+	const BLOCK_COMMENT = '~<!--\s+wp:showfm/[a-z][a-z0-9_-]*\s+(?:\{(?:[^}-]++|-(?!->)|\}(?!\s+/?-->))*+\}\s+)?/?-->~s';
 
 	/**
 	 * Registers the hooks.
@@ -130,15 +134,20 @@ final class Link_Checks {
 	 * @param int $post_id Post id.
 	 */
 	public static function clean( int $post_id ): int {
-		$own     = null;
-		$removed = 0;
 		$entries = get_post_meta( $post_id, 'enclosure', false );
-		foreach ( is_array( $entries ) ? $entries : array() as $entry ) {
-			if ( ! is_string( $entry ) || ! self::could_be_stored_for_a_block( $entry ) ) {
-				continue;
-			}
-			$own = $own ?? self::own_of( $post_id );
-			if ( self::stored_for_a_block( $entry, $own ) && delete_post_meta( $post_id, 'enclosure', wp_slash( $entry ) ) ) {
+		$entries = array_filter( is_array( $entries ) ? $entries : array(), 'is_string' );
+		if ( array() === array_filter( $entries, array( self::class, 'could_be_stored_for_a_block' ) ) ) {
+			return 0;
+		}
+		$own = self::own_of( $post_id );
+		if ( array() === $own ) {
+			return 0;
+		}
+
+		// Each entry is removed by its own row, as the scheduled run removes one.
+		$removed = 0;
+		foreach ( self::rows_of( $post_id ) as $row ) {
+			if ( self::stored_for_a_block( (string) $row->meta_value, $own ) && delete_metadata_by_mid( 'post', (int) $row->meta_id ) ) {
 				++$removed;
 			}
 		}
@@ -150,8 +159,11 @@ final class Link_Checks {
 	 * things must both hold. Its address, the entry's first line, has a double quote in it:
 	 * no single address has one, and the address WordPress made of a block's two has. And
 	 * that address is, character for character, one that WordPress reads from this post
-	 * only because of the plugin's blocks. Anything else is left: an entry another plugin or
-	 * the author put there, and an entry whose block is no longer in the post.
+	 * only because of the plugin's blocks, as WordPress stores it: without its fragment, and
+	 * without the backslashes a block comment writes in an address (before a slash, or in
+	 * `\u0026` for an ampersand), which WordPress read as part of the address and dropped
+	 * when it stored the entry. Anything else is left: an entry another plugin or the author
+	 * put there, and an entry whose block is no longer in the post.
 	 *
 	 * @param string   $entry An `enclosure` value: address, length and type on three lines.
 	 * @param string[] $own   What own() gives for the post's content.
@@ -162,8 +174,8 @@ final class Link_Checks {
 		}
 		$address = self::address( $entry );
 		foreach ( $own as $read ) {
-			// WordPress stores the address without its fragment.
-			if ( $read === $address || strip_fragment_from_url( $read ) === $address ) {
+			$kept = strip_fragment_from_url( $read );
+			if ( in_array( $address, array( $read, $kept, stripslashes( $read ), stripslashes( $kept ) ), true ) ) {
 				return true;
 			}
 		}
@@ -250,6 +262,26 @@ final class Link_Checks {
 				$after,
 				'%' . $wpdb->esc_like( '"' ) . '%',
 				$limit
+			)
+		);
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * One post's `enclosure` rows that could be ones to remove, by row id.
+	 *
+	 * @param int $post_id Post id.
+	 * @return object[]
+	 */
+	private static function rows_of( int $post_id ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read only for a post that has such an entry, for the rows' ids; the metadata API gives the values without them.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT meta_id, post_id, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = 'enclosure' AND meta_value LIKE %s ORDER BY meta_id ASC",
+				$post_id,
+				'%' . $wpdb->esc_like( '"' ) . '%'
 			)
 		);
 		return is_array( $rows ) ? $rows : array();

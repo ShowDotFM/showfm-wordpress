@@ -982,6 +982,173 @@ class Test_Link_Checks extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A block comment changed by hand so that its attributes never close: the comment ends
+	 * where it ends, at its first `-->`. A link the author wrote after it is not the
+	 * plugin's own, also when a later block has attributes of its own, and what WordPress
+	 * reads in the broken comment is left to WordPress as well.
+	 */
+	public function test_a_comment_whose_attributes_never_close_takes_no_link_of_the_authors(): void {
+		$theirs  = 'https://author.example.test/a/page.html';
+		$content = '<!-- wp:showfm/booking {"link":"' . self::BOOKING . '" -->' . "\n"
+			. '<!-- wp:paragraph --><p><a href="' . $theirs . '">x</a></p><!-- /wp:paragraph -->' . "\n"
+			. '<!-- wp:paragraph {"align":"center"} --><p>y</p><!-- /wp:paragraph -->';
+
+		$this->assertSame( array(), Link_Checks::own( $content ) );
+
+		$this->publish( $content );
+
+		$this->assertContains( 'HEAD ' . $theirs, $this->asked );
+		$this->assertContains( 'HEAD ' . self::BOOKING, $this->asked );
+	}
+
+	/**
+	 * The same with a whole block of the plugin's after the broken one: that block's
+	 * addresses are the plugin's own, and the author's link between the two is not.
+	 */
+	public function test_a_whole_block_after_a_broken_comment_is_still_the_plugins_own(): void {
+		$theirs  = 'https://author.example.test/a/page.html';
+		$content = '<!-- wp:showfm/player {"episode":"' . self::EPISODE . '" -->' . "\n"
+			. '<!-- wp:paragraph --><p><a href="' . $theirs . '">x</a></p><!-- /wp:paragraph -->' . "\n"
+			. self::block( 'player', array( 'episode' => self::EPISODE ) + array( 'snapshot' => self::episode_snapshot() ) );
+
+		$this->assertSame( array( self::GLUED ), Link_Checks::own( $content ) );
+
+		$this->publish( $content );
+
+		$this->assertContains( 'HEAD ' . $theirs, $this->asked );
+		$this->assertSame( array(), preg_grep( '~' . preg_quote( self::LISTEN, '~' ) . '~', $this->asked ) );
+	}
+
+	/**
+	 * A comment written by hand with `-->` inside its attributes ends there too. The editor
+	 * never writes one (it saves two hyphens as `\u002d\u002d`), so it is not taken for one
+	 * of the plugin's, and WordPress checks what it reads in it.
+	 */
+	public function test_a_comment_with_its_end_written_inside_its_attributes_is_left_to_wordpress(): void {
+		$content = '<!-- wp:showfm/booking {"link":"' . self::BOOKING . '","note":"a --> b"} /-->';
+
+		$this->assertSame( array(), Link_Checks::own( $content ) );
+
+		$this->publish( $content );
+
+		$this->assertContains( 'HEAD ' . self::BOOKING, $this->asked );
+	}
+
+	/**
+	 * Two hyphens, an ampersand and angle brackets as the editor saves them in a block's
+	 * attributes: the comment is read whole.
+	 */
+	public function test_a_comment_as_the_editor_escapes_it_is_read_whole(): void {
+		$content = self::block(
+			'player',
+			array(
+				'episode'  => self::EPISODE,
+				'snapshot' => array(
+					'title'     => 'Bread --> butter & <jam>',
+					'listenUrl' => self::LISTEN,
+					'audioUrl'  => self::AUDIO,
+				),
+			)
+		);
+		$this->assertStringNotContainsString( '--> butter', $content );
+
+		$this->assertSame( array( self::GLUED ), Link_Checks::own( $content ) );
+	}
+
+	/**
+	 * Saved copies in which WordPress writes a backslash: an ampersand or two hyphens in an
+	 * address (as the editor saves them), and every slash escaped (as PHP writes JSON).
+	 *
+	 * @return array<string,array{string}>
+	 */
+	public function escaped_forms(): array {
+		$attrs = static function ( string $listen, string $audio ): array {
+			return array(
+				'episode'  => self::EPISODE,
+				'snapshot' => array(
+					'title'     => 'Sourdough',
+					'listenUrl' => $listen,
+					'audioUrl'  => $audio,
+				),
+			);
+		};
+		return array(
+			'an ampersand in the audio address' => array( self::block( 'player', $attrs( self::LISTEN, self::AUDIO . '?a=1&b=2' ) ) ),
+			'two hyphens in the listen address' => array( self::block( 'player', $attrs( 'https://the-long-table.example.test/e/sour--dough', self::AUDIO ) ) ),
+			'every slash escaped'               => array( '<!-- wp:showfm/player ' . json_encode( $attrs( self::LISTEN, self::AUDIO ) ) . ' /-->' ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- PHP's own form, escaped slashes and all, is the point.
+		);
+	}
+
+	/**
+	 * WordPress read the backslashes as part of the address and stored the address without
+	 * them. That entry is removed too: at the post's next save, and by the scheduled run.
+	 *
+	 * @dataProvider escaped_forms
+	 *
+	 * @param string $content Content.
+	 */
+	public function test_an_entry_stored_without_the_comments_backslashes_is_removed( string $content ): void {
+		// Saved by someone who may write any markup, so that the comment is kept as written.
+		$editor = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		grant_super_admin( $editor );
+		wp_set_current_user( $editor );
+		$saved = $this->publish_as_before( $content );
+		$this->assertSame( $content, get_post( $saved )->post_content );
+		$other = $this->publish_as_before( $content );
+		foreach ( array( $saved, $other ) as $id ) {
+			$stored = get_post_meta( $id, 'enclosure', false );
+			$this->assertCount( 1, $stored );
+			$this->assertStringContainsString( '"', explode( "\n", $stored[0] )[0] );
+			$this->assertStringNotContainsString( '\\', $stored[0] );
+		}
+		$theirs = "https://podcast.example.test/audio/one.mp3\n1234\naudio/mpeg\n";
+		add_post_meta( $saved, 'enclosure', wp_slash( $theirs ) );
+
+		wp_update_post(
+			array(
+				'ID'         => $saved,
+				'post_title' => 'A post, saved again',
+			)
+		);
+		$this->assertSame( array( $theirs ), get_post_meta( $saved, 'enclosure', false ) );
+
+		delete_option( Link_Checks::CLEANUP_OPTION );
+		$this->assertSame( 1, Link_Checks::run() );
+		$this->assertSame( array(), get_post_meta( $other, 'enclosure', false ) );
+
+		// WordPress's own check after that save asks nothing and stores nothing again.
+		$this->checks();
+		$this->assertSame( array(), $this->asked );
+		$this->assertSame( array(), preg_grep( '/"/', get_post_meta( $saved, 'enclosure', false ) ) );
+	}
+
+	/**
+	 * An entry is removed by its own row. One beside it that differs only in letter case,
+	 * which the database's comparison takes for the same, is not the stored one and stays.
+	 */
+	public function test_cleaning_a_post_leaves_an_entry_that_differs_in_letter_case(): void {
+		$id       = $this->post_published_before();
+		$capitals = strtoupper( self::GLUED ) . "\n0\naudio/mpeg\n";
+		add_post_meta( $id, 'enclosure', wp_slash( $capitals ) );
+
+		$this->assertSame( 1, Link_Checks::clean( $id ) );
+
+		$this->assertSame( array( $capitals ), get_post_meta( $id, 'enclosure', false ) );
+	}
+
+	/**
+	 * Two of the same stored entry on one post are both removed, each by its own row.
+	 */
+	public function test_cleaning_a_post_removes_the_stored_entry_as_often_as_it_is_there(): void {
+		$id = $this->post_published_before();
+		add_post_meta( $id, 'enclosure', wp_slash( self::stored() ) );
+
+		$this->assertSame( 2, Link_Checks::clean( $id ) );
+
+		$this->assertSame( array(), get_post_meta( $id, 'enclosure', false ) );
+	}
+
+	/**
 	 * Saved content is never changed by any of this.
 	 */
 	public function test_saved_content_is_left_as_it_was(): void {
