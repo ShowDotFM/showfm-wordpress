@@ -9,7 +9,7 @@ import {
 	Spinner,
 	TextControl,
 } from '@wordpress/components';
-import { useState } from '@wordpress/element';
+import { useId, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { chevronRight } from '@wordpress/icons';
 import { parseShowAddress } from '../address';
@@ -92,6 +92,14 @@ export default function ShowPlaceholder( {
 	const [ address, setAddress ] = useState( '' );
 	const [ problem, setProblem ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
+	// A refused address: the field is marked as wrong and tied to the sentence that says
+	// why, and takes focus, until the address is typed again.
+	const field = useRef();
+	const problemId = useId();
+	const refuse = ( message ) => {
+		setProblem( message );
+		field.current?.focus();
+	};
 	const shows = useEditorData( 'shows', {}, mode === 'list' );
 	const list = shows.data?.shows || [];
 	const listState = shows.data?.state;
@@ -106,7 +114,7 @@ export default function ShowPlaceholder( {
 		event.preventDefault();
 		const ref = parseShowAddress( address );
 		if ( ! ref ) {
-			setProblem(
+			refuse(
 				__(
 					'Enter a show address, such as the-long-table.show.fm, or its slug.',
 					'showfm'
@@ -121,7 +129,7 @@ export default function ShowPlaceholder( {
 			if ( answer.state === 'ok' && answer.show ) {
 				onSelect( answer.show );
 			} else {
-				setProblem( stateCopy( answer.state, answer )?.message );
+				refuse( stateCopy( answer.state, answer )?.message );
 			}
 		} );
 	};
@@ -236,8 +244,14 @@ export default function ShowPlaceholder( {
 					__next40pxDefaultSize
 					label={ __( 'Show address or slug', 'showfm' ) }
 					placeholder="the-long-table.show.fm"
+					ref={ field }
 					value={ address }
-					onChange={ setAddress }
+					onChange={ ( value ) => {
+						setAddress( value );
+						setProblem( null );
+					} }
+					aria-invalid={ problem ? true : undefined }
+					aria-describedby={ problem ? problemId : undefined }
 				/>
 				<Button
 					__next40pxDefaultSize
@@ -250,7 +264,7 @@ export default function ShowPlaceholder( {
 				</Button>
 			</form>
 			{ problem && (
-				<p className="showfm-problem" role="alert">
+				<p className="showfm-problem" role="alert" id={ problemId }>
 					{ problem }
 				</p>
 			) }

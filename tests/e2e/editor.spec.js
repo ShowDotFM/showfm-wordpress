@@ -458,8 +458,8 @@ test.describe( 'show.fm blocks by keyboard: a button that swaps the block’s co
 		await canvas
 			.getByLabel( 'Show address or slug' )
 			.fill( 'the-long-table.show.fm' );
-		await canvas.getByLabel( 'Show address or slug' ).press( 'Enter' );
-		await expectFocus( editor, page, SEARCH, 'Continue' );
+		await press( page, canvas.getByRole( 'button', { name: 'Continue' } ) );
+		await expectFocus( editor, page, SEARCH, '"Continue"' );
 
 		// Use this episode: the picker goes and the player comes.
 		await canvas.getByRole( 'radio', { name: /Sourdough/ } ).check();
@@ -702,6 +702,20 @@ test.describe( 'show.fm blocks by keyboard: a button that swaps the block’s co
 		await expect( check ).toBeVisible();
 		await press( page, check );
 		await expectFocus( editor, page, ADDRESS, '"Check the address"' );
+
+		// An address that is refused: "Continue" is off while show.fm is asked, so focus goes
+		// to the field, which is marked as wrong and tied to the sentence that says why.
+		const field = editor.canvas.getByLabel( 'Show address or slug' );
+		await field.fill( 'nobody-here' );
+		await press(
+			page,
+			editor.canvas.getByRole( 'button', { name: 'Continue' } )
+		);
+		await expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+		await expectFocus( editor, page, ADDRESS, 'a refused address' );
+		await expect( field ).toHaveAccessibleDescription(
+			'We couldn’t find that show or episode.'
+		);
 	} );
 } );
 

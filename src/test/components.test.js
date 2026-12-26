@@ -167,6 +167,75 @@ describe( 'ShowPlaceholder', () => {
 	} );
 } );
 
+describe( 'ShowPlaceholder: an address that is refused', () => {
+	it( 'marks the field as wrong, ties the sentence to it and puts focus in it', async () => {
+		settings( { connected: false, connectUrl: '/wp-admin/admin.php' } );
+		render(
+			<ShowPlaceholder
+				label="show.fm Player"
+				instructions="Add a show."
+				onSelect={ vi.fn() }
+			/>
+		);
+		const field = screen.getByLabelText( 'Show address or slug' );
+		expect( field ).not.toHaveAttribute( 'aria-invalid' );
+		expect( field ).not.toHaveAttribute( 'aria-describedby' );
+
+		fireEvent.change( field, { target: { value: 'not an address!' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+
+		const sentence = await screen.findByRole( 'alert' );
+		expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+		expect( field ).toHaveAttribute( 'aria-describedby', sentence.id );
+		expect( sentence.id ).not.toBe( '' );
+		expect( field ).toHaveAccessibleDescription(
+			'Enter a show address, such as the-long-table.show.fm, or its slug.'
+		);
+		expect( field ).toHaveFocus();
+	} );
+
+	it( 'does the same for a show that show.fm does not find', async () => {
+		settings( { connected: false, connectUrl: '/wp-admin/admin.php' } );
+		request.mockResolvedValue( { state: 'not_found' } );
+		render(
+			<ShowPlaceholder
+				label="show.fm Player"
+				instructions="Add a show."
+				onSelect={ vi.fn() }
+			/>
+		);
+		const field = screen.getByLabelText( 'Show address or slug' );
+		fireEvent.change( field, { target: { value: 'nobody' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+
+		const sentence = await screen.findByRole( 'alert' );
+		expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+		expect( field ).toHaveAttribute( 'aria-describedby', sentence.id );
+		await waitFor( () => expect( field ).toHaveFocus() );
+	} );
+
+	it( 'clears the mark and the sentence as soon as the address is typed again', async () => {
+		settings( { connected: false, connectUrl: '/wp-admin/admin.php' } );
+		render(
+			<ShowPlaceholder
+				label="show.fm Player"
+				instructions="Add a show."
+				onSelect={ vi.fn() }
+			/>
+		);
+		const field = screen.getByLabelText( 'Show address or slug' );
+		fireEvent.change( field, { target: { value: 'not an address!' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+		await screen.findByRole( 'alert' );
+
+		fireEvent.change( field, { target: { value: 'the-long-table' } } );
+
+		expect( field ).not.toHaveAttribute( 'aria-invalid' );
+		expect( field ).not.toHaveAttribute( 'aria-describedby' );
+		expect( screen.queryByRole( 'alert' ) ).toBeNull();
+	} );
+} );
+
 describe( 'ShowPlaceholder errors and permissions', () => {
 	it( 'keeps the show list with Try again when show.fm cannot be reached', async () => {
 		settings( { connected: true, privateData: true } );

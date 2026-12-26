@@ -16,7 +16,8 @@ import {
 	ToolbarButton,
 	ToolbarGroup,
 } from '@wordpress/components';
-import { useState } from '@wordpress/element';
+import { speak } from '@wordpress/a11y';
+import { useId, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { bookingLinkAddress } from '../booking-link';
 import { AccentControl, Segmented } from '../components/controls';
@@ -106,6 +107,10 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 	// A stored address that is not one (typed into the code editor, or saved for another
 	// show.fm environment) is shown as wrong from the start.
 	const [ refused, setRefused ] = useState( !! attributes.link && ! saved );
+	// A refused address: the field is marked as wrong and tied to the sentence that says
+	// why, and takes focus, until the address is typed again.
+	const field = useRef();
+	const refusalId = useId();
 
 	if ( ! bookingHost ) {
 		return (
@@ -132,9 +137,11 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 		const address = bookingLinkAddress( draft, bookingHost );
 		if ( ! address ) {
 			setRefused( true );
+			field.current?.focus();
 			return;
 		}
 		swapped();
+		speak( __( 'Booking link saved.', 'showfm' ), 'polite' );
 		setRefused( false );
 		setEditing( false );
 		setDraft( address );
@@ -163,6 +170,9 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 						} }
 					>
 						<TextControl
+							ref={ field }
+							aria-invalid={ refused ? true : undefined }
+							aria-describedby={ refused ? refusalId : undefined }
 							__nextHasNoMarginBottom
 							__next40pxDefaultSize
 							type="url"
@@ -176,14 +186,16 @@ export default function BookingEdit( { attributes, setAttributes } ) {
 						/>
 						{ refused && (
 							<Notice status="error" isDismissible={ false }>
-								{ sprintf(
-									/* translators: %s: an example booking link address, such as https://book.show.fm/your-show/your-link. */
-									__(
-										'That isn’t a booking link’s address. It looks like %s.',
-										'showfm'
-									),
-									exampleAddress( bookingHost )
-								) }
+								<span id={ refusalId }>
+									{ sprintf(
+										/* translators: %s: an example booking link address, such as https://book.show.fm/your-show/your-link. */
+										__(
+											'That isn’t a booking link’s address. It looks like %s.',
+											'showfm'
+										),
+										exampleAddress( bookingHost )
+									) }
+								</span>
 							</Notice>
 						) }
 						<div className="showfm-booking-form__actions">

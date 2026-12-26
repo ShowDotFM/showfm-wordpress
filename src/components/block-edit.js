@@ -8,8 +8,9 @@ import {
 	useBlockProps,
 } from '@wordpress/block-editor';
 import { ToolbarButton, ToolbarGroup } from '@wordpress/components';
+import { speak } from '@wordpress/a11y';
 import { useRef, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 import { request } from '../api';
 import { useSwapFocus } from '../focus';
@@ -109,6 +110,10 @@ export default function ShowfmBlockEdit( {
 		!! showRef && ( picking || ! configured )
 	);
 
+	// The pressed button goes away with its controls: say once what the press did.
+	const said = ( sentence, title ) =>
+		speak( sprintf( sentence, title || '' ), 'polite' );
+
 	const chooseShow = ( show ) => {
 		swapped();
 		setChangingShow( false );
@@ -117,8 +122,18 @@ export default function ShowfmBlockEdit( {
 			next.episode = undefined;
 			next.snapshot = {};
 			setPicking( true );
+			said(
+				/* translators: %s: the title of a show. */
+				__( 'Show set to %s. Choose an episode next.', 'showfm' ),
+				show.title
+			);
 		} else {
 			next.snapshot = showSnapshot( show );
+			said(
+				/* translators: %s: the title of a show. */
+				__( 'Show set to %s.', 'showfm' ),
+				show.title
+			);
 		}
 		setAttributes( next );
 	};
@@ -128,6 +143,11 @@ export default function ShowfmBlockEdit( {
 		setPicking( false );
 		chosen.current = choice === LATEST ? LATEST : choice.id;
 		if ( choice === LATEST ) {
+			said(
+				/* translators: %s: the title of a show. */
+				__( 'Set to the latest episode of %s.', 'showfm' ),
+				show.title
+			);
 			setAttributes( {
 				episode: undefined,
 				podcast: show.id,
@@ -135,6 +155,11 @@ export default function ShowfmBlockEdit( {
 			} );
 			return;
 		}
+		said(
+			/* translators: %s: the title of an episode. */
+			__( 'Episode set to %s.', 'showfm' ),
+			choice.title
+		);
 		setAttributes( {
 			episode: choice.id,
 			podcast: show.id,

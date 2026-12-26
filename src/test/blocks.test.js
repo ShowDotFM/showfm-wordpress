@@ -697,6 +697,48 @@ describe( 'keyboard focus after a press that swaps the controls', () => {
 		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
 	} );
 
+	it( 'says once, politely, what each press did', async () => {
+		answer( ANSWERS );
+		const { unmount } = render( <Harness /> );
+		const said = () => document.getElementById( 'a11y-speak-polite' );
+
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		expect( said() ).toHaveTextContent(
+			'Show set to The Long Table. Choose an episode next.'
+		);
+
+		fireEvent.click(
+			await screen.findByRole( 'radio', { name: /Sourdough/ } )
+		);
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Use this episode' } )
+		);
+		expect( said() ).toHaveTextContent( 'Episode set to Sourdough.' );
+		unmount();
+
+		// A block that takes a show and no episode.
+		render( <Harness needsEpisode={ false } /> );
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		expect( said() ).toHaveTextContent( 'Show set to The Long Table.' );
+		expect( said() ).not.toHaveTextContent( 'Choose an episode' );
+	} );
+
+	it( 'says so for the latest episode', async () => {
+		answer( ANSWERS );
+		render( <Harness /> );
+
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		fireEvent.click(
+			await screen.findByRole( 'radio', { name: /Latest episode/ } )
+		);
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Use this episode' } )
+		);
+		expect(
+			document.getElementById( 'a11y-speak-polite' )
+		).toHaveTextContent( 'Set to the latest episode of The Long Table.' );
+	} );
+
 	it( 'takes no focus for a block that was only added', async () => {
 		answer( ANSWERS );
 		render( <Harness /> );

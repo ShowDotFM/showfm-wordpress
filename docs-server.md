@@ -274,6 +274,15 @@ In click mode a Transcript block renders nothing when the cached public episode 
 transcript. A Transcript block with its own height sets `--showfm-height` to the height plus
 57px (the search row and border), which the package's facade and fallback reserve.
 
+The fallback of a Player (standard and compact) and of a Play button is the episode's link
+and an `<audio controls preload="none">`. `Fallback` writes it as the package does, and
+`Embed` then names the audio player after its episode: `aria-label` with the title, escaped,
+or no name when there is no title. A page with several then reads as several named players.
+In `assets/blocks.css` the audio player is never wider than its place. That also holds once
+the element is defined and still shows the fallback: the Play button's own code is a
+separate file (`chunks/play-*.js`), and until it has loaded, or when it can't be, the
+fallback stays.
+
 ## What the Player reads in the browser
 
 Three optional parts of an episode's details change the Player in the browser only. The

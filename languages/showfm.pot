@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-25T20:56:36+00:00\n"
+"POT-Creation-Date: 2026-12-26T11:49:00+00:00\n"
 "Project-Id-Version: show.fm Podcast Player 1.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/ShowDotFM/showfm-wordpress/issues\n"
 "X-Domain: showfm\n"
@@ -36,7 +36,7 @@ msgstr ""
 #: includes/class-admin.php:89
 #: includes/class-admin.php:217
 #: build/admin.js:58
-#: build/index.js:20
+#: build/index.js:24
 msgid "show.fm"
 msgstr ""
 
@@ -139,7 +139,8 @@ msgstr ""
 
 #: includes/class-booking-endpoint.php:106
 #: build/admin.js:3
-#: build/index.js:21
+#: build/index.js:24
+#: build/index.js:25
 msgid "Booking forms aren’t available in the show.fm environment this site uses."
 msgstr ""
 
@@ -1332,7 +1333,7 @@ msgstr ""
 #: build/admin.js:3
 #: build/admin.js:42
 #: build/index.js:13
-#: build/index.js:21
+#: build/index.js:25
 msgid "Cancel"
 msgstr ""
 
@@ -1920,7 +1921,7 @@ msgid "Resume swapping"
 msgstr ""
 
 #: build/admin.js:35
-#: build/index.js:20
+#: build/index.js:24
 msgid "Choose an episode"
 msgstr ""
 
@@ -2230,7 +2231,7 @@ msgstr ""
 
 #: build/admin.js:57
 #: build/index.js:13
-#: build/index.js:16
+#: build/index.js:20
 msgid "Episode"
 msgstr ""
 
@@ -2361,12 +2362,12 @@ msgid "The show’s colour is used until you choose one. These are your theme’
 msgstr ""
 
 #: build/index.js:1
-#: build/index.js:16
+#: build/index.js:20
 msgid "Appearance"
 msgstr ""
 
 #: build/index.js:1
-#: build/index.js:16
+#: build/index.js:20
 msgid "Theme"
 msgstr ""
 
@@ -2379,12 +2380,12 @@ msgid "Follow visitor"
 msgstr ""
 
 #: build/index.js:1
-#: build/index.js:16
+#: build/index.js:20
 msgid "Light"
 msgstr ""
 
 #: build/index.js:1
-#: build/index.js:16
+#: build/index.js:20
 msgid "Dark"
 msgstr ""
 
@@ -2451,7 +2452,7 @@ msgid "Archived in show.fm."
 msgstr ""
 
 #: build/index.js:9
-#: build/index.js:19
+#: build/index.js:23
 msgid "Paused because of the show’s plan."
 msgstr ""
 
@@ -2566,7 +2567,7 @@ msgid "Couldn’t reach show.fm to list this show’s episodes."
 msgstr ""
 
 #: build/index.js:12
-#: build/index.js:16
+#: build/index.js:20
 msgid "Latest episode"
 msgstr ""
 
@@ -2579,18 +2580,18 @@ msgid "Search episodes"
 msgstr ""
 
 #: build/index.js:12
-#: build/index.js:15
+#: build/index.js:19
 msgid "Season"
 msgstr ""
 
 #: build/index.js:12
-#: build/index.js:15
+#: build/index.js:19
 msgid "All seasons"
 msgstr ""
 
 #. translators: %d: season number.
 #: build/index.js:13
-#: build/index.js:16
+#: build/index.js:20
 #, js-format
 msgid "Season %d"
 msgstr ""
@@ -2629,377 +2630,404 @@ msgstr ""
 msgid "Heading %s"
 msgstr ""
 
-#: build/index.js:15
+#. translators: %s: the title of a show.
+#: build/index.js:16
+#, js-format
+msgid "Show set to %s. Choose an episode next."
+msgstr ""
+
+#. translators: %s: the title of a show.
+#: build/index.js:17
+#, js-format
+msgid "Show set to %s."
+msgstr ""
+
+#: build/index.js:17
 msgid "Loading episode…"
 msgstr ""
 
-#: build/index.js:15
+#: build/index.js:17
 msgid "Loading show…"
 msgstr ""
 
-#: build/index.js:15
-#: build/index.js:16
+#. translators: %s: the title of a show.
+#: build/index.js:18
+#, js-format
+msgid "Set to the latest episode of %s."
+msgstr ""
+
+#. translators: %s: the title of an episode.
+#: build/index.js:19
+#, js-format
+msgid "Episode set to %s."
+msgstr ""
+
+#: build/index.js:19
+#: build/index.js:20
 msgid "Change episode"
 msgstr ""
 
-#: build/index.js:15
+#: build/index.js:19
 msgid "Change show"
 msgstr ""
 
-#: build/index.js:15
+#: build/index.js:19
 msgid "Show"
 msgstr ""
 
-#: build/index.js:15
+#: build/index.js:19
 msgid "Episodes"
 msgstr ""
 
-#: build/index.js:15
+#: build/index.js:19
 msgid "Number of episodes"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Hide trailers"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Hide bonus episodes"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Style"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Card"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Minimal"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Layout"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Auto uses a grid when the block is wide and most episodes have their own artwork."
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Auto"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "List"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Grid"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Show descriptions"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Mini-player"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Keeps playing in a bar at the bottom of the page while visitors scroll."
 msgstr ""
 
-#: build/index.js:16
 #: build/index.js:20
+#: build/index.js:24
 msgid "Size"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Standard"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Compact"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Auto follows the visitor’s light or dark setting."
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Waveform"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Features"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Transcript"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Adds a Transcript button. It opens under the player."
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "When a visitor scrolls past the player while it plays, a bar at the bottom of the page keeps it playing."
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Show the title as a heading"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Choose the level in the toolbar."
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Variant"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Icon"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Label"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Text link"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Small"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Large"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Playback"
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "On by default. After the first press, visitors get seek, speed and time left."
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Visitors can only play and pause."
 msgstr ""
 
-#: build/index.js:16
+#: build/index.js:20
 msgid "Episode list"
 msgstr ""
 
-#: build/index.js:16
 #: build/index.js:20
+#: build/index.js:24
 msgid "Player"
 msgstr ""
 
 #. translators: 1: block kind, such as Player. 2: its number on the page.
-#: build/index.js:17
+#: build/index.js:21
 #, js-format
 msgid "%1$s %2$d"
 msgstr ""
 
 #. translators: %s: time, such as 09:00.
-#: build/index.js:18
+#: build/index.js:22
 #, js-format
 msgid "today at %s"
 msgstr ""
 
 #. translators: 1: date. 2: time.
-#: build/index.js:19
+#: build/index.js:23
 #, js-format
 msgid "on %1$s at %2$s"
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "The episode was deleted on show.fm."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "This post isn’t synced any more. Choose another episode to connect it again."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "The episode was unpublished on show.fm."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "This post went back to draft. It will publish again if the episode does."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "show.fm stopped posting this episode to this site."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "This post went back to draft."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "show.fm updates this post again when the plan allows it."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "No longer synced from show.fm."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "This site no longer has access to the show."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "This post was moved to the bin here, so show.fm stopped updating it."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "Edited here, so show.fm now only updates the date and status."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "Changes on show.fm to the title, description or artwork no longer reach this post."
 msgstr ""
 
-#: build/index.js:19
+#: build/index.js:23
 msgid "In sync with show.fm"
 msgstr ""
 
 #. translators: %s: when, such as "today at 09:00".
-#: build/index.js:20
+#: build/index.js:24
 #, js-format
 msgid "Updated from show.fm %s."
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Episode for this post"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Heading and Paragraph blocks connected to the episode title or description show this episode."
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Open in show.fm"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "show.fm Player"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Add a public show from show.fm. You’ll choose the episode next."
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "show.fm Episode list"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Add a public show from show.fm."
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "show.fm Play button"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Follows"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Highlights along with this player. You can pick any Player block on the page."
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "This episode only"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Whatever plays on the page"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Height"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "In pixels."
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "show.fm Transcript"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Choose the player this transcript follows."
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Show one episode’s transcript instead"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Change player"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "The player this transcript followed is no longer on the page."
 msgstr ""
 
-#: build/index.js:20
-#: build/index.js:21
+#: build/index.js:24
 msgid "show.fm Booking form"
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
 msgid "Paste the address of a booking link from show.fm. Guests pick a time and send their request on this page."
 msgstr ""
 
-#: build/index.js:20
+#: build/index.js:24
+msgid "Booking link saved."
+msgstr ""
+
+#: build/index.js:24
 msgid "Booking link address"
 msgstr ""
 
 #. translators: %s: an example booking link address, such as https://book.show.fm/your-show/your-link.
-#: build/index.js:21
+#: build/index.js:25
 #, js-format
 msgid "That isn’t a booking link’s address. It looks like %s."
 msgstr ""
 
-#: build/index.js:21
+#: build/index.js:25
 msgid "Add booking form"
 msgstr ""
 
-#: build/index.js:21
+#: build/index.js:25
 msgid "Change booking link"
 msgstr ""
 
-#: build/index.js:21
+#: build/index.js:25
 msgid "Booking link"
 msgstr ""
 
-#: build/index.js:21
+#: build/index.js:25
 msgid "“Load players only after a visitor clicks” is on for this site. Visitors see a link to the booking page until your consent tool loads show.fm content."
 msgstr ""
 
-#: build/index.js:21
+#: build/index.js:25
 msgid "Thank-you message"
 msgstr ""
 
-#: build/index.js:21
+#: build/index.js:25
 msgid "A guest who arrives from a booking link that sends them to this page is thanked by first name, with the time they asked for. Anyone else sees “Thanks. Your request has been sent.”"
 msgstr ""
 
-#: build/index.js:21
+#: build/index.js:25
 msgid "“Load players only after a visitor clicks” is on for this site. Visitors see “Thanks. Your request has been sent.” until your consent tool loads show.fm content."
 msgstr ""
 
-#: build/index.js:21
+#: build/index.js:25
 msgid "show.fm Booking thank-you"
 msgstr ""
 

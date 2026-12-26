@@ -566,7 +566,41 @@ test.describe( 'show.fm booking blocks', () => {
 		await expect(
 			editor.canvas.locator( `showfm-booking[link="${ LINK }"]` )
 		).toHaveCount( 1 );
-		await expect( block ).toBeFocused();
+		await expect.soft( block ).toBeFocused();
+
+		// "Add booking form", the button itself.
+		await editor.showBlockToolbar();
+		await page
+			.getByRole( 'toolbar', { name: 'Block tools' } )
+			.getByRole( 'button', { name: 'Change booking link' } )
+			.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( field ).toBeFocused();
+		const add = editor.canvas.getByRole( 'button', {
+			name: 'Add booking form',
+		} );
+		await add.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect(
+			editor.canvas.locator( `showfm-booking[link="${ LINK }"]` )
+		).toHaveCount( 1 );
+		await expect.soft( block ).toBeFocused();
+
+		// An address that is refused: focus goes to the field, which is marked as wrong.
+		await editor.showBlockToolbar();
+		await page
+			.getByRole( 'toolbar', { name: 'Block tools' } )
+			.getByRole( 'button', { name: 'Change booking link' } )
+			.focus();
+		await page.keyboard.press( 'Enter' );
+		await field.fill( 'https://example.com/not/a-link' );
+		await add.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( field ).toBeFocused();
+		await expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+		await expect( field ).toHaveAccessibleDescription(
+			/That isn’t a booking link’s address/
+		);
 	} );
 
 	test( 'Booking thank-you: the editor lets a page hold one, and a page may hold several forms', async ( {
