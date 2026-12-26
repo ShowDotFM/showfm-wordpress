@@ -1,4 +1,5 @@
 /** Server output remains useful with JavaScript disabled. */
+const { randomUUID } = require( 'crypto' );
 const { test, expect } = require( '@wordpress/e2e-test-utils-playwright' );
 
 const episode = '11111111-2222-4333-8444-555555555555';
@@ -53,6 +54,103 @@ test( 'each server block exposes its element and fallback without JavaScript', a
 		await expect(
 			page.locator( 'script[src*="assets/showfm-embed/v1.js"]' )
 		).toHaveCount( 1 );
+	} finally {
+		await context.close();
+		await requestUtils.rest( {
+			method: 'DELETE',
+			path: `/wp/v2/pages/${ post.id }`,
+			params: { force: true },
+		} );
+	}
+} );
+
+/**
+ * The Play button's own code is a separate file. While that file is loading, and when it
+ * can't be loaded, the element is already defined and still shows the server's fallback. In
+ * a narrow window the audio player must not be wider than the page. Each audio player is
+ * named after its episode.
+ */
+test( 'a fallback that is still shown fits a window 320 wide, and its audio player has the episode’s name', async ( {
+	browser,
+	requestUtils,
+} ) => {
+	await requestUtils.rest( {
+		method: 'PUT',
+		path: '/wp/v2/plugins/showfm/showfm',
+		data: { status: 'active' },
+	} );
+	const types = [ 'player', 'play' ];
+	// An episode of this run alone: the site has no answer about it yet, so the server
+	// prints the copy saved with the block.
+	const own = { episode: randomUUID(), podcast: randomUUID() };
+	const post = await requestUtils.rest( {
+		method: 'POST',
+		path: '/wp/v2/pages',
+		data: {
+			title: 'Fallback at 320',
+			status: 'publish',
+			content: types
+				.map(
+					( type ) =>
+						`<!-- wp:showfm/${ type } ${ JSON.stringify( {
+							...own,
+							snapshot: {
+								title: `Fallback "${ type }"`,
+								listenUrl: 'https://test.show.fm/e/one',
+								audioUrl: 'https://m.cdn.media/one.mp3',
+							},
+						} ) } /-->`
+				)
+				.join( '\n' ),
+		},
+	} );
+	const context = await browser.newContext( {
+		viewport: { width: 320, height: 640 },
+	} );
+	try {
+		const page = await context.newPage();
+		// Nothing leaves the machine: every other host is answered here.
+		await context.route(
+			( url ) => ! [ 'localhost', '127.0.0.1' ].includes( url.hostname ),
+			( route ) =>
+				route.fulfill( {
+					status: 404,
+					headers: { 'access-control-allow-origin': '*' },
+					body: '',
+				} )
+		);
+		// The Play button's own code does not arrive.
+		await context.route(
+			/\/assets\/showfm-embed\/chunks\/play-/,
+			( route ) => route.abort()
+		);
+		const html = await ( await page.goto( post.link ) ).text();
+
+		// The server names each audio player.
+		for ( const type of types ) {
+			expect( html ).toContain(
+				`<audio controls aria-label="Fallback &quot;${ type }&quot;" preload="none" src="https://m.cdn.media/one.mp3"></audio>`
+			);
+		}
+
+		// The Play button's element is defined and still shows the fallback.
+		await page.waitForFunction( () =>
+			window.customElements.get( 'showfm-play' )
+		);
+		const audio = page.locator( 'showfm-play audio' );
+		await expect( audio ).toBeVisible();
+		await expect( audio ).toHaveAttribute(
+			'aria-label',
+			'Fallback "play"'
+		);
+		const sizes = await audio.evaluate( ( element ) => ( {
+			right: Math.ceil( element.getBoundingClientRect().right ),
+			page: element.ownerDocument.documentElement.scrollWidth,
+			window: element.ownerDocument.documentElement.clientWidth,
+		} ) );
+		expect( sizes.window ).toBe( 320 );
+		expect( sizes.right ).toBeLessThanOrEqual( 320 );
+		expect( sizes.page ).toBeLessThanOrEqual( 320 );
 	} finally {
 		await context.close();
 		await requestUtils.rest( {

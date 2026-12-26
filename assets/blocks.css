@@ -17,3 +17,9 @@ showfm-play:not( :defined ) audio {
 	max-width: 100%;
 	margin-top: 0.5em;
 }
+
+/* An element that is defined still shows the fallback until its own code has loaded. */
+showfm-player audio,
+showfm-play audio {
+	max-width: 100%;
+}
