@@ -103,6 +103,38 @@ describe( 'Booking tab', () => {
 		);
 	} );
 
+	it( 'puts focus back on the report switch once its request has ended', async () => {
+		apiFetch.mockResolvedValueOnce( WITH_PAGE );
+		render( <BookingTab /> );
+		const report = await screen.findByRole( 'checkbox', { name: REPORT } );
+		let finish;
+		apiFetch.mockReturnValueOnce(
+			new Promise( ( resolve ) => {
+				finish = resolve;
+			} )
+		);
+		await userEvent.click( report );
+
+		// The switch is off while its request runs. A browser takes focus from a control
+		// that is switched off; this test does it by hand, as the test page does not.
+		expect( report ).toBeDisabled();
+		const elsewhere = document.createElement( 'button' );
+		document.body.append( elsewhere );
+		elsewhere.focus();
+		elsewhere.remove();
+		expect( report ).not.toHaveFocus();
+
+		finish( { ...WITH_PAGE, report: true } );
+		await waitFor( () =>
+			expect(
+				screen.getByRole( 'checkbox', { name: REPORT } )
+			).toHaveFocus()
+		);
+		expect(
+			screen.getByRole( 'checkbox', { name: REPORT } )
+		).toBeChecked();
+	} );
+
 	it( 'puts focus back on the button when the page couldn’t be made', async () => {
 		apiFetch.mockResolvedValueOnce( EMPTY );
 		render( <BookingTab /> );

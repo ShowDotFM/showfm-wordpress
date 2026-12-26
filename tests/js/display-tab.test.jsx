@@ -86,6 +86,37 @@ describe( 'Display tab', () => {
 		).toBeInTheDocument();
 	} );
 
+	it( 'keeps "Save changes" a place focus can be while it saves, and takes no second press', async () => {
+		apiFetch.mockResolvedValueOnce( DEFAULTS );
+		render( <DisplayTab /> );
+		await screen.findByRole( 'checkbox', {
+			name: 'Show “Powered by show.fm”',
+		} );
+		let finish;
+		apiFetch.mockReturnValueOnce(
+			new Promise( ( resolve ) => {
+				finish = resolve;
+			} )
+		);
+		const save = screen.getByRole( 'button', { name: 'Save changes' } );
+		await userEvent.click( save );
+
+		// Off for a press, and still focusable: a browser takes focus from a button that
+		// has the `disabled` attribute.
+		expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( save ).not.toBeDisabled();
+		expect( save ).toHaveFocus();
+		await userEvent.click( save );
+		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
+
+		finish( DEFAULTS );
+		expect(
+			await screen.findByText( 'Settings saved.', { selector: 'p' } )
+		).toBeInTheDocument();
+		expect( save ).not.toHaveAttribute( 'aria-disabled', 'true' );
+		expect( save ).toHaveFocus();
+	} );
+
 	it( 'says when saving fails', async () => {
 		apiFetch.mockResolvedValueOnce( DEFAULTS );
 		render( <DisplayTab /> );

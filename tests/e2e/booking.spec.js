@@ -981,6 +981,8 @@ test.describe( 'show.fm booking blocks', () => {
 					'Saved. show.fm is told the page’s address within a few minutes on most sites, and at the latest with this site’s daily report.'
 				)
 			).toBeVisible();
+			// The switch was off while its request ran: focus is on it again.
+			await expect.soft( report ).toBeFocused();
 			let view = await tab();
 			expect( view.report ).toBe( true );
 			expect( view.connected ).toBe( true );

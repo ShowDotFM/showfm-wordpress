@@ -173,6 +173,7 @@ export default function DisplayTab() {
 						onClick={ save }
 						isBusy={ saving }
 						disabled={ saving || null === values }
+						accessibleWhenDisabled
 						__next40pxDefaultSize
 					>
 						{ __( 'Save changes', 'showfm' ) }

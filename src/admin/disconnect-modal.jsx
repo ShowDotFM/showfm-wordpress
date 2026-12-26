@@ -81,6 +81,7 @@ export default function DisconnectModal( { onCancel, onConfirm, onDone } ) {
 					isDestructive
 					isBusy={ busy }
 					disabled={ busy }
+					accessibleWhenDisabled
 					onClick={ confirm }
 					__next40pxDefaultSize
 				>

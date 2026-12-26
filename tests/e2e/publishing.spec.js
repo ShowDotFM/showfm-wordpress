@@ -206,11 +206,15 @@ test.describe( 'show.fm Publishing tab', () => {
 					response.url().includes( 'admin/publishing' ) ) &&
 				response.request().method() === 'POST'
 		);
-		await page.getByRole( 'button', { name: 'Save changes' } ).click();
+		// Pressed by keyboard: focus is on the button while it saves and after it.
+		const save = page.getByRole( 'button', { name: 'Save changes' } );
+		await save.focus();
+		await page.keyboard.press( 'Enter' );
 		expect( ( await saved ).status() ).toBe( 200 );
 		await expect( page.locator( '.components-snackbar' ) ).toContainText(
 			'Settings saved.'
 		);
+		await expect.soft( save ).toBeFocused();
 
 		await page.reload();
 		await expect(

@@ -81,11 +81,20 @@ export default function BookingTab() {
 	const [ message, setMessage ] = useState( null );
 	// "Create a thank-you page" is replaced by "Edit the page", so focus goes there. When
 	// the page couldn't be made, focus goes back to the button, which was off meanwhile.
+	// The report switch is off while its own request runs, and gets focus back after it.
 	const createButton = useRef();
 	const editLink = useRef();
-	const [ pressed, setPressed ] = useState( 0 );
+	const reportSwitch = useRef();
+	const [ pressed, setPressed ] = useState( { count: 0, control: '' } );
+	const pressedOn = ( control ) => () =>
+		setPressed( ( { count } ) => ( { count: count + 1, control } ) );
 	useEffect( () => {
-		if ( pressed ) {
+		if ( ! pressed.count ) {
+			return;
+		}
+		if ( 'report' === pressed.control ) {
+			reportSwitch.current?.focus();
+		} else {
 			( editLink.current || createButton.current )?.focus();
 		}
 	}, [ pressed ] );
@@ -140,7 +149,7 @@ export default function BookingTab() {
 							'showfm'
 						),
 			__( 'The thank-you page couldn’t be created. Try again.', 'showfm' )
-		).then( () => setPressed( ( count ) => count + 1 ) );
+		).then( pressedOn( 'page' ) );
 
 	const setReport = ( report ) =>
 		send(
@@ -148,7 +157,7 @@ export default function BookingTab() {
 			{ report },
 			( next ) => savedNotice( next ),
 			__( 'The settings couldn’t be saved. Try again.', 'showfm' )
-		);
+		).then( pressedOn( 'report' ) );
 
 	let body = <Spinner />;
 	if ( view && ! view.available ) {
@@ -212,6 +221,7 @@ export default function BookingTab() {
 							'showfm'
 						)
 					}
+					ref={ reportSwitch }
 					checked={ !! view.report }
 					disabled={ busy || ( !! blocker && ! view.report ) }
 					onChange={ setReport }
