@@ -43,19 +43,27 @@ const SHOWFM_E2E_GUARD_PROBE = 'https://showfm-e2e-guard.invalid/probe';
 // host of wordpress.org is on the list.
 const SHOWFM_E2E_GUARD_WORDPRESS_ORG = array( 'api.wordpress.org', 'downloads.wordpress.org', 'planet.wordpress.org', 'wordpress.org' );
 
-/*
- * WordPress looks at every link in a post when the post is published: it asks each address
- * whether it takes pingbacks and whether it is an audio or video file, and tells its update
- * services about the post. A block's saved address is such a link. A test site has no reason
- * to do any of it, so it does not start. The filter below still refuses it if it does.
- */
-remove_action( 'publish_post', '_publish_post_hook', 5 );
+// Option that leaves WordPress's link checks on, for the one test that is about them.
+const SHOWFM_E2E_GUARD_LINK_CHECKS = 'e2e_guard_link_checks';
 
 /*
- * Should those checks ever be queued all the same, they run as soon as the request that
- * queued them ends, and not at WordPress's next cron run: by then a test has often deleted
- * its post, and the checks would find nothing to ask about. The filter below then refuses
- * what they ask and writes it to the list.
+ * WordPress looks at every link in a post when the post is published: it asks each address
+ * whether it takes pingbacks and whether it is an audio or video file. Tests whose posts
+ * hold plain links to made-up hosts have no reason to start that, so it does not start.
+ * The filter below still refuses it if it does.
+ *
+ * One test turns the checks on (`tests/e2e/link-checks.spec.js`): the plugin keeps the
+ * addresses its own blocks and shortcodes save out of them, and that test holds it to it.
+ */
+if ( ! get_option( SHOWFM_E2E_GUARD_LINK_CHECKS ) ) {
+	remove_action( 'publish_post', '_publish_post_hook', 5 );
+}
+
+/*
+ * When the checks are queued, they run as soon as the request that queued them ends, and
+ * not at WordPress's next cron run: by then a test has often deleted its post, and the
+ * checks would find nothing to ask about. The filter below then refuses what they ask and
+ * writes it to the list.
  */
 add_action(
 	'shutdown',
@@ -237,6 +245,23 @@ add_action(
 						return rest_ensure_response( array( 'requests' => array() ) );
 					},
 				),
+			)
+		);
+		// Turns WordPress's link checks on or off for the requests that follow.
+		register_rest_route(
+			'showfm-e2e-guard/v1',
+			'/link-checks',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => $admin,
+				'callback'            => static function ( WP_REST_Request $request ) {
+					if ( $request->get_param( 'on' ) ) {
+						update_option( SHOWFM_E2E_GUARD_LINK_CHECKS, 1, false );
+					} else {
+						delete_option( SHOWFM_E2E_GUARD_LINK_CHECKS );
+					}
+					return rest_ensure_response( array( 'on' => (bool) get_option( SHOWFM_E2E_GUARD_LINK_CHECKS ) ) );
+				},
 			)
 		);
 		// Asks a host that cannot exist, to show the setup that such a request is refused.
