@@ -600,6 +600,210 @@ describe( 'Transcript', () => {
 		expect( container.querySelector( 'showfm-transcript' ) ).toBeNull();
 	} );
 
+	/**
+	 * A Transcript whose attributes are kept, as the editor keeps them.
+	 *
+	 * @param {Object} props
+	 * @param {Object} props.initial Attributes to start with.
+	 */
+	function KeptTranscript( { initial } ) {
+		const [ attributes, setState ] = useState( initial );
+		return (
+			<TranscriptEdit
+				attributes={ attributes }
+				setAttributes={ ( next ) =>
+					setState( ( current ) => ( { ...current, ...next } ) )
+				}
+			/>
+		);
+	}
+
+	const playerSelect = () =>
+		screen.getByRole( 'combobox', { name: 'Player' } );
+
+	it( 'keeps the sidebar’s "Player" select, and focus on it, to and from "This episode only"', async () => {
+		followable.push( {
+			clientId: 'aaaaaaaa-1',
+			name: 'showfm/player',
+			attributes: { id: 'showfm-p1', episode: EPISODE.id },
+		} );
+		answer( {
+			episode: {
+				state: 'ok',
+				episode: { ...EPISODE, transcript: true },
+			},
+		} );
+		const { container } = render(
+			<KeptTranscript
+				initial={ { for: 'showfm-p1', episode: EPISODE.id } }
+			/>
+		);
+		const select = playerSelect();
+		const block = container.firstChild;
+		select.focus();
+
+		fireEvent.change( select, { target: { value: '' } } );
+		await waitFor( () =>
+			expect(
+				screen.getByRole( 'button', { name: 'Change episode' } )
+			).toBeInTheDocument()
+		);
+		expect( playerSelect() ).toBe( select );
+		expect( select ).toHaveValue( '' );
+		expect( select ).toHaveFocus();
+		expect( container.firstChild ).toBe( block );
+
+		fireEvent.change( select, { target: { value: 'aaaaaaaa-1' } } );
+		await waitFor( () =>
+			expect(
+				screen.getByRole( 'button', { name: 'Change player' } )
+			).toBeInTheDocument()
+		);
+		expect( playerSelect() ).toBe( select );
+		expect( select ).toHaveValue( 'aaaaaaaa-1' );
+		expect( select ).toHaveFocus();
+		expect( container.firstChild ).toBe( block );
+	} );
+
+	it( 'keeps the select, and focus on it, when it goes to "Whatever plays on the page"', () => {
+		followable.push( {
+			clientId: 'aaaaaaaa-1',
+			name: 'showfm/player',
+			attributes: {
+				id: 'showfm-p1',
+				podcast: SHOW.id,
+				snapshot: { title: 'The Long Table' },
+			},
+		} );
+		render( <KeptTranscript initial={ { for: 'showfm-p1' } } /> );
+		const select = playerSelect();
+		select.focus();
+
+		fireEvent.change( select, { target: { value: '' } } );
+		// The list of players is back in the block, and the select is still in the sidebar.
+		expect(
+			screen.getByRole( 'button', { name: 'The Long Table' } )
+		).toBeInTheDocument();
+		expect( playerSelect() ).toBe( select );
+		expect( select ).toHaveFocus();
+
+		fireEvent.change( select, { target: { value: 'aaaaaaaa-1' } } );
+		expect( playerSelect() ).toBe( select );
+		expect( select ).toHaveValue( 'aaaaaaaa-1' );
+		expect( select ).toHaveFocus();
+	} );
+
+	it( 'asks show.fm about a followed episode once, not twice', async () => {
+		followable.push( {
+			clientId: 'aaaaaaaa-1',
+			name: 'showfm/player',
+			attributes: { id: 'showfm-p1', episode: EPISODE.id },
+		} );
+		answer( {
+			episode: {
+				state: 'ok',
+				episode: { ...EPISODE, transcript: true },
+			},
+		} );
+		const { container } = render(
+			<KeptTranscript
+				initial={ { for: 'showfm-p1', episode: EPISODE.id } }
+			/>
+		);
+		await waitFor( () =>
+			expect(
+				container.querySelector( 'showfm-transcript' )
+			).not.toBeNull()
+		);
+		expect( request ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( '"Change player" brings the list of players back, with focus on the first and a spoken line', async () => {
+		followable.push(
+			{
+				clientId: 'aaaaaaaa-1',
+				name: 'showfm/player',
+				attributes: {
+					id: 'showfm-p1',
+					episode: EPISODE.id,
+					snapshot: { title: 'Sourdough' },
+				},
+			},
+			{
+				clientId: 'bbbbbbbb-2',
+				name: 'showfm/player',
+				attributes: {
+					id: 'showfm-p2',
+					snapshot: { title: 'The Long Table' },
+				},
+			}
+		);
+		answer( {
+			episode: {
+				state: 'ok',
+				episode: { ...EPISODE, transcript: true },
+			},
+		} );
+		render(
+			<KeptTranscript
+				initial={ { for: 'showfm-p1', episode: EPISODE.id } }
+			/>
+		);
+
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Change player' } )
+		);
+
+		const first = await screen.findByRole( 'button', {
+			name: 'Sourdough',
+		} );
+		expect(
+			screen.getByRole( 'button', { name: 'The Long Table' } )
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'button', { name: 'Change episode' } )
+		).toBeNull();
+		expect( first ).toHaveFocus();
+		expect(
+			document.getElementById( 'a11y-speak-polite' )
+		).toHaveTextContent( 'Choose the player this transcript follows.' );
+		// The select says the same: no player is followed.
+		expect( playerSelect() ).toHaveValue( '' );
+	} );
+
+	it( '"Change player" after the followed player was taken away brings what there is to choose', async () => {
+		const { unmount } = render(
+			<KeptTranscript initial={ { for: 'gone', episode: EPISODE.id } } />
+		);
+		fireEvent.click(
+			screen.getAllByRole( 'button', { name: 'Change player' } )[ 0 ]
+		);
+		// No player on the page: the transcript keeps the episode it has.
+		expect(
+			await screen.findByRole( 'button', { name: 'Change episode' } )
+		).toBeInTheDocument();
+		expect( screen.queryByLabelText( 'Show address or slug' ) ).toBeNull();
+		unmount();
+
+		followable.push( {
+			clientId: 'bbbbbbbb-2',
+			name: 'showfm/player',
+			attributes: {
+				id: 'showfm-p2',
+				snapshot: { title: 'The Long Table' },
+			},
+		} );
+		render(
+			<KeptTranscript initial={ { for: 'gone', episode: EPISODE.id } } />
+		);
+		fireEvent.click(
+			screen.getAllByRole( 'button', { name: 'Change player' } )[ 0 ]
+		);
+		expect(
+			screen.getByRole( 'button', { name: 'The Long Table' } )
+		).toHaveFocus();
+	} );
+
 	it( 'keeps the followed player’s episode', () => {
 		followable.push( {
 			clientId: 'aaaaaaaa-1',

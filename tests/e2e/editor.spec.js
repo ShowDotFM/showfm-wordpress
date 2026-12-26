@@ -637,6 +637,137 @@ test.describe( 'show.fm blocks by keyboard: a button that swaps the block’s co
 		);
 	} );
 
+	test( 'Transcript: the sidebar’s "Player" select keeps focus through every change of its value', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		const SELECT = 'page: select "Player"';
+		// Two Players: one set to an episode, one to the latest episode.
+		await editor.insertBlock( { name: 'showfm/player' } );
+		await chooseByAddress( editor, SOURDOUGH_TITLE );
+		await expect( canvas.locator( 'showfm-player' ) ).toHaveCount( 1 );
+		await editor.insertBlock( { name: 'showfm/player' } );
+		await chooseByAddress( editor, 'Latest episode' );
+		await expect( canvas.locator( 'showfm-player' ) ).toHaveCount( 2 );
+		await editor.insertBlock( { name: 'showfm/transcript' } );
+		const players = canvas.locator(
+			'[data-type="showfm/transcript"] .showfm-show'
+		);
+		await expect( players ).toHaveCount( 2 );
+		await press( page, players.first() );
+		await expect( canvas.locator( 'showfm-transcript' ) ).toHaveCount( 1 );
+
+		const sidebar = await blockSidebar( editor, page );
+		const select = sidebar.getByRole( 'combobox', { name: 'Player' } );
+		const [ , episodePlayer, latestPlayer ] = (
+			await select.locator( 'option' ).allTextContents()
+		).map( ( label ) => label.trim() );
+		// One press of an arrow key in the select changes its value, and focus stays on it.
+		const arrow = async ( key, label ) => {
+			await page.keyboard.press( key );
+			await expect
+				.soft( select.locator( 'option:checked' ) )
+				.toHaveText( label, { timeout: 5000 } );
+			await expectFocus(
+				editor,
+				page,
+				SELECT,
+				`${ key } to "${ label }"`
+			);
+		};
+		await select.focus();
+		await expect( select.locator( 'option:checked' ) ).toHaveText(
+			episodePlayer
+		);
+		await arrow( 'ArrowDown', latestPlayer );
+		await arrow( 'ArrowUp', episodePlayer );
+		await arrow( 'ArrowUp', 'This episode only' );
+		await arrow( 'ArrowDown', episodePlayer );
+	} );
+
+	test( 'Transcript that follows a Player set to one episode: "Change player" brings the players back', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		const toolbar = page.getByRole( 'toolbar', { name: 'Block tools' } );
+		await editor.insertBlock( { name: 'showfm/player' } );
+		await chooseByAddress( editor, SOURDOUGH_TITLE );
+		await expect( canvas.locator( 'showfm-player' ) ).toHaveCount( 1 );
+		await editor.insertBlock( { name: 'showfm/transcript' } );
+		const players = canvas.locator(
+			'[data-type="showfm/transcript"] .showfm-show'
+		);
+		await expect( players ).toHaveCount( 1 );
+		const firstPlayer = `canvas: button "${ (
+			await players.first().textContent()
+		).trim() }"`;
+		await press( page, players.first() );
+		await expect( canvas.locator( 'showfm-transcript' ) ).toHaveCount( 1 );
+
+		// The list of players is back, with focus on the first, and the block says so.
+		await editor.showBlockToolbar();
+		await press(
+			page,
+			toolbar.getByRole( 'button', { name: 'Change player' } )
+		);
+		await expect.soft( players ).toHaveCount( 1 );
+		await expectFocus( editor, page, firstPlayer, '"Change player"' );
+		await expect
+			.soft( page.locator( '#a11y-speak-polite' ) )
+			.toHaveText( 'Choose the player this transcript follows.' );
+		await expect
+			.soft( toolbar.getByRole( 'button', { name: 'Change episode' } ) )
+			.toHaveCount( 0 );
+	} );
+
+	test( 'Transcript: the select keeps focus when no player is followed any more', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		const SELECT = 'page: select "Player"';
+		// A Player set to the latest episode: a transcript that follows it has no episode
+		// of its own, so the select's first choice is "Whatever plays on the page".
+		await editor.insertBlock( { name: 'showfm/player' } );
+		await chooseByAddress( editor, 'Latest episode' );
+		await expect( canvas.locator( 'showfm-player' ) ).toHaveCount( 1 );
+		await editor.insertBlock( { name: 'showfm/transcript' } );
+		const players = canvas.locator(
+			'[data-type="showfm/transcript"] .showfm-show'
+		);
+		await expect( players ).toHaveCount( 1 );
+		await press( page, players.first() );
+		await expect( canvas.locator( 'showfm-transcript' ) ).toHaveCount( 1 );
+
+		const sidebar = await blockSidebar( editor, page );
+		const select = sidebar.getByRole( 'combobox', { name: 'Player' } );
+		const player = (
+			await select.locator( 'option:checked' ).textContent()
+		).trim();
+		await select.focus();
+
+		await page.keyboard.press( 'ArrowUp' );
+		// The block asks for a player again, and the select is still there to give one.
+		await expect.soft( players ).toHaveCount( 1 );
+		await expectFocus(
+			editor,
+			page,
+			SELECT,
+			'ArrowUp to "Whatever plays on the page"'
+		);
+		await expect
+			.soft( select.locator( 'option:checked' ) )
+			.toHaveText( 'Whatever plays on the page', { timeout: 5000 } );
+
+		await page.keyboard.press( 'ArrowDown' );
+		await expect
+			.soft( canvas.locator( 'showfm-transcript' ) )
+			.toHaveCount( 1 );
+		await expectFocus( editor, page, SELECT, `ArrowDown to "${ player }"` );
+	} );
+
 	test( 'Connected: the list of shows and the address form', async ( {
 		admin,
 		editor,

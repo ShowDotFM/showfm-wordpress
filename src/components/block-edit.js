@@ -64,6 +64,11 @@ function ScheduledPreview( { episode } ) {
  * @param {(attributes: Object) => void} props.setAttributes   Block setter.
  * @param {Object}                       props.editState       Shared picker state from the block.
  * @param {Array}                        props.swapFocus       The block's own `useSwapFocus()`, when it has one.
+ * @param {Object}                       props.instead         What the block shows in place of this flow, when it has
+ *                                                             something of its own to show. The block's wrapper and its
+ *                                                             inspector stay the same elements either way, so a control
+ *                                                             in the sidebar keeps focus when a change of its value
+ *                                                             takes the block from one to the other.
  */
 export default function ShowfmBlockEdit( {
 	type,
@@ -79,6 +84,7 @@ export default function ShowfmBlockEdit( {
 	setAttributes,
 	editState,
 	swapFocus,
+	instead,
 } ) {
 	// A press that swaps the block's controls takes its own button away, so focus goes to
 	// what the block shows next.
@@ -100,14 +106,14 @@ export default function ShowfmBlockEdit( {
 	const answer = useEditorData(
 		target[ 0 ],
 		target[ 1 ],
-		configured && ! changingShow
+		configured && ! changingShow && ! instead
 	);
 	const data = answer.data || {};
 	const showRef = podcast || data.episode?.podcast?.id;
 	const showAnswer = useEditorData(
 		'show',
 		{ ref: showRef },
-		!! showRef && ( picking || ! configured )
+		!! showRef && ( picking || ! configured ) && ! instead
 	);
 
 	// The pressed button goes away with its controls: say once what the press did.
@@ -312,7 +318,7 @@ export default function ShowfmBlockEdit( {
 		);
 	}
 
-	const ready = configured && ! changingShow && ! picking;
+	const ready = ! instead && configured && ! changingShow && ! picking;
 	return (
 		<div { ...blockProps }>
 			{ ready && (
@@ -340,7 +346,7 @@ export default function ShowfmBlockEdit( {
 					</ToolbarGroup>
 				</BlockControls>
 			) }
-			{ ready && renderInspector && (
+			{ ( ready || !! instead ) && renderInspector && (
 				<InspectorControls>
 					{ renderInspector( {
 						data,
@@ -349,7 +355,7 @@ export default function ShowfmBlockEdit( {
 					} ) }
 				</InspectorControls>
 			) }
-			{ body }
+			{ instead || body }
 		</div>
 	);
 }
