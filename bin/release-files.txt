@@ -37,6 +37,7 @@ showfm/includes/class-embed.php
 showfm/includes/class-environment.php
 showfm/includes/class-fallback.php
 showfm/includes/class-health.php
+showfm/includes/class-link-checks.php
 showfm/includes/class-migrate-endpoint.php
 showfm/includes/class-migration-admin.php
 showfm/includes/class-migration-catalogue.php
