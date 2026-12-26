@@ -110,14 +110,19 @@ export default function TranscriptEdit( props ) {
 		}
 	}, [ followed, followedEpisode, attributes.episode, setAttributes ] );
 
-	// The choice of an own episode ends when the transcript follows a player, however it
-	// came to follow one: by the select, by a player's button, or by an undo. Left with no
-	// player after that, the block asks which player to follow.
+	// A transcript that has an episode and follows no player is one whose author chose an
+	// episode of its own, in this visit or an earlier one: when that author then chooses
+	// another show, the block goes on to that show's episodes. The choice ends when the
+	// transcript follows a player, however it came to follow one: by the select, by a
+	// player's button, or by an undo. Left with no player after that, the block asks which
+	// player to follow.
 	useEffect( () => {
 		if ( attributes.for ) {
 			setOwnEpisode( false );
+		} else if ( attributes.episode ) {
+			setOwnEpisode( true );
 		}
-	}, [ attributes.for ] );
+	}, [ attributes.for, attributes.episode ] );
 
 	const follow = ( targetId ) => {
 		const target = followable.find(
@@ -297,7 +302,9 @@ export default function TranscriptEdit( props ) {
 	}
 
 	// One wrapper and one place for the sidebar's panels, whatever the block shows: the
-	// "Player" select is the same element before and after a change of its value.
+	// "Player" select is the same element before and after a change of its value. The
+	// panels need nothing from show.fm, so they are also there while the block asks for a
+	// show or an episode, and the select is then the way back to a player.
 	return (
 		<ShowfmBlockEdit
 			{ ...props }
@@ -314,6 +321,7 @@ export default function TranscriptEdit( props ) {
 			) }
 			needsEpisode
 			allowLatest={ false }
+			keepInspector
 			renderInspector={ () => (
 				<>
 					{ followPanel }

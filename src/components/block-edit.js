@@ -60,6 +60,8 @@ function ScheduledPreview( { episode } ) {
  * @param {boolean}                      props.allowLatest     Whether "Latest episode" is offered.
  * @param {boolean}                      props.headingControl  Whether the toolbar has a heading level.
  * @param {(context: Object) => Object}  props.renderInspector Inspector panels, given the loaded data.
+ * @param {boolean}                      props.keepInspector   Whether the panels are there whatever the block
+ *                                                             shows, for a block whose panels need no loaded data.
  * @param {Object}                       props.attributes      Block attributes.
  * @param {(attributes: Object) => void} props.setAttributes   Block setter.
  * @param {Object}                       props.editState       Shared picker state from the block.
@@ -80,6 +82,7 @@ export default function ShowfmBlockEdit( {
 	allowLatest = true,
 	headingControl = false,
 	renderInspector,
+	keepInspector = false,
 	attributes,
 	setAttributes,
 	editState,
@@ -357,7 +360,7 @@ export default function ShowfmBlockEdit( {
 					</ToolbarGroup>
 				</BlockControls>
 			) }
-			{ ( ready || !! instead ) && renderInspector && (
+			{ ( ready || !! instead || keepInspector ) && renderInspector && (
 				<InspectorControls>
 					{ renderInspector( {
 						data,

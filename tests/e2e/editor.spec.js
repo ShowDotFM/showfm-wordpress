@@ -904,6 +904,83 @@ test.describe( 'show.fm blocks by keyboard: a button that swaps the block’s co
 		} );
 	}
 
+	test( 'Transcript saved with an episode of its own: another show brings its episodes, and the select brings the player back', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		const toolbar = page.getByRole( 'toolbar', { name: 'Block tools' } );
+		const SELECT = 'page: select "Player"';
+		await editor.insertBlock( { name: 'showfm/player' } );
+		await chooseByAddress( editor, 'Latest episode' );
+		await expect( canvas.locator( 'showfm-player' ) ).toHaveCount( 1 );
+		await editor.insertBlock( { name: 'showfm/transcript' } );
+		const transcript = canvas.locator( '[data-type="showfm/transcript"]' );
+		const players = transcript.locator( '.showfm-show' );
+		await transcript
+			.getByRole( 'button', {
+				name: 'Show one episode’s transcript instead',
+			} )
+			.click();
+		await chooseByAddress( editor, SOURDOUGH_TITLE );
+		await expect( canvas.locator( 'showfm-transcript' ) ).toHaveCount( 1 );
+
+		// Saved, and opened again in a later visit: the block is as it was saved.
+		await editor.saveDraft();
+		await page.reload();
+		await expect( canvas.locator( 'showfm-transcript' ) ).toHaveCount( 1 );
+		await expect( canvas.locator( '.block-editor-warning' ) ).toHaveCount(
+			0
+		);
+		await editor.selectBlocks( transcript );
+
+		// By keyboard: "Change episode", "Change", and a show's address.
+		await editor.showBlockToolbar();
+		await press(
+			page,
+			toolbar.getByRole( 'button', { name: 'Change episode' } )
+		);
+		await expectFocus( editor, page, SEARCH, '"Change episode"' );
+		await press(
+			page,
+			transcript.getByRole( 'button', { name: 'Change', exact: true } )
+		);
+		await expectFocus( editor, page, ADDRESS, '"Change"' );
+		await page.keyboard.type( 'the-long-table.show.fm' );
+		await page.keyboard.press( 'Enter' );
+
+		// The show's episodes come, and what is read out says so.
+		await expectFocus( editor, page, SEARCH, 'the show’s address' );
+		await expect
+			.soft( page.locator( '#a11y-speak-polite' ) )
+			.toHaveText(
+				'Show set to The Long Table. Choose an episode next.'
+			);
+		await expect.soft( players ).toHaveCount( 0 );
+
+		// The way back to the player is the select in the sidebar, which is there while
+		// the episodes are listed.
+		const sidebar = await blockSidebar( editor, page );
+		const select = sidebar.getByRole( 'combobox', { name: 'Player' } );
+		await select.focus();
+		await page.keyboard.press( 'ArrowDown' );
+		await expect
+			.soft( canvas.locator( 'showfm-transcript' ) )
+			.toHaveCount( 1 );
+		await expect
+			.soft( transcript.getByLabel( 'Search episodes' ) )
+			.toHaveCount( 0 );
+		await expectFocus( editor, page, SELECT, 'ArrowDown to the player' );
+		await page.keyboard.press( 'ArrowUp' );
+		await expect.soft( players ).toHaveCount( 1 );
+		await expectFocus(
+			editor,
+			page,
+			SELECT,
+			'ArrowUp to "Whatever plays on the page"'
+		);
+	} );
+
 	test( 'Connected: the list of shows and the address form', async ( {
 		admin,
 		editor,
