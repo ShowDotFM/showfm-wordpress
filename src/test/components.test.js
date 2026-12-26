@@ -214,6 +214,38 @@ describe( 'ShowPlaceholder: an address that is refused', () => {
 		await waitFor( () => expect( field ).toHaveFocus() );
 	} );
 
+	it( 'leaves focus where it went while show.fm was asked about the address', async () => {
+		settings( { connected: false, connectUrl: '/wp-admin/admin.php' } );
+		let answer;
+		request.mockReturnValueOnce(
+			new Promise( ( resolve ) => {
+				answer = resolve;
+			} )
+		);
+		render(
+			<ShowPlaceholder
+				label="show.fm Player"
+				instructions="Add a show."
+				onSelect={ vi.fn() }
+			/>
+		);
+		const field = screen.getByLabelText( 'Show address or slug' );
+		fireEvent.change( field, { target: { value: 'nobody' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+		// The user moves on to another control while show.fm is asked.
+		const elsewhere = document.createElement( 'button' );
+		document.body.append( elsewhere );
+		elsewhere.focus();
+
+		answer( { state: 'not_found' } );
+
+		// The field is marked and says why, and focus stays where the user put it.
+		await screen.findByRole( 'alert' );
+		expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+		expect( elsewhere ).toHaveFocus();
+		elsewhere.remove();
+	} );
+
 	it( 'clears the mark and the sentence as soon as the address is typed again', async () => {
 		settings( { connected: false, connectUrl: '/wp-admin/admin.php' } );
 		render(

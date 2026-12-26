@@ -981,6 +981,108 @@ test.describe( 'show.fm blocks by keyboard: a button that swaps the block’s co
 		);
 	} );
 
+	/**
+	 * Holds the editor's requests about a show open until the function it returns is
+	 * called, and counts them.
+	 *
+	 * @param {import('@playwright/test').Page} page Page.
+	 * @return {Promise<{asked: () => number, letGo: () => void}>} The count, and what ends the wait.
+	 */
+	async function holdShowRequests( page ) {
+		const held = [];
+		let asked = 0;
+		await page.route(
+			( url ) =>
+				/\/showfm\/v1\/editor\/show([?&]|$)/.test(
+					decodeURIComponent( url.href )
+				),
+			async ( route ) => {
+				asked++;
+				await new Promise( ( resolve ) => held.push( resolve ) );
+				await route.continue();
+			}
+		);
+		return {
+			asked: () => asked,
+			letGo: () => held.splice( 0 ).forEach( ( resolve ) => resolve() ),
+		};
+	}
+
+	test( 'An address that show.fm refuses leaves focus where the user moved it meanwhile', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		await editor.insertBlock( { name: 'showfm/player' } );
+		const sidebar = await blockSidebar( editor, page );
+		const field = canvas.getByLabel( 'Show address or slug' );
+		const show = await holdShowRequests( page );
+
+		await field.focus();
+		await page.keyboard.type( 'no-such-show' );
+		await page.keyboard.press( 'Enter' );
+		await expect.poll( show.asked ).toBe( 1 );
+		// The user moves on to the sidebar while show.fm is asked.
+		await sidebar.getByRole( 'tab', { name: 'Block' } ).focus();
+		const moved = await focusIsOn( editor, page );
+		expect( moved ).toMatch( /^page: (?!nothing)/ );
+
+		show.letGo();
+		// The field is marked and says why, and focus is still in the sidebar.
+		await expect(
+			canvas.getByText( 'We couldn’t find that show or episode.' )
+		).toBeVisible();
+		await expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+		await expectFocus( editor, page, moved, 'show.fm’s refusal' );
+
+		// With focus left in the form, the field takes it, as before.
+		await field.focus();
+		await page.keyboard.type( '-either' );
+		await page.keyboard.press( 'Enter' );
+		await expect.poll( show.asked ).toBe( 2 );
+		show.letGo();
+		await expect(
+			canvas.getByText( 'We couldn’t find that show or episode.' )
+		).toBeVisible();
+		await expectFocus( editor, page, ADDRESS, 'a second refusal' );
+	} );
+
+	test( 'A block that loads after a press leaves focus where the user moved it meanwhile', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		const toolbar = page.getByRole( 'toolbar', { name: 'Block tools' } );
+		await editor.insertBlock( { name: 'showfm/player' } );
+		await chooseByAddress( editor, SOURDOUGH_TITLE );
+		await expect( canvas.locator( 'showfm-player' ) ).toHaveCount( 1 );
+		// Opened again in a later visit, so the editor has yet to ask about the show.
+		await editor.saveDraft();
+		await page.reload();
+		await expect( canvas.locator( 'showfm-player' ) ).toHaveCount( 1 );
+		await editor.selectBlocks(
+			canvas.locator( '[data-type="showfm/player"]' )
+		);
+		const sidebar = await blockSidebar( editor, page );
+		const show = await holdShowRequests( page );
+
+		await editor.showBlockToolbar();
+		await press(
+			page,
+			toolbar.getByRole( 'button', { name: 'Change episode' } )
+		);
+		await expect.poll( show.asked ).toBeGreaterThan( 0 );
+		await expect( canvas.getByText( 'Loading show…' ) ).toBeVisible();
+		// The user moves on to the sidebar while the block loads.
+		await sidebar.getByRole( 'tab', { name: 'Block' } ).focus();
+		const moved = await focusIsOn( editor, page );
+		expect( moved ).toMatch( /^page: (?!nothing)/ );
+
+		show.letGo();
+		await expect( canvas.getByLabel( 'Search episodes' ) ).toBeVisible();
+		await expectFocus( editor, page, moved, 'the block has loaded' );
+	} );
+
 	test( 'Connected: the list of shows and the address form', async ( {
 		admin,
 		editor,

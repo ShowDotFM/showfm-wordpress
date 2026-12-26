@@ -105,6 +105,30 @@ describe( 'moveFocusInto', () => {
 		expect( outside ).toHaveFocus();
 	} );
 
+	it( 'leaves focus where it went when that is outside the editor’s frame', async () => {
+		// The block is in a frame of its own, as in the editor, and the user moves on to
+		// a control of the page around it while the block loads.
+		const frame = document.createElement( 'iframe' );
+		const outside = document.createElement( 'button' );
+		document.body.replaceChildren( frame, outside );
+		const inFrame = frame.contentDocument;
+		const wrapper = inFrame.createElement( 'div' );
+		wrapper.tabIndex = 0;
+		wrapper.innerHTML = '<div class="showfm-loading"></div>';
+		inFrame.body.append( wrapper );
+		moveFocusInto( wrapper );
+		expect( inFrame.activeElement ).toBe( wrapper );
+		outside.focus();
+
+		wrapper.innerHTML =
+			'<div class="showfm-picker__filters"><input aria-label="Search episodes"></div>';
+		await act( () => Promise.resolve() );
+
+		// The frame still names the block as its own focused element. Nothing was moved.
+		expect( inFrame.activeElement ).toBe( wrapper );
+		expect( outside ).toHaveFocus();
+	} );
+
 	it( 'keeps focus on the block when loading ends in its preview', async () => {
 		const wrapper = block( '<div class="showfm-loading"></div>' );
 		moveFocusInto( wrapper );
