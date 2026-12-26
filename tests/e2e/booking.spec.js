@@ -899,6 +899,63 @@ test.describe( 'show.fm booking blocks', () => {
 		await requestUtils.deleteAllPages();
 	} );
 
+	test( 'Settings: "Create a thank-you page" leaves focus where the user moved it while its request ran', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		await requestUtils.deleteAllPages();
+		await admin.visitAdminPage(
+			'options-general.php',
+			'page=showfm&tab=booking'
+		);
+		const create = page.getByRole( 'button', {
+			name: 'Create a thank-you page',
+		} );
+		const report = page.getByRole( 'checkbox', {
+			name: 'Tell show.fm the address of this page',
+		} );
+
+		// The button's request is held open until the test lets it go.
+		let asked = 0;
+		let letGo = () => {};
+		await page.route(
+			( url ) =>
+				decodeURIComponent( url.href ).includes(
+					'/showfm/v1/admin/booking/thank-you-page'
+				),
+			async ( route ) => {
+				asked++;
+				await new Promise( ( resolve ) => {
+					letGo = resolve;
+				} );
+				await route.continue();
+			}
+		);
+		try {
+			await create.focus();
+			await page.keyboard.press( 'Enter' );
+			await expect.poll( () => asked ).toBe( 1 );
+			// The user moves on while the page is made, to the switch before the button.
+			await page.keyboard.press( 'Shift+Tab' );
+			await expect( report ).toBeFocused();
+
+			letGo();
+			await expect(
+				page
+					.locator( '.showfm-notice' )
+					.getByText( 'The thank-you page is published.' )
+			).toBeVisible();
+			await expect(
+				page.getByRole( 'link', { name: 'Edit the page' } )
+			).toBeVisible();
+			// "Edit the page" has taken the button's place, and did not take focus.
+			await expect( report ).toBeFocused();
+		} finally {
+			await requestUtils.deleteAllPages();
+		}
+	} );
+
 	test( 'Settings: the page button pressed in two tabs makes one page, and the switch turns on and off', async ( {
 		admin,
 		page,

@@ -1,5 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -236,6 +236,49 @@ describe( 'Booking tab', () => {
 			).toHaveFocus()
 		);
 	} );
+
+	it.each( [
+		[ 'the page is made', true, 'The thank-you page is published.' ],
+		[
+			'the page couldn’t be made',
+			false,
+			'The thank-you page couldn’t be created. Try again.',
+		],
+	] )(
+		'leaves focus where it was moved to while the page’s request ran, when %s',
+		async ( _, made, sentence ) => {
+			apiFetch.mockResolvedValueOnce( EMPTY );
+			render( <BookingTab /> );
+			const create = await screen.findByRole( 'button', {
+				name: 'Create a thank-you page',
+			} );
+			let finish;
+			let fail;
+			apiFetch.mockReturnValueOnce(
+				new Promise( ( resolve, reject ) => {
+					finish = resolve;
+					fail = reject;
+				} )
+			);
+			await userEvent.click( create );
+
+			// The user moves on to the switch while the request runs.
+			const report = screen.getByRole( 'checkbox', { name: REPORT } );
+			report.focus();
+			if ( made ) {
+				finish( { ...WITH_PAGE, created: true } );
+			} else {
+				fail( { code: 'other', message: 'No.' } );
+			}
+			await screen.findByText( sentence, { selector: 'p' } );
+			// Whatever the tab does once its request has ended is done by now.
+			await act(
+				() => new Promise( ( resolve ) => setTimeout( resolve ) )
+			);
+
+			expect( report ).toHaveFocus();
+		}
+	);
 
 	it( 'says so when the site already had its page', async () => {
 		apiFetch.mockResolvedValueOnce( EMPTY );

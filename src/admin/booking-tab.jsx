@@ -89,9 +89,21 @@ export default function BookingTab() {
 	const createButton = useRef();
 	const editLink = useRef();
 	const [ pressed, setPressed ] = useState( 0 );
+	// Focus is given only from the page itself, where a browser leaves it when the button
+	// goes off or away, or from the button. Focus that has moved on to another control
+	// while the request ran stays where the user put it.
 	useEffect( () => {
-		if ( pressed ) {
-			( editLink.current || createButton.current )?.focus();
+		const next = editLink.current || createButton.current;
+		if ( ! pressed || ! next ) {
+			return;
+		}
+		const { activeElement, body } = next.ownerDocument;
+		if (
+			! activeElement ||
+			activeElement === body ||
+			activeElement === createButton.current
+		) {
+			next.focus();
 		}
 	}, [ pressed ] );
 
