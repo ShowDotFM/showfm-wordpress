@@ -72,9 +72,9 @@ nothing else: no cache, no connection, no site key, and nothing from the visitor
 (`$_GET`, `$_POST`, cookies, headers). It sends no request. On one site with one set of
 settings, the same attributes always give the same HTML.
 
-The plugin's own code sends nothing from the server for either type. WordPress itself looks
-at the links in a post each time the post (not a page) is published or saved, and a block's
-saved address is such a link: see
+The plugin's own code sends nothing from the server for either type. WordPress itself checks
+the links in a post each time the post (not a page) is published or saved, and the plugin
+keeps a block's saved address out of those checks: see
 [What WordPress asks when a post is published](#what-wordpress-asks-when-a-post-is-published).
 
 | Type              | Attributes (`Attributes::names()`) | Output                                                                                   |
@@ -171,20 +171,67 @@ adds three routes for the settings screen's Booking tab, all with the `wp_rest` 
 
 ## What WordPress asks when a post is published
 
-The plugin's render path sends no request. WordPress itself sends some, for any link it finds
-in a post. Each time a post is published, or saved while published, WordPress queues its own
+The plugin's render path sends no request. WordPress itself checks the links it finds in a
+post. Each time a post is published, or saved while published, WordPress queues its own
 checks of the post's links (`_publish_post_hook()` on `publish_post`) and its next cron run
-makes them. A page queues none. The address a block saves is such a link:
+makes them. A page queues none.
 
-| The post holds                                               | The address WordPress asks                                                                                                                                                                                                                              |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A Booking form, as a block or a shortcode                    | The booking link's address.                                                                                                                                                                                                                             |
-| A Player, Play button or Transcript set to an episode        | One address made of two: the snapshot's listen address with its audio address still attached (`https://<show>.show.fm/e/<episode>","audioUrl":"https://<media host>/<file>.mp3`). The request goes to the show's host, and none goes to the media host. |
-| The same, for an episode whose snapshot has no audio address | The listen address.                                                                                                                                                                                                                                     |
-| An Episode list, or a Player set to the latest episode       | The show's address when it has a path (`https://show.fm/<show>`). Nothing when it has none (`https://<show>.show.fm`): WordPress skips an address with no path and no query.                                                                            |
-| A Booking thank-you                                          | Nothing: it holds no address.                                                                                                                                                                                                                           |
+WordPress's link finder (`wp_extract_urls()`) reads the whole content, block comments
+included, so it reads the addresses a block saves as well:
 
-The checks, as WordPress 7.2 makes them:
+| The post holds                                               | What WordPress's link finder reads from it                                                                                                                                        |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Booking form, as a block or a shortcode                    | The booking link's address.                                                                                                                                                       |
+| A Player, Play button or Transcript set to an episode        | One address made of two: the snapshot's listen address with its audio address still attached (`https://<show>.show.fm/e/<episode>","audioUrl":"https://<media host>/<file>.mp3`). |
+| The same, for an episode whose snapshot has no audio address | The listen address.                                                                                                                                                               |
+| An Episode list, or a Player set to the latest episode       | The show's address. WordPress's checks skip an address with no path and no query (`https://<show>.show.fm`), and ask one with a path (`https://show.fm/<show>`).                  |
+| A Booking thank-you, and every other `[showfm]` shortcode    | Nothing: they hold no address.                                                                                                                                                    |
+
+Up to 1.1.0 WordPress then checked those addresses as it checks a link an author wrote. It
+asked the show's host for the address made of two and, because that address ends like an
+audio file, stored it on the post as an `enclosure` of type `audio/mpeg`, whatever the host
+answered. The site's feed printed that entry with the quotes taken out:
+`<enclosure url="https://<show>.show.fm/e/<episode>,audioUrl:https://<media host>/<file>.mp3" length="0" type="audio/mpeg" />`.
+
+`Link_Checks` (`includes/class-link-checks.php`) keeps the plugin's addresses out of the
+checks, and removes what was stored:
+
+- **Which addresses are the plugin's own.** `Link_Checks::own()` runs WordPress's link
+  finder on the post's content twice: as it is, and with the comments of the plugin's blocks
+  (`<!-- wp:showfm/… -->`) and its `[showfm …]` shortcode tags taken away. What the first
+  reading has and the second has not is the plugin's own. An address that is also written
+  elsewhere in the post (in a paragraph, in another block, as plain text) is in both
+  readings, so it is not the plugin's own, and WordPress checks it as before. A shortcode
+  written between doubled brackets for a reader, and the text between a shortcode's opening
+  and closing tags, are the author's. Saved content is never changed.
+- **Where they are taken out.** On `pre_ping` (the pingback check) and `enclosure_links`
+  (the enclosure check): the two places where WordPress uses what its link finder read.
+  Both hooks name the post, and the plugin reads that post's stored content. Every other
+  link in the list, and what another plugin adds on those hooks, is passed on as given.
+- **What is left alone.** Trackbacks go to the addresses an author gave in the post's "Send
+  trackbacks to" field, not to links found in the content. The update services request is
+  about the site. WordPress sets and clears its own marks (`_pingme`, `_encloseme`) as
+  before. Every way of saving goes through the same two hooks: the editor's REST requests,
+  XML-RPC, a scheduled post when its time comes. WordPress never checks a revision.
+- **What was stored before.** `Link_Checks::clean()` removes an `enclosure` entry only when
+  two things both hold. The entry's address, its first line, has a double quote in it: no
+  single address has one. And that address is, character for character, one that `own()`
+  gives for the post's content as it is now. Anything else is left: an enclosure from
+  another plugin or the author, an entry for the audio file alone, and an entry whose block
+  has since been taken out of the post. (WordPress itself removes an entry whose link is no
+  longer in the post, at its own check after the post is next saved while published.) It
+  runs for a post each time the post is saved (`wp_after_insert_post`).
+- **Existing posts.** Once per site, `Link_Checks::schedule()` (on `init`) looks, with one
+  query, for an `enclosure` row that has a double quote in it. A site with none is marked
+  done in the option `showfm_enclosure_cleanup`, and nothing is scheduled for it. Otherwise
+  the WP-Cron event `showfm_enclosure_cleanup` looks at up to 200 such rows a run, in the
+  order of their row ids, removes the ones the rule above names, notes the last row id in
+  the option and asks for the next run a minute later, until a run finds fewer than 200. A
+  row is removed by its id, so a second run, or two runs at once, remove nothing more. On a
+  network each site has its own option and its own event, started by that site's own
+  requests. Deactivating clears the event, and uninstalling removes the option.
+
+The checks, as WordPress 7.2 makes them for a link an author wrote:
 
 | Check                                                     | Request                                                                                                                                                                                                                                         | When                                                                                                                                                                                                                                         |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -203,7 +250,9 @@ The browser tests hold the test site's server to this.
 another test plugin answered, answers a show.fm API request that no fixture answered with
 "not found", and refuses every other request. It keeps WordPress's link checks from starting,
 and runs any that are queued all the same at the end of the request that queued them, so
-that they meet the refusal while the post is still there. Each answered or refused request
+that they meet the refusal while the post is still there. One test turns the checks on for
+itself: `tests/e2e/link-checks.spec.js` publishes a post that holds every block beside one
+link an author wrote, and only that link is asked. Each answered or refused request
 goes on a list. The run's global setup (`tests/e2e/global-setup.js`) checks that the guard
 refuses and empties the list, and the global teardown (`tests/e2e/global-teardown.js`)
 writes the list to `artifacts/outgoing-requests.json` and fails the run if one request was

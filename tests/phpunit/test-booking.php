@@ -1367,25 +1367,26 @@ class Test_Booking extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'What visitors\' browsers request', $readme );
 	}
 
-	public function test_the_readme_says_what_wordpress_itself_asks_about_a_link_in_a_post(): void {
+	public function test_the_readme_says_what_wordpress_checks_in_a_post_and_what_the_plugin_keeps_out(): void {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own readme.
 		$readme = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
 		$this->assertSame( 1, preg_match( '/^== External services ==$(.*?)^== /ms', $readme, $services ) );
 
-		// The booking entry: nothing from the plugin, and what WordPress does with any link.
+		// The booking entry: nothing from the plugin, and the link is kept out of WordPress's checks.
 		$this->assertSame( 1, preg_match( '/^= show\.fm booking \(book\.show\.fm\) =$(.*?)^= /ms', $services[1], $booking ) );
 		$this->assertStringContainsString(
-			'* From your server: nothing from the plugin, and nothing about a guest is saved on your site. WordPress itself may ask a booking link\'s address for its headers, and may fetch it, each time a post (not a page) that holds it is published or saved, as it does for any link in a post. That request names your site and nothing about a guest.',
+			'* From your server: nothing from the plugin, and nothing about a guest is saved on your site. WordPress checks the links in a post each time the post is published or saved, and the plugin keeps a Booking form\'s link out of those checks.',
 			$booking[1]
 		);
 
 		// The players: an entry of its own, which stands alone.
 		$this->assertSame( 1, preg_match( '/^= show\.fm show pages \(your show\'s address on show\.fm\) =\n\n(.*?)\n\n^= /ms', $services[1], $pages ) );
 		$this->assertSame(
-			'The plugin never requests them: it only links to them. WordPress itself may send a request to that host, and may fetch what it answers, each time a post (not a page) that holds a show.fm player block is published or saved, as it does for any link in a post. It does so for a Player, Play button or Transcript block set to an episode, and for an Episode list or a Player set to the latest episode only when the show\'s address has a path (show.fm/your-show). That request names your site and nothing about a visitor.',
+			'The plugin never requests them: it only links to them. WordPress checks the links in a post each time the post is published or saved, and the plugin keeps the addresses its blocks and shortcodes save out of those checks, so a block does not make your server ask that host. A link to a show page that you write in a post yourself is checked by WordPress, as any link in a post is.',
 			$pages[1]
 		);
-		$this->assertSame( 2, substr_count( $readme, 'WordPress itself may' ) );
+		$this->assertSame( 0, substr_count( $readme, 'WordPress itself may' ) );
+		$this->assertSame( 2, substr_count( $services[1], 'WordPress checks the links in a post each time the post is published or saved, and the plugin keeps' ) );
 
 		// The media entry says of the server what it said before the booking blocks.
 		$this->assertSame( 1, preg_match( '/^= show\.fm media \(.*?\) =$(.*?)^= /ms', $services[1], $media ) );
