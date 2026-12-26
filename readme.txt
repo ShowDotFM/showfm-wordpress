@@ -277,7 +277,7 @@ The plugin's source and build instructions are on GitHub at [ShowDotFM/showfm-wo
 * Fixed: in the editor, a button that swaps a show.fm block's controls, such as "Change episode" or "Change show", now moves keyboard focus to the control that takes its place. Before, focus was lost. The same for "Create a thank-you page" on the Booking tab.
 * Fixed: in a Transcript block's settings, the "Player" list keeps keyboard focus when its value changes. Before, a change to or from "This episode only" took focus out of the sidebar. The block's settings are now also there while it asks which player to follow.
 * "Change player" on a Transcript block that follows a Player set to one episode now brings the list of players back. Before, the block kept that episode and no list came.
-* Fixed: on the settings screen, "Save changes" on the Display tab, "Disconnect" in its dialog and the switch on the Booking tab keep keyboard focus while their request runs. Before, focus was lost.
+* Fixed: on the settings screen, "Save changes" on the Display tab, "Disconnect" in its dialog and the switch on the Booking tab keep keyboard focus while their request runs. Before, focus was lost. The Booking tab's switch can now be reached with the Tab key while it is switched off, and its help text says why.
 * In the editor, a show address or booking link that is refused now marks its field as wrong, ties the reason to the field and puts focus in it. After you choose a show or an episode, or save a booking link, the block says once what was set.
 * The link and audio player that show before a Player or Play button has loaded, or when it can't: each audio player is now named after its episode, and in a narrow window it is no longer wider than the page.
 

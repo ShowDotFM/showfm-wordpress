@@ -33,6 +33,30 @@ const WITH_PAGE = { ...EMPTY, reportable: true, page: PAGE };
 
 const REPORT = 'Tell show.fm the address of this page';
 
+/**
+ * The switch is off and locked: it says so to assistive technology and is drawn as WordPress
+ * draws a toggle that is off, and it stays within reach of the keyboard.
+ *
+ * @param {HTMLInputElement} report The switch.
+ */
+function expectLocked( report ) {
+	expect( report ).toHaveAttribute( 'aria-disabled', 'true' );
+	expect( report.parentElement ).toHaveClass( 'is-disabled' );
+	expect( report ).not.toHaveAttribute( 'disabled' );
+	expect( report.tabIndex ).toBe( 0 );
+}
+
+/**
+ * The switch can be pressed.
+ *
+ * @param {HTMLInputElement} report The switch.
+ */
+function expectLive( report ) {
+	expect( report ).toBeEnabled();
+	expect( report ).not.toHaveAttribute( 'aria-disabled' );
+	expect( report.parentElement ).not.toHaveClass( 'is-disabled' );
+}
+
 describe( 'Booking tab', () => {
 	it( 'reads its own route', async () => {
 		apiFetch.mockResolvedValueOnce( EMPTY );
@@ -103,8 +127,14 @@ describe( 'Booking tab', () => {
 		);
 	} );
 
-	it( 'puts focus back on the report switch once its request has ended', async () => {
-		apiFetch.mockResolvedValueOnce( WITH_PAGE );
+	/**
+	 * Presses the switch with a request that stays open until the function it returns is called.
+	 *
+	 * @param {Object} view The tab's data before the press.
+	 * @return {Promise<{report: HTMLInputElement, finish: (next: Object) => void}>} The switch, and what ends its request.
+	 */
+	async function pressWithARequestHeldOpen( view ) {
+		apiFetch.mockResolvedValueOnce( view );
 		render( <BookingTab /> );
 		const report = await screen.findByRole( 'checkbox', { name: REPORT } );
 		let finish;
@@ -113,26 +143,78 @@ describe( 'Booking tab', () => {
 				finish = resolve;
 			} )
 		);
-		await userEvent.click( report );
+		report.focus();
+		await userEvent.keyboard( ' ' );
+		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
+		return { report, finish };
+	}
 
-		// The switch is off while its request runs. A browser takes focus from a control
-		// that is switched off; this test does it by hand, as the test page does not.
-		expect( report ).toBeDisabled();
-		const elsewhere = document.createElement( 'button' );
-		document.body.append( elsewhere );
-		elsewhere.focus();
-		elsewhere.remove();
-		expect( report ).not.toHaveFocus();
+	it( 'keeps focus on the report switch while its request runs and when it has ended', async () => {
+		const { report, finish } = await pressWithARequestHeldOpen( WITH_PAGE );
+
+		// Off, and still the control that has focus: nothing took it out of reach.
+		expectLocked( report );
+		expect( report ).toHaveFocus();
+		expect( report ).toHaveAccessibleDescription(
+			/tells show.fm the page’s address/
+		);
 
 		finish( { ...WITH_PAGE, report: true } );
-		await waitFor( () =>
-			expect(
-				screen.getByRole( 'checkbox', { name: REPORT } )
-			).toHaveFocus()
+		await waitFor( () => expect( report ).toBeChecked() );
+		expect( screen.getByRole( 'checkbox', { name: REPORT } ) ).toBe(
+			report
 		);
-		expect(
-			screen.getByRole( 'checkbox', { name: REPORT } )
-		).toBeChecked();
+		expect( report ).toHaveFocus();
+		expectLive( report );
+	} );
+
+	it( 'leaves focus where it was moved to while the switch’s request ran', async () => {
+		const { report, finish } = await pressWithARequestHeldOpen( WITH_PAGE );
+		await userEvent.tab();
+		const edit = screen.getByRole( 'link', { name: 'Edit the page' } );
+		expect( edit ).toHaveFocus();
+
+		finish( { ...WITH_PAGE, report: true } );
+		await waitFor( () => expect( report ).toBeChecked() );
+		expect( edit ).toHaveFocus();
+	} );
+
+	it( 'sends one request, however the switch is pressed while it runs', async () => {
+		const { report, finish } = await pressWithARequestHeldOpen( WITH_PAGE );
+
+		await userEvent.keyboard( ' ' );
+		await userEvent.keyboard( '{Enter}' );
+		await userEvent.click( report );
+		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
+		// Nor does a press change what the switch shows.
+		expect( report ).not.toBeChecked();
+
+		finish( { ...WITH_PAGE, report: true } );
+		await waitFor( () => expect( report ).toBeChecked() );
+		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'keeps focus on the switch when turning it off leaves something in its way', async () => {
+		const unpublished = {
+			...WITH_PAGE,
+			report: true,
+			reportable: false,
+			page: { ...PAGE, published: false },
+		};
+		const { report, finish } =
+			await pressWithARequestHeldOpen( unpublished );
+
+		finish( { ...unpublished, report: false } );
+		await waitFor( () => expect( report ).not.toBeChecked() );
+		// It cannot be turned on again, and says why, with focus still on it.
+		expect( report ).toHaveFocus();
+		expectLocked( report );
+		expect( report ).toHaveAccessibleDescription(
+			'The page isn’t published, so its address isn’t sent.'
+		);
+		await userEvent.keyboard( ' ' );
+		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
+		expect( report ).not.toBeChecked();
 	} );
 
 	it( 'puts focus back on the button when the page couldn’t be made', async () => {
@@ -245,10 +327,17 @@ describe( 'Booking tab', () => {
 
 		const report = await screen.findByRole( 'checkbox', { name: REPORT } );
 		expect( report ).not.toBeChecked();
-		expect( report ).toBeDisabled();
-		expect(
-			screen.getByText( 'Create the thank-you page first.' )
-		).toBeInTheDocument();
+		expectLocked( report );
+		expect( report ).toHaveAccessibleDescription(
+			'Create the thank-you page first.'
+		);
+
+		// A press does nothing: no request beyond the one that read the tab.
+		report.focus();
+		await userEvent.keyboard( ' ' );
+		await userEvent.click( report );
+		expect( apiFetch ).toHaveBeenCalledTimes( 1 );
+		expect( report ).not.toBeChecked();
 	} );
 
 	it( 'turns the report on and off with a boolean and nothing else', async () => {
@@ -256,7 +345,7 @@ describe( 'Booking tab', () => {
 		render( <BookingTab /> );
 		const report = await screen.findByRole( 'checkbox', { name: REPORT } );
 		expect( report ).not.toBeChecked();
-		expect( report ).toBeEnabled();
+		expectLive( report );
 
 		apiFetch.mockResolvedValueOnce( { ...WITH_PAGE, report: true } );
 		await userEvent.click( report );
@@ -345,12 +434,15 @@ describe( 'Booking tab', () => {
 				name: REPORT,
 			} );
 			expect( report ).not.toBeChecked();
-			expect( report ).toBeDisabled();
-			expect( screen.getByText( reason ) ).toBeInTheDocument();
+			expectLocked( report );
+			expect( report ).toHaveAccessibleDescription( reason );
 
 			// A press does nothing: no request beyond the one that read the tab.
 			await userEvent.click( report );
+			report.focus();
+			await userEvent.keyboard( ' ' );
 			expect( apiFetch ).toHaveBeenCalledTimes( 1 );
+			expect( report ).not.toBeChecked();
 		}
 	);
 
@@ -360,7 +452,7 @@ describe( 'Booking tab', () => {
 
 		const report = await screen.findByRole( 'checkbox', { name: REPORT } );
 		expect( report ).not.toBeChecked();
-		expect( report ).toBeEnabled();
+		expectLive( report );
 	} );
 
 	it( 'can always be turned off, even when the address is not being sent', async () => {
@@ -374,7 +466,7 @@ describe( 'Booking tab', () => {
 
 		const report = await screen.findByRole( 'checkbox', { name: REPORT } );
 		expect( report ).toBeChecked();
-		expect( report ).toBeEnabled();
+		expectLive( report );
 		expect(
 			screen.getByText(
 				'The page isn’t published, so its address isn’t sent.'

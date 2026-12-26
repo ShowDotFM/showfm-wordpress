@@ -981,7 +981,7 @@ test.describe( 'show.fm booking blocks', () => {
 					'Saved. show.fm is told the page’s address within a few minutes on most sites, and at the latest with this site’s daily report.'
 				)
 			).toBeVisible();
-			// The switch was off while its request ran: focus is on it again.
+			// The switch was off while its request ran, and kept focus.
 			await expect.soft( report ).toBeFocused();
 			let view = await tab();
 			expect( view.report ).toBe( true );
@@ -1008,6 +1008,230 @@ test.describe( 'show.fm booking blocks', () => {
 			await httpsPages( false );
 			await setState( 'not_connected' );
 			await setPlugin( requestUtils, STATES, 'inactive' );
+		}
+	} );
+
+	test( 'Settings: the switch keeps focus through its request, and a press does nothing while it is off', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		const STATES = 'showfm-e2e-states/showfm-e2e-states';
+		const REPORT = 'Tell show.fm the address of this page';
+		const NOT_PUBLISHED =
+			'The page isn’t published, so its address isn’t sent.';
+		const httpsPages = ( on ) =>
+			requestUtils.rest( {
+				method: 'POST',
+				path: '/showfm-e2e/v1/https-pages',
+				data: { on },
+			} );
+		const setState = ( state ) =>
+			requestUtils.rest( {
+				method: 'POST',
+				path: '/showfm-e2e/v1/state',
+				data: { state, result: '', revoke: 'unreachable' },
+			} );
+
+		// The switch's request is counted, and held open while `hold` is set, until
+		// letGo() is called.
+		let requests = 0;
+		let hold = false;
+		let letGo = () => {};
+		await page.route(
+			( url ) =>
+				decodeURIComponent( url.href ).includes(
+					'/showfm/v1/admin/booking/report'
+				),
+			async ( route ) => {
+				requests++;
+				if ( hold ) {
+					await new Promise( ( resolve ) => {
+						letGo = resolve;
+					} );
+				}
+				await route.continue();
+			}
+		);
+
+		await requestUtils.deleteAllPages();
+		await setPlugin( requestUtils, STATES, 'active' );
+		try {
+			await setState( 'connected' );
+			await httpsPages( true );
+			const made = await requestUtils.rest( {
+				method: 'POST',
+				path: '/showfm/v1/admin/booking/thank-you-page',
+			} );
+			await admin.visitAdminPage(
+				'options-general.php',
+				'page=showfm&tab=booking'
+			);
+			const report = page.getByRole( 'checkbox', { name: REPORT } );
+			const edit = page.getByRole( 'link', { name: 'Edit the page' } );
+			await expect( report ).toBeEnabled();
+			await expect( report ).not.toBeChecked();
+
+			// Off, within reach of the keyboard, and drawn as WordPress draws a toggle
+			// that is off, with a focus ring that stands out from what is behind it.
+			const expectOff = async () => {
+				await expect( report ).toHaveAttribute(
+					'aria-disabled',
+					'true'
+				);
+				await expect( report ).toHaveJSProperty( 'disabled', false );
+				const shown = await report.evaluate( ( input ) => {
+					const field = input.closest(
+						'.components-base-control__field'
+					);
+					const view = input.ownerDocument.defaultView;
+					const ring = view.getComputedStyle( field );
+					const light = ( colour ) => {
+						const [ r, g, b ] = colour
+							.match( /[\d.]+/g )
+							.slice( 0, 3 )
+							.map( ( part ) => {
+								const value = Number( part ) / 255;
+								return value <= 0.03928
+									? value / 12.92
+									: ( ( value + 0.055 ) / 1.055 ) ** 2.4;
+							} );
+						return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+					};
+					let behind = 'rgba(0, 0, 0, 0)';
+					for (
+						let node = field;
+						node &&
+						/^(rgba\(0, 0, 0, 0\)|transparent)$/.test( behind );
+						node = node.parentElement
+					) {
+						behind = view.getComputedStyle( node ).backgroundColor;
+					}
+					const [ darker, lighter ] = [
+						light( ring.outlineColor ),
+						light( behind ),
+					].sort( ( a, b ) => a - b );
+					return {
+						class: input.parentElement.classList.contains(
+							'is-disabled'
+						),
+						ring: ring.outlineStyle,
+						width: parseFloat( ring.outlineWidth ),
+						contrast: ( lighter + 0.05 ) / ( darker + 0.05 ),
+					};
+				} );
+				expect( shown.class ).toBe( true );
+				expect( shown.ring ).toBe( 'solid' );
+				expect( shown.width ).toBeGreaterThanOrEqual( 2 );
+				expect( shown.contrast ).toBeGreaterThanOrEqual( 3 );
+			};
+
+			// On, by keyboard. Focus is on the switch all the while its request runs.
+			hold = true;
+			await report.focus();
+			await page.keyboard.press( 'Space' );
+			await expect.poll( () => requests ).toBe( 1 );
+			await expect( report ).toBeFocused();
+			await expectOff();
+
+			// A press while it runs, by Space, by Enter and by pointer: no second request,
+			// and the switch never shows another state, not for one frame.
+			await report.evaluate( ( input ) => {
+				const view = input.ownerDocument.defaultView;
+				view.showfmSeen = new Set();
+				const look = () => {
+					if ( view.showfmSeen ) {
+						view.showfmSeen.add( input.checked );
+						view.requestAnimationFrame( look );
+					}
+				};
+				look();
+			} );
+			await page.keyboard.press( 'Space' );
+			await page.keyboard.press( 'Enter' );
+			const box = await report.boundingBox();
+			await page.mouse.click(
+				box.x + box.width / 2,
+				box.y + box.height / 2
+			);
+			const seen = await page.evaluate(
+				() =>
+					new Promise( ( resolve ) =>
+						window.requestAnimationFrame( () =>
+							window.requestAnimationFrame( () => {
+								const all = [ ...window.showfmSeen ];
+								window.showfmSeen = null;
+								resolve( all );
+							} )
+						)
+					)
+			);
+			expect( seen ).toEqual( [ false ] );
+			expect( requests ).toBe( 1 );
+			await expect( report ).toBeFocused();
+
+			letGo();
+			await expect( report ).toBeChecked();
+			await expect( report ).toBeFocused();
+			await expect( report ).toBeEnabled();
+			await expect( report ).not.toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+			expect( requests ).toBe( 1 );
+
+			// Off again, and Tab is pressed while the request runs: focus stays where the
+			// user put it when the request ends.
+			await page.keyboard.press( 'Space' );
+			await expect.poll( () => requests ).toBe( 2 );
+			await page.keyboard.press( 'Tab' );
+			await expect( edit ).toBeFocused();
+			letGo();
+			await expect( report ).not.toBeChecked();
+			await expect( report ).toBeEnabled();
+			await expect( edit ).toBeFocused();
+
+			// On again, and the page is taken back to a draft: the switch can still be
+			// turned off, and then cannot be turned on.
+			hold = false;
+			await report.focus();
+			await page.keyboard.press( 'Space' );
+			await expect( report ).toBeChecked();
+			await requestUtils.rest( {
+				method: 'POST',
+				path: `/wp/v2/pages/${ made.page.id }`,
+				data: { status: 'draft' },
+			} );
+			await page.reload();
+			await expect( report ).toBeChecked();
+			await expect( report ).toBeEnabled();
+			await expect( report ).toHaveAccessibleDescription( NOT_PUBLISHED );
+
+			hold = true;
+			await report.focus();
+			await page.keyboard.press( 'Space' );
+			await expect.poll( () => requests ).toBe( 4 );
+			await expect( report ).toBeFocused();
+			letGo();
+			await expect( report ).not.toBeChecked();
+			// Focus is still on the switch, which says why it is off.
+			await expect( report ).toBeFocused();
+			await expectOff();
+			await expect( report ).toHaveAccessibleDescription( NOT_PUBLISHED );
+
+			// A press does nothing, and Tab still finds the switch.
+			await page.keyboard.press( 'Space' );
+			await page.keyboard.press( 'Tab' );
+			await expect( edit ).toBeFocused();
+			await page.keyboard.press( 'Shift+Tab' );
+			await expect( report ).toBeFocused();
+			await expect( report ).not.toBeChecked();
+			expect( requests ).toBe( 4 );
+		} finally {
+			await httpsPages( false );
+			await setState( 'not_connected' );
+			await setPlugin( requestUtils, STATES, 'inactive' );
+			await requestUtils.deleteAllPages();
 		}
 	} );
 

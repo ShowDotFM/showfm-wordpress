@@ -335,6 +335,27 @@ $showfm-small: 600px;
 	color: #996800;
 }
 
+// Booking: the report switch stays within reach of the keyboard while it is off. WordPress
+// draws a toggle that is off dimmed, and some versions dim its focus ring with it, so the
+// ring is drawn round the switch and its label instead, where nothing dims it.
+.showfm-report.is-off {
+	.components-base-control__field:focus-within {
+		outline: 2px solid var( --wp-admin-theme-color, #2271b1 );
+		outline-offset: 4px;
+		border-radius: 2px;
+	}
+
+	.components-form-toggle__input:focus + .components-form-toggle__track {
+		box-shadow: none;
+	}
+
+	.components-form-toggle
+		input.components-form-toggle__input[type='checkbox'],
+	.components-toggle-control__label {
+		cursor: default;
+	}
+}
+
 // Display.
 
 .showfm-toggles.components-card__body {
