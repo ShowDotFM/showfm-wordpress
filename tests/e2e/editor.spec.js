@@ -768,6 +768,142 @@ test.describe( 'show.fm blocks by keyboard: a button that swaps the block’s co
 		await expectFocus( editor, page, SELECT, `ArrowDown to "${ player }"` );
 	} );
 
+	for ( const [ kind, add ] of [
+		[
+			'an Episode list',
+			async ( editor ) => {
+				await editor.insertBlock( { name: 'showfm/episodes' } );
+				await chooseByAddress( editor );
+				await expect(
+					editor.canvas.locator( 'showfm-episodes' )
+				).toHaveCount( 1 );
+			},
+		],
+		[
+			'a Player set to the latest episode',
+			async ( editor ) => {
+				await editor.insertBlock( { name: 'showfm/player' } );
+				await chooseByAddress( editor, 'Latest episode' );
+				await expect(
+					editor.canvas.locator( 'showfm-player' )
+				).toHaveCount( 1 );
+			},
+		],
+	] ) {
+		test( `Transcript: an episode of its own chosen in this visit, then the select to ${ kind } and back`, async ( {
+			editor,
+			page,
+		} ) => {
+			const SELECT = 'page: select "Player"';
+			await add( editor );
+			await editor.insertBlock( { name: 'showfm/transcript' } );
+			const transcript = editor.canvas.locator(
+				'[data-type="showfm/transcript"]'
+			);
+			const players = transcript.locator( '.showfm-show' );
+			await expect( players ).toHaveCount( 1 );
+
+			// One episode's transcript, chosen by keyboard.
+			await press(
+				page,
+				transcript.getByRole( 'button', {
+					name: 'Show one episode’s transcript instead',
+				} )
+			);
+			await expectFocus(
+				editor,
+				page,
+				ADDRESS,
+				'"Show one episode’s transcript instead"'
+			);
+			await page.keyboard.type( 'the-long-table.show.fm' );
+			await press(
+				page,
+				transcript.getByRole( 'button', { name: 'Continue' } )
+			);
+			await transcript
+				.getByRole( 'radio', { name: new RegExp( SOURDOUGH_TITLE ) } )
+				.focus();
+			await page.keyboard.press( 'Space' );
+			await press(
+				page,
+				transcript.getByRole( 'button', { name: 'Use this episode' } )
+			);
+			await expect(
+				editor.canvas.locator( 'showfm-transcript' )
+			).toHaveCount( 1 );
+
+			const sidebar = await blockSidebar( editor, page );
+			const select = sidebar.getByRole( 'combobox', { name: 'Player' } );
+			const followed = (
+				await select.locator( 'option' ).allTextContents()
+			)[ 1 ].trim();
+			await select.focus();
+			await expect( select.locator( 'option:checked' ) ).toHaveText(
+				'This episode only'
+			);
+			const first = await select.elementHandle();
+
+			// It follows the block, which has no single episode.
+			await page.keyboard.press( 'ArrowDown' );
+			await expect
+				.soft( select.locator( 'option:checked' ) )
+				.toHaveText( followed, { timeout: 5000 } );
+			await expectFocus(
+				editor,
+				page,
+				SELECT,
+				`ArrowDown to "${ followed }"`
+			);
+
+			// Back to the first choice: the transcript follows nothing and has no episode.
+			// The select is the same element, with focus, and both panels are there.
+			await page.keyboard.press( 'ArrowUp' );
+			await expect
+				.soft( select.locator( 'option:checked' ) )
+				.toHaveText( 'Whatever plays on the page', { timeout: 5000 } );
+			await expectFocus(
+				editor,
+				page,
+				SELECT,
+				'ArrowUp to "Whatever plays on the page"'
+			);
+			expect
+				.soft(
+					await first.evaluate(
+						( node ) =>
+							node.isConnected &&
+							node === node.ownerDocument.activeElement
+					),
+					'The select is the element it was, and has focus'
+				)
+				.toBe( true );
+			await expect
+				.soft( sidebar.getByRole( 'button', { name: 'Follows' } ) )
+				.toBeVisible();
+			await expect
+				.soft( sidebar.getByRole( 'button', { name: 'Size' } ) )
+				.toBeVisible();
+			// The block asks which player to follow. It is not a block that was never set up.
+			await expect.soft( players ).toHaveCount( 1 );
+			await expect
+				.soft( transcript.getByLabel( 'Show address or slug' ) )
+				.toHaveCount( 0 );
+
+			// And on again from there.
+			await page.keyboard.press( 'ArrowDown' );
+			await expect
+				.soft( select.locator( 'option:checked' ) )
+				.toHaveText( followed, { timeout: 5000 } );
+			await expectFocus(
+				editor,
+				page,
+				SELECT,
+				`ArrowDown to "${ followed }" again`
+			);
+		} );
+	}
+
 	test( 'Connected: the list of shows and the address form', async ( {
 		admin,
 		editor,

@@ -110,6 +110,15 @@ export default function TranscriptEdit( props ) {
 		}
 	}, [ followed, followedEpisode, attributes.episode, setAttributes ] );
 
+	// The choice of an own episode ends when the transcript follows a player, however it
+	// came to follow one: by the select, by a player's button, or by an undo. Left with no
+	// player after that, the block asks which player to follow.
+	useEffect( () => {
+		if ( attributes.for ) {
+			setOwnEpisode( false );
+		}
+	}, [ attributes.for ] );
+
 	const follow = ( targetId ) => {
 		const target = followable.find(
 			( block ) => block.clientId === targetId

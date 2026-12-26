@@ -9,7 +9,7 @@ import {
 } from '@wordpress/block-editor';
 import { ToolbarButton, ToolbarGroup } from '@wordpress/components';
 import { speak } from '@wordpress/a11y';
-import { useRef, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 import { request } from '../api';
@@ -96,6 +96,17 @@ export default function ShowfmBlockEdit( {
 	const [ changingShow, setChangingShow ] = useState( false );
 	// The episode most recently chosen, so a slower lookup for an earlier one is ignored.
 	const chosen = useRef( null );
+	// While the block shows something of its own, this flow keeps nothing of the visit: an
+	// episode list or a list of shows left open, and an answer still on its way, belong to
+	// what the block showed before. The flow starts again from the block's attributes.
+	const hidden = !! instead;
+	useEffect( () => {
+		if ( hidden ) {
+			chosen.current = null;
+			setPicking( false );
+			setChangingShow( false );
+		}
+	}, [ hidden, setPicking ] );
 	const { episode, podcast, snapshot = {} } = attributes;
 	const configured =
 		!! episode || ( !! podcast && ( ! needsEpisode || !! snapshot.title ) );
