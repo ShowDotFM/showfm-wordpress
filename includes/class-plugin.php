@@ -31,6 +31,7 @@ final class Plugin {
 		Ping_Endpoint::PULL_HOOK,
 		Account::REFRESH_HOOK,
 		Health::SOON_HOOK,
+		Link_Checks::CLEANUP_HOOK,
 	);
 
 	/**
@@ -77,6 +78,7 @@ final class Plugin {
 		add_action( Health::HOOK, array( self::health(), 'run' ) );
 		add_action( Health::SOON_HOOK, array( self::health(), 'run' ) );
 		Booking::register();
+		Link_Checks::register();
 		add_action( Account::REFRESH_HOOK, array( Account::class, 'run_refresh' ) );
 		// phpcs:ignore WordPress.WP.CronInterval.ChangeDetected -- Sync::schedules sets a 900-second interval.
 		add_filter( 'cron_schedules', array( Sync::class, 'schedules' ) );
