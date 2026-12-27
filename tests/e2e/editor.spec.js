@@ -1305,6 +1305,275 @@ test.describe( 'show.fm blocks by keyboard: a button that swaps the block’s co
 		await expectFocus( editor, page, SEARCH, 'the block has loaded' );
 	} );
 
+	/**
+	 * Holds the editor's requests about one episode open until `letGo` is called, which
+	 * also waits for the held answers to reach the page.
+	 *
+	 * @param {import('@playwright/test').Page} page Page.
+	 * @return {Promise<{asked: () => number, letGo: () => Promise<void>}>} The count, and what ends the wait.
+	 */
+	async function holdEpisodeRequests( page ) {
+		const held = [];
+		let asked = 0;
+		let answered = 0;
+		await page.route(
+			( url ) =>
+				/\/showfm\/v1\/editor\/episode([?&]|$)/.test(
+					decodeURIComponent( url.href )
+				),
+			async ( route ) => {
+				asked++;
+				await new Promise( ( resolve ) => held.push( resolve ) );
+				const response = await route.fetch();
+				await route.fulfill( { response } );
+				answered++;
+			}
+		);
+		return {
+			asked: () => asked,
+			letGo: async () => {
+				const waiting = held.splice( 0 );
+				const due = answered + waiting.length;
+				waiting.forEach( ( resolve ) => resolve() );
+				await expect.poll( () => answered ).toBe( due );
+				// Time for the page to act on the answers.
+				await page.waitForTimeout( 500 );
+			},
+		};
+	}
+
+	const OTHER_SHOW = '44444444-4444-4444-8444-444444444444';
+
+	/**
+	 * Answers the editor's requests about a second show, "second-show", from the first
+	 * show's answers with the show's id, name and address changed.
+	 *
+	 * @param {import('@playwright/test').Page} page Page.
+	 */
+	async function standInSecondShow( page ) {
+		await page.route(
+			( url ) => {
+				const asked = decodeURIComponent( url.href );
+				return (
+					/\/showfm\/v1\/editor\//.test( asked ) &&
+					( asked.includes( 'second-show' ) ||
+						asked.includes( OTHER_SHOW ) )
+				);
+			},
+			async ( route ) => {
+				const response = await route.fetch( {
+					url: route
+						.request()
+						.url()
+						.replaceAll( 'second-show', 'the-long-table' )
+						.replaceAll( OTHER_SHOW, PODCAST ),
+				} );
+				await route.fulfill( {
+					status: response.status(),
+					contentType: 'application/json',
+					body: ( await response.text() )
+						.replaceAll( PODCAST, OTHER_SHOW )
+						.replaceAll( 'The Long Table', 'Second Helpings' )
+						.replaceAll( 'the-long-table', 'second-show' ),
+				} );
+			}
+		);
+	}
+
+	/**
+	 * The attributes of the page's last block of a kind, as the editor has them.
+	 *
+	 * @param {import('@playwright/test').Page} page Page.
+	 * @param {string}                          name The block's name.
+	 * @return {Promise<Object>} Its attributes.
+	 */
+	const attributesOf = ( page, name ) =>
+		page.evaluate(
+			( kind ) =>
+				JSON.parse(
+					JSON.stringify(
+						window.wp.data
+							.select( 'core/block-editor' )
+							.getBlocks()
+							.filter( ( block ) => block.name === kind )
+							.pop().attributes
+					)
+				),
+			name
+		);
+
+	/**
+	 * Chooses a show by its address and its first listed episode, by keyboard.
+	 *
+	 * @param {import('@playwright/test').Page}    page  Page.
+	 * @param {import('@playwright/test').Locator} block The block.
+	 */
+	async function chooseEpisodeByKeyboard( page, block ) {
+		await block.getByLabel( 'Show address or slug' ).focus();
+		await page.keyboard.type( 'the-long-table.show.fm' );
+		await page.keyboard.press( 'Enter' );
+		await block
+			.getByRole( 'radio', { name: new RegExp( SOURDOUGH_TITLE ) } )
+			.focus();
+		await page.keyboard.press( 'Space' );
+		await press(
+			page,
+			block.getByRole( 'button', { name: 'Use this episode' } )
+		);
+	}
+
+	for ( const [ kind, name ] of [
+		[ 'Player', 'showfm/player' ],
+		[ 'Transcript', 'showfm/transcript' ],
+	] ) {
+		test( `${ kind }: an episode is chosen and the choice undone before show.fm answers about it: nothing is written, and the episode list stays`, async ( {
+			editor,
+			page,
+			pageUtils,
+		} ) => {
+			await editor.insertBlock( { name } );
+			const block = editor.canvas.locator( `[data-type="${ name }"]` );
+			const episodes = await holdEpisodeRequests( page );
+			await chooseEpisodeByKeyboard( page, block );
+			await expect.poll( episodes.asked ).toBeGreaterThan( 0 );
+			expect( ( await attributesOf( page, name ) ).episode ).toBe(
+				SOURDOUGH
+			);
+
+			await pageUtils.pressKeys( 'primary+z' );
+			await expectFocus( editor, page, SEARCH, 'the undo' );
+			const before = await attributesOf( page, name );
+			expect( before.episode ).toBeUndefined();
+			expect( before.snapshot ).toEqual( {} );
+
+			await episodes.letGo();
+			expect
+				.soft(
+					await attributesOf( page, name ),
+					'The block after show.fm’s answer'
+				)
+				.toEqual( before );
+			await expect
+				.soft( block.getByLabel( 'Search episodes' ) )
+				.toBeVisible();
+			await expectFocus( editor, page, SEARCH, 'show.fm’s answer' );
+		} );
+
+		test( `${ kind }: an episode is chosen, then another show before show.fm answers about the episode: nothing of it is written under that show`, async ( {
+			editor,
+			page,
+		} ) => {
+			const toolbar = page.getByRole( 'toolbar', {
+				name: 'Block tools',
+			} );
+			await standInSecondShow( page );
+			await editor.insertBlock( { name } );
+			const block = editor.canvas.locator( `[data-type="${ name }"]` );
+			const episodes = await holdEpisodeRequests( page );
+			await chooseEpisodeByKeyboard( page, block );
+			await expect.poll( episodes.asked ).toBeGreaterThan( 0 );
+
+			// By keyboard: "Change episode", "Change", and the other show's address.
+			await editor.showBlockToolbar();
+			await press(
+				page,
+				toolbar.getByRole( 'button', { name: 'Change episode' } )
+			);
+			await expectFocus( editor, page, SEARCH, '"Change episode"' );
+			await press(
+				page,
+				block.getByRole( 'button', { name: 'Change', exact: true } )
+			);
+			await expectFocus( editor, page, ADDRESS, '"Change"' );
+			await page.keyboard.type( 'second-show' );
+			await page.keyboard.press( 'Enter' );
+			await expect( block.getByText( 'Second Helpings' ) ).toBeVisible();
+			await expectFocus(
+				editor,
+				page,
+				SEARCH,
+				'the other show’s address'
+			);
+			const before = await attributesOf( page, name );
+			expect( before.podcast ).toBe( OTHER_SHOW );
+			expect( before.episode ).toBeUndefined();
+			expect( before.snapshot ).toEqual( {} );
+
+			await episodes.letGo();
+			expect
+				.soft(
+					await attributesOf( page, name ),
+					'The block after show.fm’s answer about the first show’s episode'
+				)
+				.toEqual( before );
+			await expect
+				.soft( block.getByLabel( 'Search episodes' ) )
+				.toBeVisible();
+			await expectFocus( editor, page, SEARCH, 'show.fm’s answer' );
+		} );
+	}
+
+	test( 'Transcript: an episode of its own that an undo brings back from following a player gets its listen and audio addresses', async ( {
+		editor,
+		page,
+		pageUtils,
+	} ) => {
+		const name = 'showfm/transcript';
+		await editor.insertBlock( {
+			name: 'showfm/player',
+			attributes: {
+				id: 'showfm-player-latest',
+				podcast: PODCAST,
+				snapshot: {
+					title: 'The Long Table',
+					listenUrl: 'https://the-long-table.show.fm',
+				},
+			},
+		} );
+		await editor.insertBlock( { name } );
+		const transcript = editor.canvas.locator( `[data-type="${ name }"]` );
+		const episodes = await holdEpisodeRequests( page );
+		await press(
+			page,
+			transcript.getByRole( 'button', {
+				name: 'Show one episode’s transcript instead',
+			} )
+		);
+		await chooseEpisodeByKeyboard( page, transcript );
+		await expect.poll( episodes.asked ).toBeGreaterThan( 0 );
+		const own = await attributesOf( page, name );
+		expect( own.snapshot ).toEqual( { title: SOURDOUGH_TITLE } );
+
+		// The select goes to the player before show.fm has answered about the episode.
+		const sidebar = await blockSidebar( editor, page );
+		await sidebar.getByRole( 'combobox', { name: 'Player' } ).focus();
+		await page.keyboard.press( 'ArrowDown' );
+		await expect
+			.poll( async () => ( await attributesOf( page, name ) ).for )
+			.toBe( 'showfm-player-latest' );
+		const following = await attributesOf( page, name );
+		await episodes.letGo();
+		expect(
+			await attributesOf( page, name ),
+			'The following transcript after show.fm’s answer about the own episode'
+		).toEqual( following );
+
+		// The own episode comes back, and has what show.fm said about it.
+		await pageUtils.pressKeys( 'primary+z' );
+		await expect
+			.poll( () => attributesOf( page, name ), { timeout: 5000 } )
+			.toEqual( {
+				...own,
+				snapshot: {
+					title: SOURDOUGH_TITLE,
+					listenUrl: 'https://the-long-table.show.fm/e/sourdough',
+					audioUrl: 'https://m.cdn.media/e2e/sourdough.mp3',
+				},
+			} );
+		// The block's own question about its episode is let through.
+		await episodes.letGo();
+	} );
+
 	test( 'Connected: the list of shows and the address form', async ( {
 		admin,
 		editor,

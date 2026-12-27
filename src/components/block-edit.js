@@ -97,20 +97,32 @@ export default function ShowfmBlockEdit( {
 	const [ ownPicking, setOwnPicking ] = useState( false );
 	const [ picking, setPicking ] = editState || [ ownPicking, setOwnPicking ];
 	const [ changingShow, setChangingShow ] = useState( false );
-	// The episode most recently chosen, so a slower lookup for an earlier one is ignored.
-	const chosen = useRef( null );
 	// While the block shows something of its own, this flow keeps nothing of the visit: an
-	// episode list or a list of shows left open, and an answer still on its way, belong to
-	// what the block showed before. The flow starts again from the block's attributes.
+	// episode list or a list of shows left open belongs to what the block showed before.
+	// The flow starts again from the block's attributes.
 	const hidden = !! instead;
 	useEffect( () => {
 		if ( hidden ) {
-			chosen.current = null;
 			setPicking( false );
 			setChangingShow( false );
 		}
 	}, [ hidden, setPicking ] );
 	const { episode, podcast, snapshot = {} } = attributes;
+	// What show.fm says about a chosen episode is written only into a block that has that
+	// episode. The block may have moved on by the time the answer comes: the choice was
+	// undone, or another episode, another show or a player was chosen. The answer is then
+	// kept, and written if the block comes back to that episode, as it does by an undo.
+	const own = hidden ? undefined : episode;
+	const current = useRef();
+	current.current = own;
+	const answers = useRef( new Map() );
+	useEffect( () => {
+		const kept = answers.current.get( own );
+		if ( kept ) {
+			answers.current.delete( own );
+			setAttributes( { snapshot: kept } );
+		}
+	}, [ own, setAttributes ] );
 	const configured =
 		!! episode || ( !! podcast && ( ! needsEpisode || !! snapshot.title ) );
 
@@ -161,7 +173,6 @@ export default function ShowfmBlockEdit( {
 	const chooseEpisode = ( choice, show ) => {
 		swapped();
 		setPicking( false );
-		chosen.current = choice === LATEST ? LATEST : choice.id;
 		if ( choice === LATEST ) {
 			said(
 				/* translators: %s: the title of a show. */
@@ -180,6 +191,8 @@ export default function ShowfmBlockEdit( {
 			__( 'Episode set to %s.', 'showfm' ),
 			choice.title
 		);
+		// show.fm is asked again about this episode: an earlier answer is not needed.
+		answers.current.delete( choice.id );
 		setAttributes( {
 			episode: choice.id,
 			podcast: show.id,
@@ -188,14 +201,14 @@ export default function ShowfmBlockEdit( {
 		// The picker has no links; the episode route has the public listen and audio URLs.
 		request( 'episode', { id: choice.id, podcast: show.id } ).then(
 			( detail ) => {
-				if (
-					chosen.current === choice.id &&
-					detail.state === 'ok' &&
-					detail.episode
-				) {
-					setAttributes( {
-						snapshot: episodeSnapshot( detail.episode ),
-					} );
+				if ( detail.state !== 'ok' || ! detail.episode ) {
+					return;
+				}
+				const full = episodeSnapshot( detail.episode );
+				if ( current.current === choice.id ) {
+					setAttributes( { snapshot: full } );
+				} else {
+					answers.current.set( choice.id, full );
 				}
 			}
 		);

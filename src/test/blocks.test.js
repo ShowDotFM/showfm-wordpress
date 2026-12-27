@@ -1391,3 +1391,272 @@ describe( 'post panel', () => {
 		expect( screen.queryByRole( 'link' ) ).toBeNull();
 	} );
 } );
+
+describe( 'what show.fm says about a chosen episode, when it comes after the block has moved on', () => {
+	const OTHER = {
+		...SHOW,
+		id: '44444444-4444-4444-8444-444444444444',
+		title: 'Second Helpings',
+		listen: 'https://second-helpings.show.fm',
+	};
+	// The episode as the list of episodes has it, without its addresses, and as show.fm
+	// answers about it alone, with them.
+	const LISTED = { ...EPISODE, listen: undefined, audio: undefined };
+	const FULL = {
+		title: 'Sourdough',
+		listenUrl: 'https://the-long-table.show.fm/e/sourdough',
+		audioUrl: 'https://m.cdn.media/sourdough.mp3',
+	};
+	const PLAYER = {
+		clientId: 'bbbbbbbb-2',
+		name: 'showfm/player',
+		attributes: {
+			id: 'showfm-p2',
+			podcast: SHOW.id,
+			snapshot: { title: 'Supper Club' },
+		},
+	};
+
+	/**
+	 * A Player or a Transcript whose attributes are kept, as the editor keeps them.
+	 *
+	 * @param {Object}                 props
+	 * @param {boolean}                props.transcript Whether the block is a Transcript.
+	 * @param {Object}                 props.editor     Given `attributes`, and `undoTo`, which puts
+	 *                                                  earlier attributes back as the editor's Undo
+	 *                                                  and Redo do.
+	 * @param {(next: Object) => void} props.onSet      Told what the block sets.
+	 */
+	function Kept( { transcript, editor, onSet } ) {
+		const [ attributes, setState ] = useState( {} );
+		editor.attributes = attributes;
+		editor.undoTo = setState;
+		const setAttributes = ( next ) => {
+			onSet( next );
+			setState( ( current ) => ( { ...current, ...next } ) );
+		};
+		return transcript ? (
+			<TranscriptEdit
+				attributes={ attributes }
+				setAttributes={ setAttributes }
+			/>
+		) : (
+			<ShowfmBlockEdit
+				type="player"
+				name="showfm/player"
+				label="show.fm Player"
+				needsEpisode
+				attributes={ attributes }
+				setAttributes={ setAttributes }
+			/>
+		);
+	}
+
+	/**
+	 * Holds every answer about one episode until the function it returns is called.
+	 *
+	 * @return {() => Promise<void>} Lets the answers come.
+	 */
+	function holdEpisode() {
+		const late = [];
+		request.mockImplementation( ( route, args = {} ) => {
+			if ( route === 'episode' ) {
+				return new Promise( ( resolve ) => late.push( resolve ) );
+			}
+			if ( route === 'shows' ) {
+				return Promise.resolve( {
+					state: 'ok',
+					connected: true,
+					shows: [ SHOW, OTHER ],
+				} );
+			}
+			if ( route === 'show' ) {
+				return Promise.resolve( {
+					state: 'ok',
+					show: args.ref === OTHER.id ? OTHER : SHOW,
+				} );
+			}
+			return Promise.resolve( { state: 'ok', episodes: [ LISTED ] } );
+		} );
+		return () =>
+			act( async () => {
+				expect( late.length ).toBeGreaterThan( 0 );
+				late.splice( 0 ).forEach( ( resolve ) =>
+					resolve( {
+						state: 'ok',
+						episode: { ...EPISODE, transcript: true },
+					} )
+				);
+			} );
+	}
+
+	/**
+	 * Chooses the show and its episode.
+	 *
+	 * @param {Object} editor The editor's side of `Kept`.
+	 * @return {Promise<Object[]>} The attributes before the episode was chosen, and after.
+	 */
+	async function chooseEpisode( editor ) {
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		const before = editor.attributes;
+		fireEvent.click(
+			await screen.findByRole( 'radio', { name: /Sourdough/ } )
+		);
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Use this episode' } )
+		);
+		expect( editor.attributes ).toEqual( {
+			episode: EPISODE.id,
+			podcast: SHOW.id,
+			snapshot: { title: 'Sourdough' },
+		} );
+		return [ before, editor.attributes ];
+	}
+
+	const BLOCKS = [
+		[ 'Player', false ],
+		[ 'Transcript', true ],
+	];
+
+	it.each( BLOCKS )(
+		'%s: writes nothing when the choice was undone before the answer came, and keeps the episode list and focus in its search',
+		async ( _, transcript ) => {
+			const editor = {};
+			const onSet = vi.fn();
+			const letGo = holdEpisode();
+			render(
+				<Kept
+					transcript={ transcript }
+					editor={ editor }
+					onSet={ onSet }
+				/>
+			);
+			const [ before ] = await chooseEpisode( editor );
+
+			act( () => editor.undoTo( before ) );
+			const search = await screen.findByLabelText( 'Search episodes' );
+			await waitFor( () => expect( search ).toHaveFocus() );
+			onSet.mockClear();
+			await letGo();
+
+			expect( onSet ).not.toHaveBeenCalled();
+			expect( editor.attributes ).toEqual( before );
+			expect( screen.getByLabelText( 'Search episodes' ) ).toBe( search );
+			expect( search ).toHaveFocus();
+		}
+	);
+
+	it.each( BLOCKS )(
+		'%s: writes the answer once a redo brings the chosen episode back',
+		async ( _, transcript ) => {
+			const editor = {};
+			const onSet = vi.fn();
+			const letGo = holdEpisode();
+			render(
+				<Kept
+					transcript={ transcript }
+					editor={ editor }
+					onSet={ onSet }
+				/>
+			);
+			const [ before, chosen ] = await chooseEpisode( editor );
+			act( () => editor.undoTo( before ) );
+			await screen.findByLabelText( 'Search episodes' );
+			await letGo();
+
+			act( () => editor.undoTo( chosen ) );
+
+			await waitFor( () =>
+				expect( editor.attributes ).toEqual( {
+					...chosen,
+					snapshot: FULL,
+				} )
+			);
+		}
+	);
+
+	it.each( BLOCKS )(
+		'%s: writes nothing under another show that was chosen before the answer came',
+		async ( _, transcript ) => {
+			const editor = {};
+			const onSet = vi.fn();
+			const letGo = holdEpisode();
+			render(
+				<Kept
+					transcript={ transcript }
+					editor={ editor }
+					onSet={ onSet }
+				/>
+			);
+			await chooseEpisode( editor );
+
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Change episode' } )
+			);
+			await screen.findByLabelText( 'Search episodes' );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Change' } ) );
+			fireEvent.click( await screen.findByText( 'Second Helpings' ) );
+			const search = await screen.findByLabelText( 'Search episodes' );
+			await waitFor( () => expect( search ).toHaveFocus() );
+			const other = {
+				podcast: OTHER.id,
+				episode: undefined,
+				snapshot: {},
+			};
+			expect( editor.attributes ).toEqual( other );
+			onSet.mockClear();
+			await letGo();
+
+			expect( onSet ).not.toHaveBeenCalled();
+			expect( editor.attributes ).toEqual( other );
+			expect( screen.getByLabelText( 'Search episodes' ) ).toBe( search );
+			expect( search ).toHaveFocus();
+		}
+	);
+
+	it.each( [
+		[ 'the answer came while the transcript followed a player', true ],
+		[ 'the answer comes after the undo', false ],
+	] )(
+		'Transcript: an undo brings an own episode back from following a player, and it gets its addresses: %s',
+		async ( _, answerFirst ) => {
+			followable.push( PLAYER );
+			const editor = {};
+			const onSet = vi.fn();
+			const letGo = holdEpisode();
+			render( <Kept transcript editor={ editor } onSet={ onSet } /> );
+			fireEvent.click(
+				screen.getByRole( 'button', {
+					name: 'Show one episode’s transcript instead',
+				} )
+			);
+			const [ , own ] = await chooseEpisode( editor );
+
+			// The select goes to the player before show.fm has answered.
+			fireEvent.change(
+				screen.getByRole( 'combobox', { name: 'Player' } ),
+				{ target: { value: PLAYER.clientId } }
+			);
+			await act( async () => {} );
+			expect( editor.attributes.for ).toBe( 'showfm-p2' );
+			onSet.mockClear();
+			if ( answerFirst ) {
+				await letGo();
+			}
+			// Nothing is written into a transcript that follows a player.
+			expect( onSet ).not.toHaveBeenCalled();
+
+			act( () => editor.undoTo( own ) );
+			if ( ! answerFirst ) {
+				await letGo();
+			}
+
+			await waitFor( () =>
+				expect( editor.attributes ).toEqual( {
+					...own,
+					snapshot: FULL,
+				} )
+			);
+		}
+	);
+} );
