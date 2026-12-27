@@ -106,7 +106,7 @@ final class Embed {
 				return '';
 			}
 			// A standalone transcript links to the listen page; it never fetches VTT in PHP.
-			$html = 'transcript' === $type ? Fallback::episode_list( $episode, array() ) : self::named_audio( Fallback::episode( $episode ), $episode['title'] ?? '' );
+			$html = 'transcript' === $type ? Fallback::episode_list( $episode, array() ) : Fallback::episode( $episode );
 			if ( $public && Embed_Settings::enabled( Embed_Settings::JSON_LD ) ) {
 				$json = '<script type="application/ld+json">' . Fallback::json_ld( $episode ) . '</script>';
 			}
@@ -140,24 +140,6 @@ final class Embed {
 			return '';
 		}
 		return self::element( $type, $attrs, $input, '<a href="' . esc_url( $attrs['link'] ) . '">' . esc_html__( 'Book a time on show.fm', 'showfm' ) . '</a>', $block );
-	}
-
-	/**
-	 * Names the fallback's audio player after its episode, so that a page with several does
-	 * not read as several players with no name. `Fallback` itself stays as the package
-	 * writes it.
-	 *
-	 * @param string $html  Escaped fallback markup.
-	 * @param mixed  $title Episode title.
-	 */
-	private static function named_audio( string $html, $title ): string {
-		$title = is_string( $title ) ? trim( $title ) : '';
-		$open  = '<audio controls ';
-		$at    = strpos( $html, $open );
-		if ( '' === $title || false === $at ) {
-			return $html;
-		}
-		return substr_replace( $html, '<audio controls aria-label="' . Fallback::escape( $title ) . '" ', $at, strlen( $open ) );
 	}
 
 	/**

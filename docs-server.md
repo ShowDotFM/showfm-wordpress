@@ -2,12 +2,12 @@
 
 Run `npm ci`, `npm run build` and `composer install` before starting WordPress.
 `npm run zip` builds the editor entry point and copies every file from the exact
-`@showfm/embed@1.9.1` CDN distribution. `npm run test:assets` compares file lists
+`@showfm/embed@1.11.0` CDN distribution. `npm run test:assets` compares file lists
 and SHA-256 hashes, including locales and future chunks. The package's MIT
 licence is in `assets/showfm-embed-license.txt`. The package builds hls.js into
 `chunks/hls-*.js`; the licences and notices of the third-party code in the bundle are in
-`assets/showfm-embed-third-party-notices.txt`, which the same script holds by its SHA-256
-(see docs-release.md). WordPress supplies the editor's React
+`assets/showfm-embed/THIRD-PARTY-NOTICES.txt`, which the package ships and the same script
+holds byte for byte with the other files (see docs-release.md). WordPress supplies the editor's React
 and block libraries through the generated dependency file.
 
 The four dynamic player blocks are `showfm/player`, `showfm/episodes`, `showfm/play` and
@@ -294,9 +294,11 @@ transcript. A Transcript block with its own height sets `--showfm-height` to the
 57px (the search row and border), which the package's facade and fallback reserve.
 
 The fallback of a Player (standard and compact) and of a Play button is the episode's link
-and an `<audio controls preload="none">`. `Fallback` writes it as the package does, and
-`Embed` then names the audio player after its episode: `aria-label` with the title, escaped,
-or no name when there is no title. A page with several then reads as several named players.
+and an `<audio controls preload="none">`. `Fallback` writes it as the package does, which
+from 1.10.0 names the audio player after its episode: `aria-label` with the title, escaped,
+after `src`, or no name when the title is empty or only spaces, tabs and line breaks. A page
+with several then reads as several named players. Before the package did so, `Embed` added
+the name itself.
 In `assets/blocks.css` the audio player is never wider than its place. That also holds once
 the element is defined and still shows the fallback: the Play button's own code is a
 separate file (`chunks/play-*.js`), and until it has loaded, or when it can't be, the
@@ -343,7 +345,7 @@ result; CI regenerates and rejects a diff. PHPUnit compares every output byte,
 including serialised JSON-LD. Run single-site and multisite PHPUnit plus the
 Playwright no-JavaScript fallback test.
 
-The pinned 1.9.1 package registers all six elements (`showfm-player`, `showfm-episodes`,
+The pinned 1.11.0 package registers all six elements (`showfm-player`, `showfm-episodes`,
 `showfm-play`, `showfm-transcript`, `showfm-booking` and `showfm-booking-receipt`), loading the
 list, play button, transcript, video and booking code, and hls.js, from `chunks/` next to
 `v1.js`. A page with no booking element never loads the booking chunk. With "Load players only after a visitor clicks" on, the front end
