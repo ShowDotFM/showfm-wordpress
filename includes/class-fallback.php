@@ -1,6 +1,7 @@
 <?php
 /**
- * Byte-compatible port of @showfm/embed 1.1.0 src/lib/fallback.ts (MIT).
+ * Byte-compatible port of src/lib/fallback.ts (MIT) in the bundled @showfm/embed, the
+ * version in Assets::VERSION.
  *
  * @package ShowFM
  */
