@@ -48,6 +48,17 @@ describe( 'Display tab', () => {
 		expect( apiFetch ).toHaveBeenCalledWith( { path: DISPLAY_PATH } );
 	} );
 
+	it( 'says what loading after a click does to a booking form', async () => {
+		apiFetch.mockResolvedValueOnce( DEFAULTS );
+		render( <DisplayTab /> );
+
+		expect(
+			await screen.findByText(
+				'Nothing loads from show.fm until someone presses play. A booking form has nothing to press: it stays a link to the booking page until your consent tool loads show.fm content. Turn this on if your cookie consent tool needs it.'
+			)
+		).toBeInTheDocument();
+	} );
+
 	it( 'saves the switches together', async () => {
 		apiFetch.mockResolvedValueOnce( DEFAULTS );
 		render( <DisplayTab /> );

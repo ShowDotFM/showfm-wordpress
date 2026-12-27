@@ -13,7 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Every show.fm host the plugin uses comes from here: the API (the only host the site key
- * is ever sent to), the app, the listen domain, the media hosts and the embed hosts.
+ * is ever sent to), the app, the listen domain, the media hosts, the embed hosts and the
+ * booking host.
  *
  * Production is built in. A site's own code, such as a must-use plugin, can return another
  * show.fm environment for testing from the `showfm_environment` filter:
@@ -25,13 +26,27 @@ if ( ! defined( 'ABSPATH' ) ) {
  *             'listen' => 'example.test',
  *             'media'  => array( 'm.example.test' ),
  *             'embed'  => array( 'embed.example.test' ),
+ *             'booking' => 'https://book.example.test',
  *         );
  *     } );
  *
- * Every part must be given. `api` and `app` are https origins, `listen` is the domain whose
- * subdomains serve listen pages, and `media` and `embed` list hosts. Hosts are plain names:
- * no wildcards, ports, credentials or IP addresses. If anything is missing or invalid the
- * whole value is ignored and production is used.
+ * Every part but `booking` must be given. `api` and `app` are https origins, `listen` is the
+ * domain whose subdomains serve listen pages, and `media` and `embed` list hosts. Hosts are
+ * plain names: no wildcards, ports, credentials or IP addresses. If anything is missing or
+ * invalid the whole value is ignored and production is used.
+ *
+ * `booking` is the https origin that serves the environment's booking pages. An environment
+ * given without one, or with null, '' or false for it, has no booking host: the booking
+ * blocks render nothing there, and production's booking host is never used in its place.
+ * That holds when another environment names production's booking host too: it gets none.
+ * So does a booking origin with a colon and no port, or with an at sign, in its host part:
+ * the environment has no booking host and its other parts stand. Any other value that is
+ * not an https origin makes the whole value invalid, as above.
+ *
+ * "Production" here means the values of PRODUCTION exactly: the same API, app and listen
+ * domain, and the same media and embed hosts in the same order. A value that differs in any
+ * of them, even by the order of two hosts, is another environment, and has a booking host
+ * only if it names one of its own.
  */
 final class Environment {
 
@@ -40,11 +55,12 @@ final class Environment {
 
 	/** Production show.fm. */
 	const PRODUCTION = array(
-		'api'    => 'https://api.show.fm',
-		'app'    => 'https://my.show.fm',
-		'listen' => 'show.fm',
-		'media'  => array( 'm.cdn.media', 'media.podcasterplus.com' ),
-		'embed'  => array( 'embed.cdn.media' ),
+		'api'     => 'https://api.show.fm',
+		'app'     => 'https://my.show.fm',
+		'listen'  => 'show.fm',
+		'media'   => array( 'm.cdn.media', 'media.podcasterplus.com' ),
+		'embed'   => array( 'embed.cdn.media' ),
+		'booking' => 'https://book.show.fm',
 	);
 
 	/** At most this many media or embed hosts. */
@@ -63,12 +79,13 @@ final class Environment {
 	/**
 	 * The environment in use: production, or a valid one from the filter.
 	 *
-	 * @return array{api:string,app:string,listen:string,media:string[],embed:string[]}
+	 * @return array{api:string,app:string,listen:string,media:string[],embed:string[],booking:string|null}
 	 */
 	public static function get(): array {
 		/**
 		 * Filters the show.fm environment (`showfm_environment`). Return null for production,
-		 * or an array with `api`, `app`, `listen`, `media` and `embed` (see the class comment).
+		 * or an array with `api`, `app`, `listen`, `media` and `embed`, and `booking` if the
+		 * environment has booking pages (see the class comment).
 		 *
 		 * @param array|null $environment Null.
 		 */
@@ -80,7 +97,7 @@ final class Environment {
 		if ( null === $environment ) {
 			if ( ! self::$warned ) {
 				self::$warned = true;
-				_doing_it_wrong( esc_html( self::FILTER ), esc_html__( 'The show.fm environment needs an https api and app origin, a listen domain, and media and embed hosts. Using production.', 'showfm' ), '1.0.2' );
+				_doing_it_wrong( esc_html( self::FILTER ), esc_html__( 'The show.fm environment needs an https api and app origin, a listen domain, and media and embed hosts. A booking origin, when given, must be an https origin too. Using production.', 'showfm' ), '1.0.2' );
 			}
 			return self::PRODUCTION;
 		}
@@ -123,10 +140,20 @@ final class Environment {
 	}
 
 	/**
-	 * A whole environment, normalised, or null if any part is missing or invalid.
+	 * The origin of the environment's booking pages, such as https://book.show.fm, or null
+	 * when the environment has none.
+	 */
+	public static function booking(): ?string {
+		return self::get()['booking'];
+	}
+
+	/**
+	 * A whole environment, normalised, or null if any part is missing or invalid. The
+	 * booking origin is the one part that may be left out. Production's own values given
+	 * without it are production, booking host included.
 	 *
 	 * @param mixed $environment Candidate.
-	 * @return array{api:string,app:string,listen:string,media:string[],embed:string[]}|null
+	 * @return array{api:string,app:string,listen:string,media:string[],embed:string[],booking:string|null}|null
 	 */
 	public static function validate( $environment ): ?array {
 		if ( ! is_array( $environment ) ) {
@@ -142,6 +169,27 @@ final class Environment {
 		if ( in_array( null, $valid, true ) ) {
 			return null;
 		}
+		$production = self::PRODUCTION;
+		unset( $production['booking'] );
+		$is_production = $valid === $production;
+		$given         = $environment['booking'] ?? null;
+		if ( null === $given || '' === $given || false === $given ) {
+			// No booking host, said or left unsaid. Production's own values are production.
+			$valid['booking'] = $is_production ? self::PRODUCTION['booking'] : null;
+			return $valid;
+		}
+		// The booking origin is read more narrowly than the older parts: a colon with no port,
+		// or an at sign, in its host part gives no booking host, and the rest stands.
+		if ( is_string( $given ) && preg_match( '~\Ahttps://[^/?#]*(?:@|:(?![0-9]))~i', $given ) ) {
+			$valid['booking'] = null;
+			return $valid;
+		}
+		$booking = self::origin( $given );
+		if ( null === $booking ) {
+			return null;
+		}
+		// Production's booking host goes with production's other hosts and with nothing else.
+		$valid['booking'] = ! $is_production && self::PRODUCTION['booking'] === $booking ? null : $booking;
 		return $valid;
 	}
 

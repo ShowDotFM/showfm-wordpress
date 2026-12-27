@@ -141,6 +141,11 @@ player none is added, and a members-only player is left for a manual check.
   transcript and featured image choices are stored on it (`_showfm_post_options`), so changing a
   setting never rewrites an existing post. The template is set as `_wp_page_template` meta after
   checking it, never as `page_template`, which would fail the insert after the row exists.
+- `Booking` keeps the id of the booking thank-you page the plugin made and the choice to tell
+  show.fm its address. `Booking_Endpoint` is `showfm/v1/admin/booking` (GET),
+  `admin/booking/thank-you-page` (POST, for `manage_options` and `publish_pages`) and
+  `admin/booking/report` (POST), with the `wp_rest` nonce. The two booking blocks and their
+  routes are described in [docs-server.md](docs-server.md#booking-blocks).
 - `Publishing_Endpoint` is `showfm/v1/admin/publishing` (GET and POST), for `manage_options`
   with the `wp_rest` nonce. The GET answers with the settings, the choices for each field, the
   connected shows, a fixable sync problem (`row_post_type` or `row_author`) and the recent
@@ -229,7 +234,10 @@ Plan sections 5.2.2, 5.2.6 and 5.3.5 (show.fm issue #731). Every admin action ne
    claims are removed on the next claim. The body is never read. The handler queues one
    `showfm_pull` event, calls `spawn_cron()` and answers 202.
 7. **Health.** The daily `showfm_health` event POSTs `/v1/me/sites/{id}/health` with the
-   versions, `last_sync_at` and `sync_error_count`. A 401 from any keyed call marks the
+   versions, `last_sync_at` and `sync_error_count`, and `thank_you_url` when an
+   administrator has chosen to report the booking thank-you page. The single
+   `showfm_health_soon` event sends the same report once, a minute after that choice or the
+   page changes. A 401 from any keyed call marks the
    connection "reconnect needed" and stops keyed calls. A 429 holds every keyed call until
    its Retry-After has passed (`showfm_rate_limited_until`).
 
@@ -340,8 +348,8 @@ Contract reviewed against podcaster-plus-app `04f2718fc344f4fdecd9a90a6cfb9b8d56
 ### Another show.fm environment
 
 Every show.fm host comes from `ShowFM\Environment`: the API (the only host the site key is
-ever sent to), the app, the listen domain, the media hosts and the embed hosts. Production
-is built in. A site's own code, such as a must-use plugin, can select another show.fm
+ever sent to), the app, the listen domain, the media hosts, the embed hosts and the booking
+host. Production is built in. A site's own code, such as a must-use plugin, can select another show.fm
 environment for testing:
 
 ```php
@@ -354,16 +362,21 @@ add_filter(
 			'listen' => 'example.test',
 			'media'  => array( 'm.example.test' ),
 			'embed'  => array( 'embed.example.test' ),
+			'booking' => 'https://book.example.test',
 		);
 	}
 );
 ```
 
-Every part is required. `api` and `app` are https origins with no port, credentials or
-path. `listen` is the domain whose subdomains serve listen pages. `media` and `embed` list
-up to ten hosts. Hosts are plain names: no wildcards or IP addresses. If anything is
-missing or invalid, the whole value is ignored, production is used and WordPress logs a
-"doing it wrong" notice. show.fm's production listen, media and embed hosts stay recognised
+Every part but `booking` is required. `api`, `app` and `booking` are https origins with no
+port, credentials or path. An environment given without `booking` has no booking host, and the
+booking blocks render nothing there (see [docs-server.md](docs-server.md#booking-blocks)). A
+`booking` value with an at sign, or with a colon and no port, in its host part also gives the
+environment no booking host: its other parts stand and no notice is logged. `listen` is the
+domain whose subdomains serve listen pages. `media` and `embed` list up to ten hosts. Hosts are
+plain names: no wildcards or IP addresses. If anything else is missing or invalid, a `booking`
+value with a port among them, the whole value is ignored, production is used and WordPress logs
+a "doing it wrong" notice. show.fm's production listen, media and embed hosts stay recognised
 alongside the environment's. The editor gets the listen domains and media hosts from
 `window.showfmEditor`, and on another environment the player gets its media hosts from
 `window.showfmMediaHosts`, set before the player script and the click loader.
@@ -404,7 +417,7 @@ npm run env:start           # WordPress on http://localhost:8888 (user admin, pa
 | `composer analyse`           | PHPStan level 6 with the WordPress extension.                                             |
 | `npm run test:php`           | PHPUnit inside `wp-env` (`tests-cli`).                                                    |
 | `npm run test:php:multisite` | The same suite as a multisite network.                                                    |
-| `npm run test:e2e`           | Playwright tests against the `wp-env` development site.                                   |
+| `npm run test:e2e`           | Playwright tests against the `wp-env` tests site (port 8889).                             |
 | `npm run test:js`            | Vitest (jsdom) unit tests: the editor in `src/test/`, the settings screen in `tests/js/`. |
 | `npm run lint:js`            | ESLint through `@wordpress/scripts`.                                                      |
 | `npm run i18n:pot`           | Builds, then regenerates `languages/showfm.pot` with WP-CLI in `wp-env`.                  |
@@ -418,9 +431,11 @@ npm run env:start           # WordPress on http://localhost:8888 (user admin, pa
 The PHPUnit suite runs the WP-CLI commands against a stand-in for `WP_CLI`
 (`tests/stubs/wp-cli.php`), which PHPStan also reads for the signatures.
 
-Run PHPUnit before Playwright, or on a fresh environment: the core test installer resets
-the tables of the `wp-env` tests site (port 8889), so the browser tests use the development
-site (port 8888).
+The browser tests run on the `wp-env` tests site (port 8889): `wp-scripts` points Playwright
+there, and the outgoing request guard described below is on in that site alone. Pointed at
+the development site (port 8888), the suite stops in its global setup. PHPUnit uses the
+tests site too, and the core test installer resets its tables, so after a PHPUnit run, run
+`npx wp-env clean tests` before Playwright.
 
 `npm run build` builds the block editor script, the settings app and the notice script from
 `src/` into `build/`. `bin/build-zip.sh` runs it when `src/` exists.
@@ -432,6 +447,12 @@ activate. It stores a local connection without contacting show.fm, and never shi
 The editor tests use a second test-only plugin, `tests/e2e/plugins/showfm-e2e-fixtures`,
 which answers the server's show.fm requests from fixtures and sets up a connection and
 synced posts. It never ships either.
+
+A third, `tests/e2e/plugins/showfm-e2e-guard`, keeps the test site's server from asking any
+other host. `.wp-env.json` turns it on in the tests site, the run's global setup
+(`tests/e2e/global-setup.js`) checks that it refuses, and the global teardown fails the run
+if a test made the server try: see
+[docs-server.md](docs-server.md#what-wordpress-asks-when-a-post-is-published).
 
 ## Rules
 

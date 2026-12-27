@@ -181,8 +181,14 @@ final class Connection {
 				// Credentials for another site (another account, or a reconnect that registered
 				// a new site) start with no sync history. A key refresh or a reconnect of the same
 				// site keeps it: it is still that site's.
+				// The choice to report the booking thank-you page goes the same way: it belongs
+				// to the site it was made for, so it is kept only when the stored credentials
+				// can be read and are for this same site. Over ones that cannot be read (changed
+				// salts, a copied database, a damaged value), which site they were for is not
+				// known, so the choice starts off.
 				if ( null === $previous || strtolower( $previous ) !== strtolower( $site_id ) ) {
 					self::forget_sync_health();
+					self::remove( Booking::REPORT_OPTION );
 				}
 				self::remove( self::STATE_OPTION );
 				self::remove( self::REFUSED_AT_OPTION );

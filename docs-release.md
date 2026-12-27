@@ -71,13 +71,14 @@ release PR is merged and `main` is green:
 > also matches our GitHub repository (ShowDotFM/showfm-wordpress) and our npm package
 > (@showfm/embed).
 >
-> What it does: blocks, a shortcode and oEmbed for public show.fm podcasts, with no account
-> needed. Connecting a show.fm account adds posting new episodes as WordPress posts, and a
-> tool that swaps embeds from other podcast hosts for show.fm blocks.
+> What it does: player blocks, a shortcode and oEmbed for public show.fm podcasts, with no
+> account needed, and two booking blocks for a show's booking links. Connecting a show.fm
+> account adds posting new episodes as WordPress posts, and a tool that swaps embeds from
+> other podcast hosts for show.fm blocks.
 >
 > External services: the readme's External services section lists every request, what it
-> sends, and when. The plugin sends nothing until you add a show to a page or connect the
-> site. There is no telemetry.
+> sends, and when. The plugin sends nothing until you add a show or a booking form to a page
+> or connect the site. There is no telemetry.
 >
 > Bundled code: `assets/showfm-embed/` is an unmodified copy of our MIT-licensed
 > `@showfm/embed` package (source: github.com/ShowDotFM/showfm-embed). A test checks it
@@ -91,7 +92,7 @@ release PR is merged and `main` is green:
 > Credit: "Powered by show.fm" is off unless the site owner turns it on in
 > `Settings > show.fm > Display`.
 >
-> Testing: the blocks work with any public show.fm show. Type a show's address, such as
+> Testing: the player blocks work with any public show.fm show. Type a show's address, such as
 > <https://the.show.fm/>, into a Player block.
 
 ## Review history
@@ -176,12 +177,12 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
 
 - `wp showfm cache flush` clears the plugin's cache of show.fm data on one site, and
   `wp showfm cache flush --network` on every site of a network. It's the first thing to try
-  when a block shows old episode details. Pages fall back to each block's saved copy until
-  the background refresh catches up.
+  when a player block shows old episode details. Pages fall back to each player block's saved
+  copy until the background refresh catches up.
 
 ## The bundled package and WordPress.org
 
-- The plugin bundles @showfm/embed 1.8.0 and checks every file against the npm release.
+- The plugin bundles @showfm/embed 1.9.1 and checks every file against the npm release.
 - From 1.8.0 the package builds in hls.js (Apache License 2.0) as `chunks/hls-*.js`, for
   video. hls.js's own build holds six more packages (eventemitter3, url-toolkit and four
   `@svta/cml-*`) and three source files with notices of their own, and `v1.js` holds
@@ -189,8 +190,9 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
   ships the licences and notices of all of that as
   `assets/showfm-embed-third-party-notices.txt`, and the readme names it.
 - I do not write that file by hand. The package's build writes it from the installed
-  packages. 1.8.0 was released before that, so the file here is what the package's
-  generator wrote from the `v1.8.0` tag, whose build equals the npm release file for file.
+  packages. 1.9.1, like 1.8.0, was released before that, so the file here is what the
+  package's generator wrote from the `v1.9.1` tag, whose build equals the npm release file
+  for file.
   It is kept byte for byte, with no heading of the plugin's own, so it names the files as
   the package lays them out (`dist/cdn/...`, `dist/index.js`). The plugin carries
   `dist/cdn` as `assets/showfm-embed/`, and nothing of `dist/index.js`.
@@ -212,19 +214,24 @@ release I add both usernames to the readme's `Contributors:` line, after mine.
   from there with the rest, the asset check holds it byte for byte like every other file,
   and `assets/showfm-embed-third-party-notices.txt` and its hash go. It then needs a line
   in `bin/release-files.txt`, and the readme names the new path.
-- Every element carries `platform="wordpress"`, so with `credit="off"` (the default) no
-  show displays "Powered by show.fm" (guideline 10).
+- Every player element carries `platform="wordpress"`, so with `credit="off"` (the default)
+  no show displays "Powered by show.fm" (guideline 10). The two booking elements carry
+  neither attribute and show no credit: the bundled booking code has none to show.
 - Load on click uses the package's self-hosting `click-loader-local.js`. It names no host,
   and the CDN loader is not in the zip. `npm run release` fails if any shipped script names
   embed.cdn.media (guideline 8).
 - When I bump the package, I keep both rules: the exact version, verified against npm, and
   no CDN URL in any shipped script.
 - A bump can change what a Player already on a site shows, loads or stores, with no change
-  to the post: 1.8.0 added video and "Report this episode" that way. So with each bump I
-  read the package's changelog and README for both, and bring the readme's "What visitors'
-  browsers request" and the suggested privacy text (`Privacy::text()`, the same words) in
+  to the post: 1.8.0 added video and "Report this episode" that way. 1.9.0 added the booking
+  elements, which a page gets only from a booking block or shortcode, and 1.9.1 made
+  `showfm.load()` load them. So with each bump I
+  read the package's changelog and README for both, and bring the readme's "What do
+  visitors' browsers request?" (in its FAQ) and the suggested privacy text (`Privacy::text()`, the same words) in
   line. `tests/phpunit/test-privacy.php` fails if a bundled script uses the browser's
-  storage anywhere the text doesn't say.
+  storage anywhere the text doesn't say. The booking blocks have a paragraph of their own
+  (`Privacy::booking()`), which `tests/phpunit/test-booking.php` holds to the readme word for
+  word, with the links to Cloudflare's terms and privacy policy for the bot check.
 - New chunk names go in `bin/release-files.txt`, one line each.
 - Until the package ships its own notices file, a bump also takes the notices text for
   the new release from the package's generator, and its SHA-256 goes in

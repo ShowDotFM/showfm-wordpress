@@ -37,7 +37,7 @@ final class Theme {
 				}
 			}
 		}
-		return ':where(showfm-player,showfm-episodes,showfm-play,showfm-transcript){' . self::declarations( $values ) . '}';
+		return ':where(showfm-player,showfm-episodes,showfm-play,showfm-transcript,showfm-booking,showfm-booking-receipt){' . self::declarations( $values ) . '}';
 	}
 
 	/**

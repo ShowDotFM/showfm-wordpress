@@ -1,9 +1,11 @@
 /**
  * The settings tabs. Publishing and Migrate have `requiresConnection: true`, so they appear
- * only while a connection is stored.
+ * only while a connection is stored. Booking needs none: the booking blocks work for any
+ * booking link.
  */
 import { __ } from '@wordpress/i18n';
 
+import BookingTab from './booking-tab';
 import ConnectionTab from './connection-tab';
 import DisplayTab from './display-tab';
 import MigrateTab from './migrate-tab';
@@ -45,6 +47,13 @@ export function allTabs() {
 			requiresConnection: false,
 			showsAdminNotice: true,
 			render: () => <DisplayTab />,
+		},
+		{
+			name: 'booking',
+			title: __( 'Booking', 'showfm' ),
+			requiresConnection: false,
+			showsAdminNotice: true,
+			render: () => <BookingTab />,
 		},
 		{
 			name: 'migrate',

@@ -48,6 +48,9 @@ final class Embed {
 	 * @param bool                $block Whether this is a block.
 	 */
 	public static function render( string $type, array $input, bool $block = false ): string {
+		if ( 'booking' === $type || 'booking-receipt' === $type ) {
+			return self::booking( $type, $input, $block );
+		}
 		if ( ! in_array( $type, array( 'player', 'episodes', 'play', 'transcript' ), true ) ) {
 			return '';
 		}
@@ -109,6 +112,34 @@ final class Embed {
 			}
 		}
 		return self::element( $type, $attrs, $input, $html, $block, $json );
+	}
+
+	/**
+	 * A booking form or its thank-you message. Both are drawn in the visitor's browser: this
+	 * prints the element with its fallback and reads nothing but the block's or shortcode's
+	 * own attributes. It makes no request and reads no cache, option or request value, so the
+	 * markup is the same for every visitor.
+	 *
+	 * The form's fallback is a link to the booking page. The thank-you message is an empty
+	 * element around a plain sentence. Nothing is printed for a form with no usable link, or
+	 * in an environment with no booking host.
+	 *
+	 * @param string              $type  `booking` or `booking-receipt`.
+	 * @param array<string,mixed> $input Block or shortcode attributes.
+	 * @param bool                $block Whether this is a block.
+	 */
+	private static function booking( string $type, array $input, bool $block ): string {
+		if ( null === Environment::booking() ) {
+			return '';
+		}
+		$attrs = Attributes::clean( $type, $input, $block );
+		if ( 'booking-receipt' === $type ) {
+			return self::element( $type, $attrs, $input, '<p>' . esc_html__( 'Thanks. Your request has been sent.', 'showfm' ) . '</p>', $block );
+		}
+		if ( ! isset( $attrs['link'] ) ) {
+			return '';
+		}
+		return self::element( $type, $attrs, $input, '<a href="' . esc_url( $attrs['link'] ) . '">' . esc_html__( 'Book a time on show.fm', 'showfm' ) . '</a>', $block );
 	}
 
 	/**

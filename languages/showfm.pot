@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-24T19:15:30+00:00\n"
+"POT-Creation-Date: 2026-12-25T20:56:36+00:00\n"
 "Project-Id-Version: show.fm Podcast Player 1.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/ShowDotFM/showfm-wordpress/issues\n"
 "X-Domain: showfm\n"
@@ -32,9 +32,9 @@ msgstr ""
 
 #. Author of the plugin
 #: showfm.php:9
-#: includes/class-admin.php:87
 #: includes/class-admin.php:88
-#: includes/class-admin.php:216
+#: includes/class-admin.php:89
+#: includes/class-admin.php:217
 #: build/admin.js:58
 #: build/index.js:20
 msgid "show.fm"
@@ -105,15 +105,15 @@ msgid_plural "%d days ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-admin.php:127
+#: includes/class-admin.php:128
 msgid "Settings"
 msgstr ""
 
-#: includes/class-admin.php:138
+#: includes/class-admin.php:139
 msgid "Sorry, you are not allowed to connect this site to show.fm."
 msgstr ""
 
-#: includes/class-admin.php:216
+#: includes/class-admin.php:217
 msgid "The show.fm settings need JavaScript."
 msgstr ""
 
@@ -131,6 +131,35 @@ msgstr ""
 #: includes/class-bindings.php:70
 #, php-format
 msgid "Episode %s"
+msgstr ""
+
+#: includes/class-booking-endpoint.php:77
+msgid "Whether to tell show.fm the address of the thank-you page."
+msgstr ""
+
+#: includes/class-booking-endpoint.php:106
+#: build/admin.js:3
+#: build/index.js:21
+msgid "Booking forms aren’t available in the show.fm environment this site uses."
+msgstr ""
+
+#: includes/class-booking-endpoint.php:128
+#: build/admin.js:3
+msgid "Connect this site to show.fm on the Connection tab first."
+msgstr ""
+
+#: includes/class-booking.php:64
+msgid "The thank-you page is being created. Try again in a moment."
+msgstr ""
+
+#: includes/class-booking.php:80
+msgid "Thank you"
+msgstr ""
+
+#: includes/class-booking.php:88
+#: includes/class-booking.php:95
+#: build/admin.js:3
+msgid "The thank-you page couldn’t be created. Try again."
 msgstr ""
 
 #: includes/class-cli.php:114
@@ -339,71 +368,71 @@ msgstr ""
 msgid "This site finished disconnecting."
 msgstr ""
 
-#: includes/class-connect.php:775
+#: includes/class-connect.php:778
 msgid "This connection request did not come from this browser session. Start again with Connect to show.fm."
 msgstr ""
 
-#: includes/class-connect.php:777
+#: includes/class-connect.php:780
 msgid "The connection request expired or was already used. Start again with Connect to show.fm."
 msgstr ""
 
-#: includes/class-connect.php:779
+#: includes/class-connect.php:782
 msgid "show.fm did not accept the connection. Codes last five minutes and work once. Start again with Connect to show.fm."
 msgstr ""
 
-#: includes/class-connect.php:781
+#: includes/class-connect.php:784
 msgid "That is not a show.fm site key. Copy the key from Connected sites in show.fm."
 msgstr ""
 
-#: includes/class-connect.php:783
+#: includes/class-connect.php:786
 msgid "show.fm did not accept that key. Site keys must be registered within 24 hours. Create a new one in show.fm under Connected sites."
 msgstr ""
 
-#: includes/class-connect.php:785
+#: includes/class-connect.php:788
 msgid "show.fm could not confirm that this site belongs to you. Check that the site is public, uses https and has the show.fm plugin active, then try again."
 msgstr ""
 
 #. translators: %d: number of seconds.
-#: includes/class-connect.php:789
+#: includes/class-connect.php:792
 #, php-format
 msgid "show.fm asked this site to wait. Try again in %d second."
 msgid_plural "show.fm asked this site to wait. Try again in %d seconds."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-connect.php:793
+#: includes/class-connect.php:796
 msgid "show.fm could not be reached. Try again in a few minutes."
 msgstr ""
 
-#: includes/class-connect.php:795
+#: includes/class-connect.php:798
 msgid "show.fm sent an answer this plugin does not understand. Update the plugin, then try again."
 msgstr ""
 
-#: includes/class-connect.php:797
+#: includes/class-connect.php:800
 msgid "The connection was cancelled."
 msgstr ""
 
-#: includes/class-connect.php:799
+#: includes/class-connect.php:802
 msgid "This site’s address must use https."
 msgstr ""
 
-#: includes/class-connect.php:801
+#: includes/class-connect.php:804
 msgid "The change took too long and another change took over part way through. Reload to see the connection as it is now."
 msgstr ""
 
-#: includes/class-connect.php:803
+#: includes/class-connect.php:806
 msgid "Another change to this site’s show.fm connection was in progress. Try again in a moment."
 msgstr ""
 
-#: includes/class-connect.php:805
+#: includes/class-connect.php:808
 msgid "The connection could not be saved. Your server needs the PHP sodium extension, or WordPress 6.6 or later. Then try again."
 msgstr ""
 
-#: includes/class-connect.php:807
+#: includes/class-connect.php:810
 msgid "Connected, but this site could not report in to show.fm yet. It tries again automatically."
 msgstr ""
 
-#: includes/class-connect.php:809
+#: includes/class-connect.php:812
 msgid "Something went wrong. Start again with Connect to show.fm."
 msgstr ""
 
@@ -431,35 +460,43 @@ msgstr ""
 msgid "Use my theme’s colours and fonts"
 msgstr ""
 
-#: includes/class-environment.php:83
-msgid "The show.fm environment needs an https api and app origin, a listen domain, and media and embed hosts. Using production."
+#: includes/class-embed.php:137
+msgid "Thanks. Your request has been sent."
 msgstr ""
 
-#: includes/class-health.php:78
+#: includes/class-embed.php:142
+msgid "Book a time on show.fm"
+msgstr ""
+
+#: includes/class-environment.php:100
+msgid "The show.fm environment needs an https api and app origin, a listen domain, and media and embed hosts. A booking origin, when given, must be an https origin too. Using production."
+msgstr ""
+
+#: includes/class-health.php:87
 msgid "show.fm sync"
 msgstr ""
 
-#: includes/class-health.php:92
+#: includes/class-health.php:101
 msgid "The selected post type is unavailable or is not public. Enable it or choose an available public post type. The episode is kept for retry and syncing resumes automatically after the setting is fixed, with retries at most an hour apart."
 msgstr ""
 
-#: includes/class-health.php:93
+#: includes/class-health.php:102
 msgid "Sync needs an existing author who can publish the selected post type. Choose a publishing author for this site. The episode is kept for retry and syncing resumes automatically after the setting is fixed, with retries at most an hour apart."
 msgstr ""
 
-#: includes/class-health.php:94
+#: includes/class-health.php:103
 msgid "The show.fm change feed has a server contract problem. The cursor is kept before the invalid page and the plugin retries automatically. Contact show.fm support if this persists."
 msgstr ""
 
-#: includes/class-health.php:98
+#: includes/class-health.php:107
 msgid "show.fm sync needs attention"
 msgstr ""
 
-#: includes/class-health.php:98
+#: includes/class-health.php:107
 msgid "show.fm has no blocking configuration or contract problem"
 msgstr ""
 
-#: includes/class-health.php:104
+#: includes/class-health.php:113
 msgid "No blocking configuration or server contract problem is recorded for this connection."
 msgstr ""
 
@@ -993,19 +1030,25 @@ msgstr ""
 #. translators: 1: show.fm API host, such as api.show.fm. 2: show.fm media hosts, such as "m.cdn.media, or media.podcasterplus.com for some older episodes". 3: show.fm video host, such as v.cdn.media, or "the host named in the episode's details".
 #: includes/class-privacy.php:48
 #, php-format
-msgid "This site's show.fm blocks ask the visitor's browser to request files from show.fm. One kind of file, a speaker's photo, can come from another host, as described below. The Player loads the episode's details from %1$s and its artwork as soon as it appears, the audio when the visitor plays it, and the transcript file when the visitor opens the transcript (or as soon as it appears, if the transcript is set to open). With the transcript set to open as a full-screen reader, opening it also loads a photo of each of the episode's credited speakers, unless speakers' photos are turned off. When an episode has a video, the standard-size Player plays the video: it loads the video's poster image as soon as it appears, the video's playlist and segments when the visitor plays it, and its caption files while captions are on. A compact Player plays the audio. The Player has a \"More options\" button with a \"Report this episode\" link. It loads nothing until the visitor chooses it, and then opens show.fm's report form for that episode in a new tab. The Episode list loads the show's episode details from %1$s and each episode's artwork as soon as it appears, the audio when the visitor plays an episode, and that episode's transcript file when the visitor opens its transcript. The Play button loads the episode's details from %1$s as soon as it appears, and the audio and artwork when the visitor plays it. The Transcript loads the episode's details from %1$s and the transcript file as soon as it appears. Artwork, audio and transcript files come from %2$s. A speaker's photo is loaded from the address in the episode's credits. That is usually show.fm's media host, but it can be another host, and that host then sees the visitor's IP address and browser details. With speakers' photos turned off, none is loaded. A video's poster, playlist, segments and captions come from %3$s. The blocks set no cookies. They keep one thing in the visitor's browser, and only when the visitor presses it: a video's Captions button remembers whether captions are on, in the browser's local storage for this site, under the name showfm.captions. With \"Load players only after a visitor clicks\" turned on, each block first shows a button (\"Play podcast episode\", \"Load episodes\" or \"Load transcript\"), and nothing is requested from show.fm until the visitor presses it. The block then makes the requests above. show.fm then sees the visitor's IP address and browser details, as with any file on the web. This site's server sends no visitor data to show.fm."
-msgstr ""
-
-#: includes/class-privacy.php:53
-msgid "When this site is connected to a show.fm account, the site's server sends show.fm: the site's address, its name, the WordPress, PHP and plugin versions, the site key show.fm issued, sync times and error counts, the feed sequence number, and the address, ID, publication state and source content hash of each post synced from show.fm. It never uploads the WordPress post text. When featured images are enabled, the server downloads public artwork into the media library; the image host sees the server IP address, but never the site key. It does not send visitor data. show.fm sends this site signed wake-up requests that carry no personal data."
+msgid "This site's show.fm blocks ask the visitor's browser to request files from show.fm. One kind of file, a speaker's photo, can come from another host, as described below. The Player loads the episode's details from %1$s and its artwork as soon as it appears, the audio when the visitor plays it, and the transcript file when the visitor opens the transcript (or as soon as it appears, if the transcript is set to open). With the transcript set to open as a full-screen reader, opening it also loads a photo of each of the episode's credited speakers, unless speakers' photos are turned off. When an episode has a video, the standard-size Player plays the video: it loads the video's poster image as soon as it appears, the video's playlist and segments when the visitor plays it, and its caption files while captions are on. A compact Player plays the audio. The Player has a \"More options\" button with a \"Report this episode\" link. It loads nothing until the visitor chooses it, and then opens show.fm's report form for that episode in a new tab. The Episode list loads the show's episode details from %1$s and each episode's artwork as soon as it appears, the audio when the visitor plays an episode, and that episode's transcript file when the visitor opens its transcript. The Play button loads the episode's details from %1$s as soon as it appears, and the audio and artwork when the visitor plays it. The Transcript loads the episode's details from %1$s and the transcript file as soon as it appears. Artwork, audio and transcript files come from %2$s. A speaker's photo is loaded from the address in the episode's credits. That is usually show.fm's media host, but it can be another host, and that host then sees the visitor's IP address and browser details. With speakers' photos turned off, none is loaded. A video's poster, playlist, segments and captions come from %3$s. The blocks set no cookies. The player blocks keep one thing in the visitor's browser, and only when the visitor presses it: a video's Captions button remembers whether captions are on, in the browser's local storage for this site, under the name showfm.captions. With \"Load players only after a visitor clicks\" turned on, each player block first shows a button (\"Play podcast episode\", \"Load episodes\" or \"Load transcript\"), and nothing is requested from show.fm until the visitor presses it. The block then makes the requests above. show.fm then sees the visitor's IP address and browser details, as with any file on the web. This site's server sends no visitor data to show.fm."
 msgstr ""
 
 #: includes/class-privacy.php:54
-msgid "While connected, the site's server also asks show.fm for the account holder’s name and the names and addresses of the shows the site posts for, right after connecting and once a day. It keeps them in the WordPress database to show on the plugin's settings screen, and deletes them when the site disconnects or the plugin is uninstalled. When an administrator disconnects the site, the site's server asks show.fm to revoke the site's key. The plugin keeps a list of the last 20 changes it made to posts (the episode title, the show and the post), which only administrators see. For each administrator, the plugin also remembers which of its admin notices they dismissed."
+msgid "When this site is connected to a show.fm account, the site's server sends show.fm: the site's address, its name, the WordPress, PHP and plugin versions, the site key show.fm issued, sync times and error counts, the feed sequence number, and the address, ID, publication state and source content hash of each post synced from show.fm. When an administrator has turned on \"Tell show.fm the address of this page\", it also sends the address of the booking thank-you page. It never uploads the WordPress post text. When featured images are enabled, the server downloads public artwork into the media library; the image host sees the server IP address, but never the site key. It does not send visitor data. show.fm sends this site signed wake-up requests that carry no personal data."
 msgstr ""
 
 #: includes/class-privacy.php:55
+msgid "While connected, the site's server also asks show.fm for the account holder’s name and the names and addresses of the shows the site posts for, right after connecting and once a day. It keeps them in the WordPress database to show on the plugin's settings screen, and deletes them when the site disconnects or the plugin is uninstalled. When an administrator disconnects the site, the site's server asks show.fm to revoke the site's key. The plugin keeps a list of the last 20 changes it made to posts (the episode title, the show and the post), which only administrators see. For each administrator, the plugin also remembers which of its admin notices they dismissed."
+msgstr ""
+
+#: includes/class-privacy.php:56
 msgid "show.fm's privacy policy is at https://show.fm/privacy."
+msgstr ""
+
+#. translators: %s: show.fm booking host, such as book.show.fm.
+#: includes/class-privacy.php:72
+#, php-format
+msgid "The Booking form block shows one of a show's booking links, so a guest can ask for a time without leaving this site. As soon as it appears, it loads the link's details and its free days and times from %1$s, and the show's cover from the address show.fm gives for it. What the visitor types, such as their name, email address and answers to the link's questions, stays in the page until they send the request. It then goes from the visitor's browser straight to %1$s, along with this site's address. It is not sent to this site's server, and this site stores nothing about a guest. When a booking link asks for a check that the visitor is not a bot, pressing the send button loads show.fm's check page from %1$s in a frame, and that page loads Cloudflare Turnstile. Cloudflare then sees the visitor's IP address and browser details. The Booking thank-you block is for the page a booking link sends a guest to afterwards. That page's address arrives with a reference. The block takes the reference out of the address and sends it to %1$s, then thanks the guest by first name and shows the time they asked for, in their browser only. A reference works for 10 minutes. Neither booking block sets a cookie. The form keeps one thing in the visitor's browser, and only when the visitor presses it: its 12 or 24 hour switch remembers the choice, in the browser's local storage for this site, under the name showfm:booking-time-format. With \"Load players only after a visitor clicks\" turned on, the form shows a link to the booking page and the thank-you block shows \"Thanks. Your request has been sent.\", and neither requests anything until the site's consent tool loads show.fm content."
 msgstr ""
 
 #: includes/class-publishing-endpoint.php:229
@@ -1017,6 +1060,7 @@ msgid "New episodes aren’t being posted here because nobody on this site can p
 msgstr ""
 
 #: includes/class-publishing.php:88
+#: build/admin.js:3
 #: build/admin.js:15
 #: build/admin.js:58
 msgid "The settings couldn’t be saved. Try again."
@@ -1188,6 +1232,88 @@ msgid "%1$s and %2$s"
 msgstr ""
 
 #: build/admin.js:3
+msgid "The booking settings couldn’t be loaded. Reload the page to try again."
+msgstr ""
+
+#: build/admin.js:3
+msgid "Saved. show.fm is told the page’s address within a few minutes on most sites, and at the latest with this site’s daily report."
+msgstr ""
+
+#: build/admin.js:3
+msgid "Saved. show.fm is told that the address is no longer shared within a few minutes on most sites, and at the latest with this site’s daily report."
+msgstr ""
+
+#: build/admin.js:3
+#: build/admin.js:15
+#: build/admin.js:58
+msgid "Settings saved."
+msgstr ""
+
+#: build/admin.js:3
+msgid "The page’s address isn’t an https address on this site, so it isn’t sent."
+msgstr ""
+
+#: build/admin.js:3
+msgid "The page isn’t published, so its address isn’t sent."
+msgstr ""
+
+#: build/admin.js:3
+msgid "Create the thank-you page first."
+msgstr ""
+
+#: build/admin.js:3
+msgid "not published"
+msgstr ""
+
+#: build/admin.js:3
+msgid "This page is yours, like any page on your site. It stays if you remove the plugin: put it in the bin if you no longer want it."
+msgstr ""
+
+#: build/admin.js:3
+msgid "This page no longer has the show.fm Booking thank-you block. Add it back, or guests won’t be thanked there."
+msgstr ""
+
+#: build/admin.js:3
+msgid "A published page titled “Thank you” that holds the show.fm Booking thank-you block. No page you already have is changed."
+msgstr ""
+
+#: build/admin.js:3
+msgid "Tell show.fm the address of this page"
+msgstr ""
+
+#: build/admin.js:3
+msgid "While this is on, this site tells show.fm the page’s address, and tells it again when the address changes. Someone who manages your booking links can then choose it as the page guests go to after a request. Nothing about a guest is sent."
+msgstr ""
+
+#: build/admin.js:3
+msgid "Thank-you page"
+msgstr ""
+
+#: build/admin.js:3
+msgid "The page a booking link can send guests to after they ask for a time. The guest’s first name and the time are shown in their own browser. Nothing about a guest is saved on this site."
+msgstr ""
+
+#: build/admin.js:3
+msgid "Edit the page"
+msgstr ""
+
+#: build/admin.js:3
+msgid "The thank-you page is published."
+msgstr ""
+
+#: build/admin.js:3
+msgid "This site already has its thank-you page."
+msgstr ""
+
+#: build/admin.js:3
+msgid "Create a thank-you page"
+msgstr ""
+
+#: build/admin.js:3
+msgid "Your account can’t publish pages on this site."
+msgstr ""
+
+#: build/admin.js:3
 msgid "Disconnect from show.fm?"
 msgstr ""
 
@@ -1206,6 +1332,7 @@ msgstr ""
 #: build/admin.js:3
 #: build/admin.js:42
 #: build/index.js:13
+#: build/index.js:21
 msgid "Cancel"
 msgstr ""
 
@@ -1227,7 +1354,7 @@ msgid "Swap embeds from other podcast hosts for show.fm blocks."
 msgstr ""
 
 #: build/admin.js:3
-msgid "Player, Episode list, Play button and Transcript blocks."
+msgid "Player, Episode list, Play button, Transcript, Booking form and Booking thank-you blocks."
 msgstr ""
 
 #: build/admin.js:3
@@ -1512,7 +1639,7 @@ msgid "Adds a small credit under the first player on each page."
 msgstr ""
 
 #: build/admin.js:15
-msgid "Nothing loads from show.fm until someone presses play. Turn this on if your cookie consent tool needs it."
+msgid "Nothing loads from show.fm until someone presses play. A booking form has nothing to press: it stays a link to the booking page until your consent tool loads show.fm content. Turn this on if your cookie consent tool needs it."
 msgstr ""
 
 #: build/admin.js:15
@@ -1529,11 +1656,6 @@ msgstr ""
 
 #: build/admin.js:15
 msgid "Applies to every show.fm block. Colours set on a block still win."
-msgstr ""
-
-#: build/admin.js:15
-#: build/admin.js:58
-msgid "Settings saved."
 msgstr ""
 
 #: build/admin.js:15
@@ -2203,11 +2325,67 @@ msgid "Display"
 msgstr ""
 
 #: build/admin.js:58
+msgid "Booking"
+msgstr ""
+
+#: build/admin.js:58
 msgid "Migrate"
 msgstr ""
 
 #: build/admin.js:58
 msgid "The show.fm settings couldn’t be loaded. Reload the page to try again."
+msgstr ""
+
+#: build/index.js:1
+msgid "Mini-player corner"
+msgstr ""
+
+#: build/index.js:1
+msgid "Where the mini-player sits when a visitor collapses it."
+msgstr ""
+
+#: build/index.js:1
+msgid "Left"
+msgstr ""
+
+#: build/index.js:1
+msgid "Right"
+msgstr ""
+
+#: build/index.js:1
+msgid "Accent colour"
+msgstr ""
+
+#: build/index.js:1
+msgid "The show’s colour is used until you choose one. These are your theme’s colours."
+msgstr ""
+
+#: build/index.js:1
+#: build/index.js:16
+msgid "Appearance"
+msgstr ""
+
+#: build/index.js:1
+#: build/index.js:16
+msgid "Theme"
+msgstr ""
+
+#: build/index.js:1
+msgid "Follow visitor uses each visitor’s light or dark setting."
+msgstr ""
+
+#: build/index.js:1
+msgid "Follow visitor"
+msgstr ""
+
+#: build/index.js:1
+#: build/index.js:16
+msgid "Light"
+msgstr ""
+
+#: build/index.js:1
+#: build/index.js:16
+msgid "Dark"
 msgstr ""
 
 #. translators: 1: date, such as 14 October. 2: time, such as 09:00.
@@ -2469,30 +2647,6 @@ msgid "Change show"
 msgstr ""
 
 #: build/index.js:15
-msgid "Mini-player corner"
-msgstr ""
-
-#: build/index.js:15
-msgid "Where the mini-player sits when a visitor collapses it."
-msgstr ""
-
-#: build/index.js:15
-msgid "Left"
-msgstr ""
-
-#: build/index.js:15
-msgid "Right"
-msgstr ""
-
-#: build/index.js:15
-msgid "Accent colour"
-msgstr ""
-
-#: build/index.js:15
-msgid "The show’s colour is used until you choose one. These are your theme’s colours."
-msgstr ""
-
-#: build/index.js:15
 msgid "Show"
 msgstr ""
 
@@ -2510,10 +2664,6 @@ msgstr ""
 
 #: build/index.js:16
 msgid "Hide bonus episodes"
-msgstr ""
-
-#: build/index.js:16
-msgid "Appearance"
 msgstr ""
 
 #: build/index.js:16
@@ -2574,19 +2724,7 @@ msgid "Compact"
 msgstr ""
 
 #: build/index.js:16
-msgid "Theme"
-msgstr ""
-
-#: build/index.js:16
 msgid "Auto follows the visitor’s light or dark setting."
-msgstr ""
-
-#: build/index.js:16
-msgid "Light"
-msgstr ""
-
-#: build/index.js:16
-msgid "Dark"
 msgstr ""
 
 #: build/index.js:16
@@ -2814,6 +2952,103 @@ msgstr ""
 msgid "The player this transcript followed is no longer on the page."
 msgstr ""
 
+#: build/index.js:20
+#: build/index.js:21
+msgid "show.fm Booking form"
+msgstr ""
+
+#: build/index.js:20
+msgid "Paste the address of a booking link from show.fm. Guests pick a time and send their request on this page."
+msgstr ""
+
+#: build/index.js:20
+msgid "Booking link address"
+msgstr ""
+
+#. translators: %s: an example booking link address, such as https://book.show.fm/your-show/your-link.
+#: build/index.js:21
+#, js-format
+msgid "That isn’t a booking link’s address. It looks like %s."
+msgstr ""
+
+#: build/index.js:21
+msgid "Add booking form"
+msgstr ""
+
+#: build/index.js:21
+msgid "Change booking link"
+msgstr ""
+
+#: build/index.js:21
+msgid "Booking link"
+msgstr ""
+
+#: build/index.js:21
+msgid "“Load players only after a visitor clicks” is on for this site. Visitors see a link to the booking page until your consent tool loads show.fm content."
+msgstr ""
+
+#: build/index.js:21
+msgid "Thank-you message"
+msgstr ""
+
+#: build/index.js:21
+msgid "A guest who arrives from a booking link that sends them to this page is thanked by first name, with the time they asked for. Anyone else sees “Thanks. Your request has been sent.”"
+msgstr ""
+
+#: build/index.js:21
+msgid "“Load players only after a visitor clicks” is on for this site. Visitors see “Thanks. Your request has been sent.” until your consent tool loads show.fm content."
+msgstr ""
+
+#: build/index.js:21
+msgid "show.fm Booking thank-you"
+msgstr ""
+
+#: blocks/booking-receipt/block.json
+msgctxt "block title"
+msgid "show.fm Booking thank-you"
+msgstr ""
+
+#: blocks/booking-receipt/block.json
+msgctxt "block description"
+msgid "Thanks a guest after a booking request, on the page a booking link sends them to."
+msgstr ""
+
+#: blocks/booking-receipt/block.json
+#: blocks/booking/block.json
+#: blocks/episodes/block.json
+#: blocks/play/block.json
+#: blocks/player/block.json
+#: blocks/transcript/block.json
+msgctxt "block keyword"
+msgid "podcast"
+msgstr ""
+
+#: blocks/booking-receipt/block.json
+#: blocks/booking/block.json
+msgctxt "block keyword"
+msgid "booking"
+msgstr ""
+
+#: blocks/booking-receipt/block.json
+msgctxt "block keyword"
+msgid "thank you"
+msgstr ""
+
+#: blocks/booking/block.json
+msgctxt "block title"
+msgid "show.fm Booking form"
+msgstr ""
+
+#: blocks/booking/block.json
+msgctxt "block description"
+msgid "A booking link from show.fm: a guest picks a time and sends a request."
+msgstr ""
+
+#: blocks/booking/block.json
+msgctxt "block keyword"
+msgid "guest"
+msgstr ""
+
 #: blocks/episodes/block.json
 msgctxt "block title"
 msgid "show.fm Episode list"
@@ -2822,14 +3057,6 @@ msgstr ""
 #: blocks/episodes/block.json
 msgctxt "block description"
 msgid "List a show’s episodes, newest first."
-msgstr ""
-
-#: blocks/episodes/block.json
-#: blocks/play/block.json
-#: blocks/player/block.json
-#: blocks/transcript/block.json
-msgctxt "block keyword"
-msgid "podcast"
 msgstr ""
 
 #: blocks/episodes/block.json

@@ -35,6 +35,7 @@ final class Admin {
 		'/showfm/v1/admin/connection',
 		'/showfm/v1/admin/publishing',
 		'/showfm/v1/admin/migrate',
+		'/showfm/v1/admin/booking',
 		'/wp/v2/settings?_fields=showfm_show_credit,showfm_load_on_click,showfm_json_ld,showfm_theme_styles',
 	);
 

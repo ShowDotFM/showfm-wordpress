@@ -147,7 +147,7 @@ function ConnectCard( { view, formRef, headingRef } ) {
 	];
 	const without = [
 		__(
-			'Player, Episode list, Play button and Transcript blocks.',
+			'Player, Episode list, Play button, Transcript, Booking form and Booking thank-you blocks.',
 			'showfm'
 		),
 		__( 'Any public show. Type its address into the block.', 'showfm' ),

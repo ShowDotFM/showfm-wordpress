@@ -40,6 +40,16 @@ function serve( connection ) {
 		if ( path === '/showfm/v1/admin/publishing' ) {
 			return Promise.resolve( publishing() );
 		}
+		if ( path === '/showfm/v1/admin/booking' ) {
+			return Promise.resolve( {
+				available: true,
+				canCreate: true,
+				connected: !! connection?.site,
+				report: false,
+				reportable: false,
+				page: null,
+			} );
+		}
 		if ( path.startsWith( '/wp/v2/settings' ) ) {
 			return Promise.resolve( {
 				showfm_show_credit: false,
@@ -61,7 +71,7 @@ describe( 'Settings app', () => {
 		);
 	} );
 
-	it( 'shows the header and the Connection, Publishing, Display and Migrate tabs while connected', async () => {
+	it( 'shows the header and the Connection, Publishing, Display, Booking and Migrate tabs while connected', async () => {
 		serve( view() );
 		render( <App /> );
 
@@ -73,7 +83,13 @@ describe( 'Settings app', () => {
 		).toHaveAttribute( 'aria-selected', 'true' );
 		expect(
 			screen.getAllByRole( 'tab' ).map( ( tab ) => tab.textContent )
-		).toEqual( [ 'Connection', 'Publishing', 'Display', 'Migrate' ] );
+		).toEqual( [
+			'Connection',
+			'Publishing',
+			'Display',
+			'Booking',
+			'Migrate',
+		] );
 	} );
 
 	it( 'opens the Publishing tab, wider, without repeating its own problem as an admin notice', async () => {

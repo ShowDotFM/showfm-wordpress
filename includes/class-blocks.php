@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** Four dynamic blocks using the same cache-only renderer. */
+/** Six dynamic blocks: four that render from the cache, and the two booking blocks, which read nothing. */
 final class Blocks {
 	/** Register metadata and the minimal editor script. */
 	public static function register(): void {
@@ -21,7 +21,7 @@ final class Blocks {
 		wp_set_script_translations( 'showfm-block-editor', 'showfm' );
 		wp_register_style( 'showfm-block-editor', plugins_url( 'build/index.css', SHOWFM_FILE ), array( 'wp-components' ), $asset['version'] );
 		wp_style_add_data( 'showfm-block-editor', 'rtl', 'replace' );
-		foreach ( array( 'player', 'episodes', 'play', 'transcript' ) as $type ) {
+		foreach ( array( 'player', 'episodes', 'play', 'transcript', 'booking', 'booking-receipt' ) as $type ) {
 			register_block_type(
 				SHOWFM_DIR . '/blocks/' . $type,
 				array(

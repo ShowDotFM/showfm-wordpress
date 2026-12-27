@@ -3,6 +3,7 @@
  * `Assets::editor_assets`, so this is the element visitors get.
  */
 import { createElement } from '@wordpress/element';
+import { PRODUCTION_BOOKING_HOST } from '../booking-link';
 import { getSettings } from '../settings';
 
 /** Element attributes each block passes through, as in `Attributes::names()`. */
@@ -47,7 +48,12 @@ export const ELEMENT_ATTRIBUTES = {
 		'mini-player-position',
 	],
 	transcript: [ 'episode', 'for', 'height', 'theme', 'accent' ],
+	booking: [ 'link', 'theme', 'accent' ],
+	'booking-receipt': [ 'theme', 'accent' ],
 };
+
+/** The booking elements: they take a booking host, and nothing of the players' API. */
+const BOOKING = [ 'booking', 'booking-receipt' ];
 
 /** Height each element reserves before it upgrades, so the editor does not jump. */
 const RESERVED = {
@@ -57,6 +63,9 @@ const RESERVED = {
 	play: () => '40px',
 	transcript: ( attributes ) =>
 		`${ ( Number( attributes.height ) || 320 ) + 57 }px`,
+	// The booking elements grow with their steps and reserve nothing.
+	booking: () => undefined,
+	'booking-receipt': () => undefined,
 };
 
 /**
@@ -74,6 +83,16 @@ export function elementAttributes( type, attributes ) {
 		if ( value !== undefined && value !== null && value !== '' ) {
 			out[ name ] = String( value );
 		}
+	}
+	if ( BOOKING.includes( type ) ) {
+		// The element uses the production booking host unless it is given another.
+		if (
+			settings.bookingHost &&
+			settings.bookingHost !== PRODUCTION_BOOKING_HOST
+		) {
+			out.host = settings.bookingHost;
+		}
+		return out;
 	}
 	out.api = settings.api;
 	out.credit = 'off';

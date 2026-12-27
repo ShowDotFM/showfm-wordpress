@@ -18,6 +18,12 @@ export const listIcon = icon(
 export const playIcon = icon(
 	'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM10 8.5v7l5.5-3.5L10 8.5Z'
 );
+export const bookingIcon = icon(
+	'M7 3h1.5v2h7V3H17v2h2a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2V3ZM5.5 10v8.5h13V10h-13Zm0-1.5h13v-2h-13v2ZM8 12h2v2H8v-2Zm3 0h2v2h-2v-2Zm3 0h2v2h-2v-2Z'
+);
+export const thanksIcon = icon(
+	'M7 3h1.5v2h7V3H17v2h2a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2V3ZM5.5 10v8.5h13V10h-13Zm0-1.5h13v-2h-13v2Zm5.4 8.1-2.5-2.5 1.06-1.06 1.44 1.44 3.64-3.64 1.06 1.06-4.7 4.7Z'
+);
 export const transcriptIcon = icon(
 	'M5 6h14v1.5H5zM5 10h14v1.5H5zM5 14h9v1.5H5zM5 18h6v1.5H5z'
 );

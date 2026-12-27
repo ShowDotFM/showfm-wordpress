@@ -8,7 +8,7 @@ const target = 'assets/showfm-embed';
 const pkg = JSON.parse(
 	readFileSync( 'node_modules/@showfm/embed/package.json' )
 );
-assert.equal( pkg.version, '1.8.0' );
+assert.equal( pkg.version, '1.9.1' );
 assert.equal(
 	JSON.parse( readFileSync( 'package.json' ) ).devDependencies[
 		'@showfm/embed'
@@ -34,8 +34,8 @@ function hashes( root, path = '' ) {
 }
 // assets/showfm-embed-third-party-notices.txt holds the licences and notices of the
 // third-party code in the bundle: hls.js, the packages compiled into it, Svelte and
-// esm-env. 1.8.0 was released before the package's build wrote such a file, so this one
-// was written by the package's generator from the v1.8.0 tag and is kept here unchanged.
+// esm-env. 1.9.1 was released before the package's build wrote such a file, so this one
+// was written by the package's generator from the v1.9.1 tag and is kept here unchanged.
 //
 // The SHA-256 of that text is recorded here for each package version. There must be an
 // entry for the pinned version, and the file must be that text. So a bump stops here
@@ -43,7 +43,7 @@ function hashes( root, path = '' ) {
 // wrote for it. The script cannot tell whether that text is right for the bundle: it does
 // not read the bundled code.
 const NOTICES_SHA256 = {
-	'1.8.0': '7146f5517e2c5c152ee0442bd2cace7a3a4da9e5d6025c8683b1b9a943e92a28',
+	'1.9.1': '8711fdb8eda4064406ead3fd0c97004b57ab1786b470f4f4791dbfc9aef4a146',
 };
 assert.ok(
 	Object.hasOwn( NOTICES_SHA256, pkg.version ),

@@ -84,6 +84,7 @@ test.describe( 'show.fm Publishing tab', () => {
 		await expect( page.getByRole( 'tab' ) ).toHaveText( [
 			'Connection',
 			'Display',
+			'Booking',
 		] );
 
 		await setState( requestUtils, 'connected' );
@@ -92,6 +93,7 @@ test.describe( 'show.fm Publishing tab', () => {
 			'Connection',
 			'Publishing',
 			'Display',
+			'Booking',
 			'Migrate',
 		] );
 		await expect(
