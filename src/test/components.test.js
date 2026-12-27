@@ -16,6 +16,22 @@ vi.mock( '../api', () => ( {
 		`/showfm/v1/editor/${ route }?${ new URLSearchParams( args ) }`,
 } ) );
 
+// What the editor says of the block and of its selection. A component of these tests is in
+// no block, as outside an editor, unless its test gives it one.
+const editor = { clientId: undefined, selected: undefined };
+vi.mock( '@wordpress/block-editor', () => ( {
+	store: 'core/block-editor',
+	useBlockEditContext: () => ( { clientId: editor.clientId } ),
+} ) );
+vi.mock( '@wordpress/data', async ( original ) => ( {
+	...( await original() ),
+	useRegistry: () => ( {
+		select: () => ( {
+			isBlockSelected: ( id ) => editor.selected === id,
+		} ),
+	} ),
+} ) );
+
 const SHOW = {
 	id: '33333333-3333-4333-8333-333333333333',
 	slug: 'the-long-table',
@@ -64,6 +80,8 @@ beforeEach( () => {
 
 afterEach( () => {
 	delete window.showfmEditor;
+	editor.clientId = undefined;
+	editor.selected = undefined;
 } );
 
 describe( 'ShowPlaceholder', () => {
@@ -244,6 +262,53 @@ describe( 'ShowPlaceholder: an address that is refused', () => {
 		expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
 		expect( elsewhere ).toHaveFocus();
 		elsewhere.remove();
+	} );
+
+	it.each( [
+		[
+			'leaves focus with a user who went on to write in another block',
+			'paragraph-1',
+			false,
+		],
+		[
+			'puts focus in the field from the page’s body while the block is still the selected one',
+			'block-1',
+			true,
+		],
+	] )( '%s', async ( _, selected, focused ) => {
+		settings( { connected: false, connectUrl: '/wp-admin/admin.php' } );
+		editor.clientId = 'block-1';
+		editor.selected = 'block-1';
+		let answer;
+		request.mockReturnValueOnce(
+			new Promise( ( resolve ) => {
+				answer = resolve;
+			} )
+		);
+		render(
+			<ShowPlaceholder
+				label="show.fm Player"
+				instructions="Add a show."
+				onSelect={ vi.fn() }
+			/>
+		);
+		const field = screen.getByLabelText( 'Show address or slug' );
+		fireEvent.change( field, { target: { value: 'nobody' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+		// The page's body has focus: where the editor's canvas is one editable area, it
+		// has while the user writes in a paragraph, and after "Continue" went off.
+		expect( document.activeElement ).toBe( document.body );
+		editor.selected = selected;
+
+		answer( { state: 'not_found' } );
+
+		// The field is marked and says why, whoever has focus.
+		const sentence = await screen.findByRole( 'alert' );
+		expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+		expect( field ).toHaveAttribute( 'aria-describedby', sentence.id );
+		expect( document.activeElement ).toBe(
+			focused ? field : document.body
+		);
 	} );
 
 	it( 'clears the mark and the sentence as soon as the address is typed again', async () => {

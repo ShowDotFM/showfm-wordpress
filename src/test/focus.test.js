@@ -8,9 +8,25 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from '@wordpress/element';
 import { moveFocusInto, useSwapFocus } from '../focus';
+
+// What the editor says of the block and of its selection. A block of these tests has no id,
+// as outside an editor, unless its test gives it one.
+const editor = { clientId: undefined, selected: undefined };
+vi.mock( '@wordpress/block-editor', () => ( {
+	store: 'core/block-editor',
+	useBlockEditContext: () => ( { clientId: editor.clientId } ),
+} ) );
+vi.mock( '@wordpress/data', async ( original ) => ( {
+	...( await original() ),
+	useRegistry: () => ( {
+		select: () => ( {
+			isBlockSelected: ( id ) => editor.selected === id,
+		} ),
+	} ),
+} ) );
 
 /**
  * A block's wrapper with the given markup in it.
@@ -27,7 +43,11 @@ function block( html ) {
 }
 
 // What a test put in the page goes with it.
-afterEach( () => document.body.replaceChildren() );
+afterEach( () => {
+	document.body.replaceChildren();
+	editor.clientId = undefined;
+	editor.selected = undefined;
+} );
 
 describe( 'moveFocusInto', () => {
 	it( 'puts focus in the address field', () => {
@@ -127,6 +147,37 @@ describe( 'moveFocusInto', () => {
 		// The frame still names the block as its own focused element. Nothing was moved.
 		expect( inFrame.activeElement ).toBe( wrapper );
 		expect( outside ).toHaveFocus();
+	} );
+
+	it( 'leaves focus alone once the block is no longer the selected one, though the page’s body has focus', async () => {
+		// Where the editor's canvas is one editable area, its body has focus while the
+		// user writes in a paragraph.
+		const wrapper = block( '<div class="showfm-loading"></div>' );
+		let selected = true;
+		moveFocusInto( wrapper, () => selected );
+		expect( wrapper ).toHaveFocus();
+		wrapper.blur();
+		selected = false;
+
+		wrapper.innerHTML =
+			'<div class="showfm-picker__filters"><input aria-label="Search episodes"></div>';
+		await act( () => Promise.resolve() );
+
+		expect( screen.getByLabelText( 'Search episodes' ) ).not.toHaveFocus();
+		expect( document.activeElement ).toBe( document.body );
+	} );
+
+	it( 'gives focus to the control from the page’s body while the block is still the selected one', async () => {
+		const wrapper = block( '<div class="showfm-loading"></div>' );
+		moveFocusInto( wrapper, () => true );
+		wrapper.blur();
+		expect( document.activeElement ).toBe( document.body );
+
+		wrapper.innerHTML =
+			'<div class="showfm-picker__filters"><input aria-label="Search episodes"></div>';
+		await waitFor( () =>
+			expect( screen.getByLabelText( 'Search episodes' ) ).toHaveFocus()
+		);
 	} );
 
 	it( 'keeps focus on the block when loading ends in its preview', async () => {
@@ -229,5 +280,71 @@ describe( 'useSwapFocus', () => {
 			screen.getByRole( 'button', { name: 'Change show' } )
 		);
 		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
+	} );
+
+	// A block that loads after a press, in an editor: the editor's store says which block
+	// is selected at the moment the control comes.
+	let show;
+	function LoadingBlock() {
+		const [ wrapper, swapped ] = useSwapFocus();
+		const [ shown, setShown ] = useState( 'preview' );
+		show = setShown;
+		return (
+			<div ref={ wrapper } tabIndex={ 0 } data-testid="block">
+				{ shown === 'preview' && (
+					<button
+						type="button"
+						onClick={ () => {
+							setShown( 'loading' );
+							swapped();
+						} }
+					>
+						Change episode
+					</button>
+				) }
+				{ shown === 'loading' && <div className="showfm-loading" /> }
+				{ shown === 'picker' && (
+					<div className="showfm-picker__filters">
+						<input aria-label="Search episodes" />
+					</div>
+				) }
+			</div>
+		);
+	}
+
+	it( 'leaves focus with a user who went on to write in another block while this one loaded', async () => {
+		editor.clientId = 'block-1';
+		editor.selected = 'block-1';
+		render( <LoadingBlock /> );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Change episode' } )
+		);
+		expect( screen.getByTestId( 'block' ) ).toHaveFocus();
+		// A paragraph is selected, and the page's body has focus, as where the editor's
+		// canvas is one editable area.
+		editor.selected = 'paragraph-1';
+		screen.getByTestId( 'block' ).blur();
+
+		act( () => show( 'picker' ) );
+		await act( () => Promise.resolve() );
+
+		expect( screen.getByLabelText( 'Search episodes' ) ).not.toHaveFocus();
+		expect( document.activeElement ).toBe( document.body );
+	} );
+
+	it( 'gives focus to the control of a block that is still the selected one, from the page’s body', async () => {
+		editor.clientId = 'block-1';
+		editor.selected = 'block-1';
+		render( <LoadingBlock /> );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Change episode' } )
+		);
+		screen.getByTestId( 'block' ).blur();
+
+		act( () => show( 'picker' ) );
+
+		await waitFor( () =>
+			expect( screen.getByLabelText( 'Search episodes' ) ).toHaveFocus()
+		);
 	} );
 } );

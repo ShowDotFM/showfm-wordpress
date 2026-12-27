@@ -14,7 +14,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { chevronRight } from '@wordpress/icons';
 import { parseShowAddress } from '../address';
 import { request } from '../api';
-import { focusIsIn } from '../focus';
+import { focusIsIn, useIsSelected } from '../focus';
 import { useEditorData } from '../hooks';
 import { getSettings } from '../settings';
 import { stateCopy } from './state-message';
@@ -96,10 +96,12 @@ export default function ShowPlaceholder( {
 	// A refused address: the field is marked as wrong and tied to the sentence that says
 	// why, and takes focus, until the address is typed again. show.fm may refuse it a while
 	// after the press: focus then goes to the field only from the form or from the block
-	// or page around it, where a browser leaves it when "Continue" goes off. Focus that has
-	// moved on to another control stays where the user put it.
+	// or page around it, where a browser leaves it when "Continue" goes off, and only
+	// while the block is still the selected one. A user who has moved on to another
+	// control, or to the text of another block, keeps focus there.
 	const field = useRef();
 	const problemId = useId();
+	const isSelected = useIsSelected();
 	const refuse = ( message ) => {
 		setProblem( message );
 		const input = field.current;
@@ -108,6 +110,7 @@ export default function ShowPlaceholder( {
 		}
 		const { activeElement } = input.ownerDocument;
 		if (
+			isSelected() &&
 			focusIsIn( input.ownerDocument ) &&
 			( ! activeElement ||
 				activeElement.contains( input ) ||

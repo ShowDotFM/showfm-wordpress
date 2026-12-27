@@ -19,6 +19,7 @@ import { getSettings } from '../settings';
 
 vi.mock( '@wordpress/block-editor', () => ( {
 	store: 'core/block-editor',
+	useBlockEditContext: () => ( {} ),
 	useBlockProps: ( props = {} ) => props,
 	useSettings: () => [ [ { name: 'Theme', color: '#123456' } ], [] ],
 	BlockControls: ( { children } ) => (

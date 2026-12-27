@@ -1083,6 +1083,228 @@ test.describe( 'show.fm blocks by keyboard: a button that swaps the block’s co
 		await expectFocus( editor, page, moved, 'the block has loaded' );
 	} );
 
+	/**
+	 * What the page's paragraphs hold, as the editor has them.
+	 *
+	 * @param {import('@playwright/test').Page} page Page.
+	 * @return {Promise<string>} Their text, one after the other.
+	 */
+	const paragraphs = ( page ) =>
+		page.evaluate( () =>
+			window.wp.data
+				.select( 'core/block-editor' )
+				.getBlocks()
+				.filter( ( block ) => block.name === 'core/paragraph' )
+				.map( ( block ) => String( block.attributes.content ) )
+				.join( ' | ' )
+		);
+
+	// Where a user goes on to write while a block waits for show.fm, and how they get there.
+	const ELSEWHERE = [
+		'a press in a paragraph',
+		'the keyboard, into a paragraph',
+		'a press in the post title',
+	];
+
+	/**
+	 * Goes on to write elsewhere, types "abc" there, and returns what reads the text back.
+	 *
+	 * @param {string}                          how    One of ELSEWHERE.
+	 * @param {Object}                          editor Editor utils.
+	 * @param {import('@playwright/test').Page} page   Page.
+	 * @return {Promise<() => Promise<string>>} Reads what was written there.
+	 */
+	async function writeElsewhere( how, editor, page ) {
+		const canvas = editor.canvas;
+		const title = canvas.getByRole( 'textbox', { name: 'Add title' } );
+		let written = () => paragraphs( page );
+		if ( how === 'a press in a paragraph' ) {
+			await canvas.locator( '[data-type="core/paragraph"]' ).click();
+		} else if ( how === 'the keyboard, into a paragraph' ) {
+			// From the block, which has focus: up to the paragraph, and a new line in it.
+			await page.keyboard.press( 'ArrowUp' );
+			await page.keyboard.press( 'Enter' );
+		} else {
+			await title.click();
+			written = () => title.textContent();
+		}
+		await page.keyboard.type( 'abc' );
+		await expect
+			.poll( written, { message: `What was written by ${ how }` } )
+			.toContain( 'abc' );
+		return written;
+	}
+
+	for ( const how of ELSEWHERE ) {
+		test( `An address that show.fm refuses takes no focus from a user who writes elsewhere meanwhile: ${ how }`, async ( {
+			editor,
+			page,
+		} ) => {
+			const canvas = editor.canvas;
+			await editor.insertBlock( {
+				name: 'core/paragraph',
+				attributes: { content: 'A paragraph.' },
+			} );
+			await editor.insertBlock( { name: 'showfm/player' } );
+			const block = canvas.locator( '[data-type="showfm/player"]' );
+			const field = canvas.getByLabel( 'Show address or slug' );
+			const show = await holdShowRequests( page );
+
+			await field.focus();
+			await page.keyboard.type( 'no-such-show' );
+			await page.keyboard.press( 'Enter' );
+			await expect.poll( show.asked ).toBe( 1 );
+			if ( how === 'the keyboard, into a paragraph' ) {
+				// Out of the field to the block itself, from where the arrow keys go on.
+				await block.focus();
+			}
+			const written = await writeElsewhere( how, editor, page );
+
+			show.letGo();
+			// The field is marked, and the sentence that says why is an alert tied to it.
+			const sentence = canvas.getByRole( 'alert' ).filter( {
+				hasText: 'We couldn’t find that show or episode.',
+			} );
+			await expect( sentence ).toBeVisible();
+			await expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+			await expect( field ).toHaveAttribute(
+				'aria-describedby',
+				await sentence.getAttribute( 'id' )
+			);
+
+			// What the user types next goes where they were writing, not into the field.
+			await page.keyboard.type( 'def' );
+			await expect
+				.soft( field, 'The address field after the refusal' )
+				.toHaveValue( 'no-such-show' );
+			await expect
+				.poll( written, {
+					message: `What was written by ${ how }, after the refusal`,
+					timeout: 5000,
+				} )
+				.toContain( 'abcdef' );
+		} );
+
+		test( `A block that loads after a press takes no focus from a user who writes elsewhere meanwhile: ${ how }`, async ( {
+			editor,
+			page,
+		} ) => {
+			const canvas = editor.canvas;
+			const toolbar = page.getByRole( 'toolbar', {
+				name: 'Block tools',
+			} );
+			await editor.insertBlock( {
+				name: 'core/paragraph',
+				attributes: { content: 'A paragraph.' },
+			} );
+			// A Player as a post saved in an earlier visit has it: the editor has yet to
+			// ask about its show.
+			await editor.insertBlock( {
+				name: 'showfm/player',
+				attributes: {
+					episode: SOURDOUGH,
+					podcast: PODCAST,
+					snapshot: { title: SOURDOUGH_TITLE },
+				},
+			} );
+			const block = canvas.locator( '[data-type="showfm/player"]' );
+			await expect( block.locator( 'showfm-player' ) ).toHaveCount( 1 );
+			const show = await holdShowRequests( page );
+
+			await editor.showBlockToolbar();
+			await press(
+				page,
+				toolbar.getByRole( 'button', { name: 'Change episode' } )
+			);
+			await expect.poll( show.asked ).toBeGreaterThan( 0 );
+			await expect( block.getByText( 'Loading show…' ) ).toBeVisible();
+			await expectFocus(
+				editor,
+				page,
+				'canvas: div "Block: show.fm Player"',
+				'"Change episode", while the show loads'
+			);
+			const written = await writeElsewhere( how, editor, page );
+
+			show.letGo();
+			const search = block.getByLabel( 'Search episodes' );
+			await expect( search ).toBeVisible();
+
+			// What the user types next goes where they were writing, not into the search.
+			await page.keyboard.type( 'def' );
+			await expect
+				.soft( search, 'The episode search after the block has loaded' )
+				.toHaveValue( '' );
+			await expect
+				.poll( written, {
+					message: `What was written by ${ how }, after the block has loaded`,
+					timeout: 5000,
+				} )
+				.toContain( 'abcdef' );
+		} );
+	}
+
+	test( 'An address that show.fm refuses after "Continue" was pressed by Space: the field takes focus', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		await editor.insertBlock( {
+			name: 'core/paragraph',
+			attributes: { content: 'A paragraph.' },
+		} );
+		await editor.insertBlock( { name: 'showfm/player' } );
+		const field = canvas.getByLabel( 'Show address or slug' );
+		const show = await holdShowRequests( page );
+
+		await field.focus();
+		await page.keyboard.type( 'no-such-show' );
+		await canvas.getByRole( 'button', { name: 'Continue' } ).focus();
+		await page.keyboard.press( 'Space' );
+		await expect.poll( show.asked ).toBe( 1 );
+
+		show.letGo();
+		await expect(
+			canvas.getByText( 'We couldn’t find that show or episode.' )
+		).toBeVisible();
+		await expectFocus( editor, page, ADDRESS, 'show.fm’s refusal' );
+	} );
+
+	test( 'A block that loads after a press gives focus to its search when the user stayed on it', async ( {
+		editor,
+		page,
+	} ) => {
+		const canvas = editor.canvas;
+		const toolbar = page.getByRole( 'toolbar', { name: 'Block tools' } );
+		await editor.insertBlock( {
+			name: 'core/paragraph',
+			attributes: { content: 'A paragraph.' },
+		} );
+		await editor.insertBlock( {
+			name: 'showfm/player',
+			attributes: {
+				episode: SOURDOUGH,
+				podcast: PODCAST,
+				snapshot: { title: SOURDOUGH_TITLE },
+			},
+		} );
+		const block = canvas.locator( '[data-type="showfm/player"]' );
+		await expect( block.locator( 'showfm-player' ) ).toHaveCount( 1 );
+		const show = await holdShowRequests( page );
+
+		await editor.showBlockToolbar();
+		await press(
+			page,
+			toolbar.getByRole( 'button', { name: 'Change episode' } )
+		);
+		await expect.poll( show.asked ).toBeGreaterThan( 0 );
+		await expect( block.getByText( 'Loading show…' ) ).toBeVisible();
+
+		show.letGo();
+		await expect( block.getByLabel( 'Search episodes' ) ).toBeVisible();
+		await expectFocus( editor, page, SEARCH, 'the block has loaded' );
+	} );
+
 	test( 'Connected: the list of shows and the address form', async ( {
 		admin,
 		editor,

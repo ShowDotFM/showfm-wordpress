@@ -5,6 +5,11 @@
  * After such a press, focus goes to the first field or button of what the block now shows,
  * or to the block itself when it shows its preview.
  */
+import {
+	store as blockEditorStore,
+	useBlockEditContext,
+} from '@wordpress/block-editor';
+import { useRegistry } from '@wordpress/data';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 
 // What a swap brings, in the order a block shows it: the address field, the episode search,
@@ -39,14 +44,37 @@ export function focusIsIn( doc ) {
 }
 
 /**
+ * For a block's edit component: a function that says whether the block is still the one
+ * selected in the editor, at the moment it is called.
+ *
+ * Where the editor's canvas is one editable area, the page's body has focus while the user
+ * writes in a paragraph, as it has after a button was pressed and then went away. Where
+ * focus is cannot tell the two apart; the selection can. The editor's store is asked, which
+ * is where the selection is kept: what the block's wrapper shows of it is drawn afterwards.
+ *
+ * @return {() => boolean} True for the selected block, and outside an editor.
+ */
+export function useIsSelected() {
+	const { clientId } = useBlockEditContext();
+	const registry = useRegistry();
+	return useCallback(
+		() =>
+			! clientId ||
+			!! registry.select( blockEditorStore ).isBlockSelected( clientId ),
+		[ clientId, registry ]
+	);
+}
+
+/**
  * Puts focus on the first field or button of what the block shows, or on the block when it
  * shows none. While the block is loading and has none yet, the block holds focus, and the
- * control gets it as soon as it is there, unless focus has moved on by then.
+ * control gets it as soon as it is there, unless the user has moved on by then.
  *
- * @param {?HTMLElement} block The block's wrapper.
+ * @param {?HTMLElement}  block      The block's wrapper.
+ * @param {() => boolean} isSelected Whether the block is still the selected one.
  * @return {() => void} Stops waiting.
  */
-export function moveFocusInto( block ) {
+export function moveFocusInto( block, isSelected = () => true ) {
 	if ( ! block ) {
 		return () => {};
 	}
@@ -65,11 +93,12 @@ export function moveFocusInto( block ) {
 			return;
 		}
 		stop();
-		// Focus that has moved on while the block loaded stays where it is: on another
-		// control of this document, or outside the editor's frame.
+		// A user who has moved on while the block loaded keeps focus: on another control
+		// of this document, outside the editor's frame, or in the text of another block.
 		const { activeElement, body } = block.ownerDocument;
 		if (
 			control &&
+			isSelected() &&
 			focusIsIn( block.ownerDocument ) &&
 			( ! activeElement ||
 				activeElement === body ||
@@ -96,8 +125,13 @@ export function moveFocusInto( block ) {
 export function useSwapFocus() {
 	const block = useRef();
 	const [ swaps, setSwaps ] = useState( 0 );
+	const isSelected = useRef();
+	isSelected.current = useIsSelected();
 	useEffect(
-		() => ( swaps ? moveFocusInto( block.current ) : undefined ),
+		() =>
+			swaps
+				? moveFocusInto( block.current, () => isSelected.current() )
+				: undefined,
 		[ swaps ]
 	);
 	const swapped = useCallback( () => setSwaps( ( count ) => count + 1 ), [] );
