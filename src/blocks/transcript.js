@@ -4,9 +4,7 @@
  */
 import {
 	BlockControls,
-	InspectorControls,
 	store as blockEditorStore,
-	useBlockProps,
 } from '@wordpress/block-editor';
 import {
 	Button,
@@ -17,12 +15,14 @@ import {
 	ToolbarButton,
 	ToolbarGroup,
 } from '@wordpress/components';
+import { speak } from '@wordpress/a11y';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import ShowfmBlockEdit from '../components/block-edit';
 import ElementPreview from '../components/element-preview';
 import { StateMessage } from '../components/state-message';
+import { useSwapFocus } from '../focus';
 import { useEditorData } from '../hooks';
 import { transcriptIcon } from '../icons';
 
@@ -76,7 +76,10 @@ export function elementIdFor( block, taken ) {
 
 export default function TranscriptEdit( props ) {
 	const { attributes, setAttributes } = props;
-	const blockProps = useBlockProps();
+	// A press that swaps the block's controls takes its own button away, so focus goes to
+	// what the block shows next.
+	const swapFocus = useSwapFocus();
+	const [ , swapped ] = swapFocus;
 	const [ ownEpisode, setOwnEpisode ] = useState( false );
 	const picking = useState( false );
 	const followable = useSelect( ( select ) => {
@@ -107,6 +110,20 @@ export default function TranscriptEdit( props ) {
 		}
 	}, [ followed, followedEpisode, attributes.episode, setAttributes ] );
 
+	// A transcript that has an episode and follows no player is one whose author chose an
+	// episode of its own, in this visit or an earlier one: when that author then chooses
+	// another show, the block goes on to that show's episodes. The choice ends when the
+	// transcript follows a player, however it came to follow one: by the select, by a
+	// player's button, or by an undo. Left with no player after that, the block asks which
+	// player to follow.
+	useEffect( () => {
+		if ( attributes.for ) {
+			setOwnEpisode( false );
+		} else if ( attributes.episode ) {
+			setOwnEpisode( true );
+		}
+	}, [ attributes.for, attributes.episode ] );
+
 	const follow = ( targetId ) => {
 		const target = followable.find(
 			( block ) => block.clientId === targetId
@@ -128,6 +145,23 @@ export default function TranscriptEdit( props ) {
 			podcast: undefined,
 			snapshot: {},
 		} );
+	};
+
+	// The list of players comes back: the transcript follows none, and keeps no episode
+	// from the one it followed. With no player on the page there is no list to bring, and
+	// the transcript keeps the episode it has.
+	const changePlayer = () => {
+		swapped();
+		if ( ! followable.length ) {
+			setAttributes( { for: undefined } );
+			return;
+		}
+		setOwnEpisode( false );
+		setAttributes( { for: undefined, episode: undefined } );
+		speak(
+			__( 'Choose the player this transcript follows.', 'showfm' ),
+			'polite'
+		);
 	};
 
 	const followPanel = (
@@ -177,107 +211,106 @@ export default function TranscriptEdit( props ) {
 		</PanelBody>
 	);
 
-	if ( attributes.for || ( ! attributes.episode && ! ownEpisode ) ) {
-		if ( ! attributes.for && followable.length ) {
-			return (
-				<div { ...blockProps }>
+	// What the block shows of its own, in place of the flow that chooses a show and an
+	// episode: the list of players to follow, or the transcript of the one it follows.
+	let instead;
+	if ( ! attributes.for && ! attributes.episode && ! ownEpisode ) {
+		if ( followable.length ) {
+			instead = (
+				<Placeholder
+					icon={ transcriptIcon }
+					label={ __( 'show.fm Transcript', 'showfm' ) }
+					instructions={ __(
+						'Choose the player this transcript follows.',
+						'showfm'
+					) }
+					className="showfm-setup"
+				>
+					<div className="showfm-shows">
+						{ followable.map( ( block, index ) => (
+							<button
+								type="button"
+								key={ block.clientId }
+								className="showfm-show"
+								onClick={ () => {
+									swapped();
+									follow( block.clientId );
+								} }
+							>
+								<span className="showfm-show__name">
+									{ followLabel( block, index ) }
+								</span>
+							</button>
+						) ) }
+					</div>
+					<Button
+						variant="link"
+						className="showfm-switch"
+						onClick={ () => {
+							swapped();
+							setOwnEpisode( true );
+						} }
+					>
+						{ __(
+							'Show one episode’s transcript instead',
+							'showfm'
+						) }
+					</Button>
+				</Placeholder>
+			);
+		}
+	} else if ( attributes.for ) {
+		instead = (
+			<>
+				<BlockControls group="other">
+					<ToolbarGroup>
+						<ToolbarButton onClick={ changePlayer }>
+							{ __( 'Change player', 'showfm' ) }
+						</ToolbarButton>
+					</ToolbarGroup>
+				</BlockControls>
+				{ followed && noTranscript && (
+					<StateMessage
+						icon={ transcriptIcon }
+						label={ __( 'show.fm Transcript', 'showfm' ) }
+						state="no_transcript"
+					/>
+				) }
+				{ followed && ! noTranscript && (
+					<ElementPreview
+						type="transcript"
+						attributes={ attributes }
+					/>
+				) }
+				{ ! followed && (
 					<Placeholder
 						icon={ transcriptIcon }
 						label={ __( 'show.fm Transcript', 'showfm' ) }
 						instructions={ __(
-							'Choose the player this transcript follows.',
+							'The player this transcript followed is no longer on the page.',
 							'showfm'
 						) }
 						className="showfm-setup"
 					>
-						<div className="showfm-shows">
-							{ followable.map( ( block, index ) => (
-								<button
-									type="button"
-									key={ block.clientId }
-									className="showfm-show"
-									onClick={ () => follow( block.clientId ) }
-								>
-									<span className="showfm-show__name">
-										{ followLabel( block, index ) }
-									</span>
-								</button>
-							) ) }
-						</div>
-						<Button
-							variant="link"
-							className="showfm-switch"
-							onClick={ () => setOwnEpisode( true ) }
-						>
-							{ __(
-								'Show one episode’s transcript instead',
-								'showfm'
-							) }
+						<Button variant="secondary" onClick={ changePlayer }>
+							{ __( 'Change player', 'showfm' ) }
 						</Button>
 					</Placeholder>
-				</div>
-			);
-		}
-		if ( attributes.for ) {
-			return (
-				<div { ...blockProps }>
-					<BlockControls group="other">
-						<ToolbarGroup>
-							<ToolbarButton
-								onClick={ () =>
-									setAttributes( { for: undefined } )
-								}
-							>
-								{ __( 'Change player', 'showfm' ) }
-							</ToolbarButton>
-						</ToolbarGroup>
-					</BlockControls>
-					<InspectorControls>
-						{ followPanel }
-						{ sizePanel }
-					</InspectorControls>
-					{ followed && noTranscript && (
-						<StateMessage
-							icon={ transcriptIcon }
-							label={ __( 'show.fm Transcript', 'showfm' ) }
-							state="no_transcript"
-						/>
-					) }
-					{ followed && ! noTranscript && (
-						<ElementPreview
-							type="transcript"
-							attributes={ attributes }
-						/>
-					) }
-					{ ! followed && (
-						<Placeholder
-							icon={ transcriptIcon }
-							label={ __( 'show.fm Transcript', 'showfm' ) }
-							instructions={ __(
-								'The player this transcript followed is no longer on the page.',
-								'showfm'
-							) }
-							className="showfm-setup"
-						>
-							<Button
-								variant="secondary"
-								onClick={ () =>
-									setAttributes( { for: undefined } )
-								}
-							>
-								{ __( 'Change player', 'showfm' ) }
-							</Button>
-						</Placeholder>
-					) }
-				</div>
-			);
-		}
+				) }
+			</>
+		);
 	}
 
+	// One wrapper and one place for the sidebar's panels, whatever the block shows: the
+	// "Player" select is the same element before and after a change of its value. The
+	// panels need nothing from show.fm, so they are also there while the block asks for a
+	// show or an episode, and the select is then the way back to a player.
 	return (
 		<ShowfmBlockEdit
 			{ ...props }
 			editState={ picking }
+			swapFocus={ swapFocus }
+			instead={ instead }
 			type="transcript"
 			name="showfm/transcript"
 			label={ __( 'show.fm Transcript', 'showfm' ) }
@@ -288,6 +321,7 @@ export default function TranscriptEdit( props ) {
 			) }
 			needsEpisode
 			allowLatest={ false }
+			keepInspector
 			renderInspector={ () => (
 				<>
 					{ followPanel }

@@ -534,6 +534,75 @@ test.describe( 'show.fm booking blocks', () => {
 		await expect( field ).toHaveValue( `${ LINK }-three` );
 	} );
 
+	test( 'Booking form: "Add booking form" and "Cancel" pressed by keyboard put focus on the block', async ( {
+		admin,
+		editor,
+		page,
+	} ) => {
+		await standIn( page );
+		await admin.createNewPost();
+		await editor.insertBlock( { name: 'showfm/booking' } );
+		const block = editor.canvas.locator( '[data-type="showfm/booking"]' );
+		const field = editor.canvas.getByLabel( 'Booking link address' );
+
+		// Enter in the field: the form goes and the preview comes.
+		await field.fill( LINK );
+		await field.press( 'Enter' );
+		await expect(
+			editor.canvas.locator( `showfm-booking[link="${ LINK }"]` )
+		).toHaveCount( 1 );
+		await expect.soft( block ).toBeFocused();
+
+		// Cancel: the same.
+		await editor.showBlockToolbar();
+		await page
+			.getByRole( 'toolbar', { name: 'Block tools' } )
+			.getByRole( 'button', { name: 'Change booking link' } )
+			.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( field ).toBeFocused();
+		await editor.canvas.getByRole( 'button', { name: 'Cancel' } ).focus();
+		await page.keyboard.press( 'Enter' );
+		await expect(
+			editor.canvas.locator( `showfm-booking[link="${ LINK }"]` )
+		).toHaveCount( 1 );
+		await expect.soft( block ).toBeFocused();
+
+		// "Add booking form", the button itself.
+		await editor.showBlockToolbar();
+		await page
+			.getByRole( 'toolbar', { name: 'Block tools' } )
+			.getByRole( 'button', { name: 'Change booking link' } )
+			.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( field ).toBeFocused();
+		const add = editor.canvas.getByRole( 'button', {
+			name: 'Add booking form',
+		} );
+		await add.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect(
+			editor.canvas.locator( `showfm-booking[link="${ LINK }"]` )
+		).toHaveCount( 1 );
+		await expect.soft( block ).toBeFocused();
+
+		// An address that is refused: focus goes to the field, which is marked as wrong.
+		await editor.showBlockToolbar();
+		await page
+			.getByRole( 'toolbar', { name: 'Block tools' } )
+			.getByRole( 'button', { name: 'Change booking link' } )
+			.focus();
+		await page.keyboard.press( 'Enter' );
+		await field.fill( 'https://example.com/not/a-link' );
+		await add.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( field ).toBeFocused();
+		await expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+		await expect( field ).toHaveAccessibleDescription(
+			/That isn’t a booking link’s address/
+		);
+	} );
+
 	test( 'Booking thank-you: the editor lets a page hold one, and a page may hold several forms', async ( {
 		admin,
 		editor,
@@ -764,6 +833,129 @@ test.describe( 'show.fm booking blocks', () => {
 		await visit.context.close();
 	} );
 
+	test( 'Settings: "Create a thank-you page" pressed by keyboard puts focus on "Edit the page", or back on itself', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		await requestUtils.deleteAllPages();
+		await admin.visitAdminPage(
+			'options-general.php',
+			'page=showfm&tab=booking'
+		);
+		const create = page.getByRole( 'button', {
+			name: 'Create a thank-you page',
+		} );
+
+		// The page can't be made the first time: the button is back, with focus on it.
+		await page.route(
+			( url ) =>
+				decodeURIComponent( url.href ).includes(
+					'/showfm/v1/admin/booking/thank-you-page'
+				),
+			( route ) =>
+				route.fulfill( {
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify( { code: 'other', message: 'No.' } ),
+				} ),
+			{ times: 1 }
+		);
+		await create.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect(
+			page
+				.locator( '.showfm-notice' )
+				.getByText(
+					'The thank-you page couldn’t be created. Try again.'
+				)
+		).toBeVisible();
+		await expect.soft( create ).toBeFocused();
+
+		await create.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect(
+			page
+				.locator( '.showfm-notice' )
+				.getByText( 'The thank-you page is published.' )
+		).toBeVisible();
+
+		// The button is gone: focus is on the link that took its place.
+		await expect
+			.poll(
+				() =>
+					page.locator( 'body' ).evaluate( ( body ) => {
+						const element = body.ownerDocument.activeElement;
+						return element && element !== body
+							? `${ element.tagName.toLowerCase() } "${ element.textContent.trim() }"`
+							: 'nothing';
+					} ),
+				{
+					message: 'Where focus is after "Create a thank-you page"',
+					timeout: 5000,
+				}
+			)
+			.toBe( 'a "Edit the page"' );
+		await requestUtils.deleteAllPages();
+	} );
+
+	test( 'Settings: "Create a thank-you page" leaves focus where the user moved it while its request ran', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		await requestUtils.deleteAllPages();
+		await admin.visitAdminPage(
+			'options-general.php',
+			'page=showfm&tab=booking'
+		);
+		const create = page.getByRole( 'button', {
+			name: 'Create a thank-you page',
+		} );
+		const report = page.getByRole( 'checkbox', {
+			name: 'Tell show.fm the address of this page',
+		} );
+
+		// The button's request is held open until the test lets it go.
+		let asked = 0;
+		let letGo = () => {};
+		await page.route(
+			( url ) =>
+				decodeURIComponent( url.href ).includes(
+					'/showfm/v1/admin/booking/thank-you-page'
+				),
+			async ( route ) => {
+				asked++;
+				await new Promise( ( resolve ) => {
+					letGo = resolve;
+				} );
+				await route.continue();
+			}
+		);
+		try {
+			await create.focus();
+			await page.keyboard.press( 'Enter' );
+			await expect.poll( () => asked ).toBe( 1 );
+			// The user moves on while the page is made, to the switch before the button.
+			await page.keyboard.press( 'Shift+Tab' );
+			await expect( report ).toBeFocused();
+
+			letGo();
+			await expect(
+				page
+					.locator( '.showfm-notice' )
+					.getByText( 'The thank-you page is published.' )
+			).toBeVisible();
+			await expect(
+				page.getByRole( 'link', { name: 'Edit the page' } )
+			).toBeVisible();
+			// "Edit the page" has taken the button's place, and did not take focus.
+			await expect( report ).toBeFocused();
+		} finally {
+			await requestUtils.deleteAllPages();
+		}
+	} );
+
 	test( 'Settings: the page button pressed in two tabs makes one page, and the switch turns on and off', async ( {
 		admin,
 		page,
@@ -846,6 +1038,8 @@ test.describe( 'show.fm booking blocks', () => {
 					'Saved. show.fm is told the page’s address within a few minutes on most sites, and at the latest with this site’s daily report.'
 				)
 			).toBeVisible();
+			// The switch was off while its request ran, and kept focus.
+			await expect.soft( report ).toBeFocused();
 			let view = await tab();
 			expect( view.report ).toBe( true );
 			expect( view.connected ).toBe( true );
@@ -871,6 +1065,230 @@ test.describe( 'show.fm booking blocks', () => {
 			await httpsPages( false );
 			await setState( 'not_connected' );
 			await setPlugin( requestUtils, STATES, 'inactive' );
+		}
+	} );
+
+	test( 'Settings: the switch keeps focus through its request, and a press does nothing while it is off', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		const STATES = 'showfm-e2e-states/showfm-e2e-states';
+		const REPORT = 'Tell show.fm the address of this page';
+		const NOT_PUBLISHED =
+			'The page isn’t published, so its address isn’t sent.';
+		const httpsPages = ( on ) =>
+			requestUtils.rest( {
+				method: 'POST',
+				path: '/showfm-e2e/v1/https-pages',
+				data: { on },
+			} );
+		const setState = ( state ) =>
+			requestUtils.rest( {
+				method: 'POST',
+				path: '/showfm-e2e/v1/state',
+				data: { state, result: '', revoke: 'unreachable' },
+			} );
+
+		// The switch's request is counted, and held open while `hold` is set, until
+		// letGo() is called.
+		let requests = 0;
+		let hold = false;
+		let letGo = () => {};
+		await page.route(
+			( url ) =>
+				decodeURIComponent( url.href ).includes(
+					'/showfm/v1/admin/booking/report'
+				),
+			async ( route ) => {
+				requests++;
+				if ( hold ) {
+					await new Promise( ( resolve ) => {
+						letGo = resolve;
+					} );
+				}
+				await route.continue();
+			}
+		);
+
+		await requestUtils.deleteAllPages();
+		await setPlugin( requestUtils, STATES, 'active' );
+		try {
+			await setState( 'connected' );
+			await httpsPages( true );
+			const made = await requestUtils.rest( {
+				method: 'POST',
+				path: '/showfm/v1/admin/booking/thank-you-page',
+			} );
+			await admin.visitAdminPage(
+				'options-general.php',
+				'page=showfm&tab=booking'
+			);
+			const report = page.getByRole( 'checkbox', { name: REPORT } );
+			const edit = page.getByRole( 'link', { name: 'Edit the page' } );
+			await expect( report ).toBeEnabled();
+			await expect( report ).not.toBeChecked();
+
+			// Off, within reach of the keyboard, and drawn as WordPress draws a toggle
+			// that is off, with a focus ring that stands out from what is behind it.
+			const expectOff = async () => {
+				await expect( report ).toHaveAttribute(
+					'aria-disabled',
+					'true'
+				);
+				await expect( report ).toHaveJSProperty( 'disabled', false );
+				const shown = await report.evaluate( ( input ) => {
+					const field = input.closest(
+						'.components-base-control__field'
+					);
+					const view = input.ownerDocument.defaultView;
+					const ring = view.getComputedStyle( field );
+					const light = ( colour ) => {
+						const [ r, g, b ] = colour
+							.match( /[\d.]+/g )
+							.slice( 0, 3 )
+							.map( ( part ) => {
+								const value = Number( part ) / 255;
+								return value <= 0.03928
+									? value / 12.92
+									: ( ( value + 0.055 ) / 1.055 ) ** 2.4;
+							} );
+						return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+					};
+					let behind = 'rgba(0, 0, 0, 0)';
+					for (
+						let node = field;
+						node &&
+						/^(rgba\(0, 0, 0, 0\)|transparent)$/.test( behind );
+						node = node.parentElement
+					) {
+						behind = view.getComputedStyle( node ).backgroundColor;
+					}
+					const [ darker, lighter ] = [
+						light( ring.outlineColor ),
+						light( behind ),
+					].sort( ( a, b ) => a - b );
+					return {
+						class: input.parentElement.classList.contains(
+							'is-disabled'
+						),
+						ring: ring.outlineStyle,
+						width: parseFloat( ring.outlineWidth ),
+						contrast: ( lighter + 0.05 ) / ( darker + 0.05 ),
+					};
+				} );
+				expect( shown.class ).toBe( true );
+				expect( shown.ring ).toBe( 'solid' );
+				expect( shown.width ).toBeGreaterThanOrEqual( 2 );
+				expect( shown.contrast ).toBeGreaterThanOrEqual( 3 );
+			};
+
+			// On, by keyboard. Focus is on the switch all the while its request runs.
+			hold = true;
+			await report.focus();
+			await page.keyboard.press( 'Space' );
+			await expect.poll( () => requests ).toBe( 1 );
+			await expect( report ).toBeFocused();
+			await expectOff();
+
+			// A press while it runs, by Space, by Enter and by pointer: no second request,
+			// and the switch never shows another state, not for one frame.
+			await report.evaluate( ( input ) => {
+				const view = input.ownerDocument.defaultView;
+				view.showfmSeen = new Set();
+				const look = () => {
+					if ( view.showfmSeen ) {
+						view.showfmSeen.add( input.checked );
+						view.requestAnimationFrame( look );
+					}
+				};
+				look();
+			} );
+			await page.keyboard.press( 'Space' );
+			await page.keyboard.press( 'Enter' );
+			const box = await report.boundingBox();
+			await page.mouse.click(
+				box.x + box.width / 2,
+				box.y + box.height / 2
+			);
+			const seen = await page.evaluate(
+				() =>
+					new Promise( ( resolve ) =>
+						window.requestAnimationFrame( () =>
+							window.requestAnimationFrame( () => {
+								const all = [ ...window.showfmSeen ];
+								window.showfmSeen = null;
+								resolve( all );
+							} )
+						)
+					)
+			);
+			expect( seen ).toEqual( [ false ] );
+			expect( requests ).toBe( 1 );
+			await expect( report ).toBeFocused();
+
+			letGo();
+			await expect( report ).toBeChecked();
+			await expect( report ).toBeFocused();
+			await expect( report ).toBeEnabled();
+			await expect( report ).not.toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+			expect( requests ).toBe( 1 );
+
+			// Off again, and Tab is pressed while the request runs: focus stays where the
+			// user put it when the request ends.
+			await page.keyboard.press( 'Space' );
+			await expect.poll( () => requests ).toBe( 2 );
+			await page.keyboard.press( 'Tab' );
+			await expect( edit ).toBeFocused();
+			letGo();
+			await expect( report ).not.toBeChecked();
+			await expect( report ).toBeEnabled();
+			await expect( edit ).toBeFocused();
+
+			// On again, and the page is taken back to a draft: the switch can still be
+			// turned off, and then cannot be turned on.
+			hold = false;
+			await report.focus();
+			await page.keyboard.press( 'Space' );
+			await expect( report ).toBeChecked();
+			await requestUtils.rest( {
+				method: 'POST',
+				path: `/wp/v2/pages/${ made.page.id }`,
+				data: { status: 'draft' },
+			} );
+			await page.reload();
+			await expect( report ).toBeChecked();
+			await expect( report ).toBeEnabled();
+			await expect( report ).toHaveAccessibleDescription( NOT_PUBLISHED );
+
+			hold = true;
+			await report.focus();
+			await page.keyboard.press( 'Space' );
+			await expect.poll( () => requests ).toBe( 4 );
+			await expect( report ).toBeFocused();
+			letGo();
+			await expect( report ).not.toBeChecked();
+			// Focus is still on the switch, which says why it is off.
+			await expect( report ).toBeFocused();
+			await expectOff();
+			await expect( report ).toHaveAccessibleDescription( NOT_PUBLISHED );
+
+			// A press does nothing, and Tab still finds the switch.
+			await page.keyboard.press( 'Space' );
+			await page.keyboard.press( 'Tab' );
+			await expect( edit ).toBeFocused();
+			await page.keyboard.press( 'Shift+Tab' );
+			await expect( report ).toBeFocused();
+			await expect( report ).not.toBeChecked();
+			expect( requests ).toBe( 4 );
+		} finally {
+			await httpsPages( false );
+			await setState( 'not_connected' );
+			await setPlugin( requestUtils, STATES, 'inactive' );
+			await requestUtils.deleteAllPages();
 		}
 	} );
 

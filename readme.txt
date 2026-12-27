@@ -102,7 +102,7 @@ Used only by a Player set to `transcript="reader"`, which has no control in the 
 
 = show.fm show pages (your show's address on show.fm) =
 
-The plugin never requests them: it only links to them. WordPress itself may send a request to that host, and may fetch what it answers, each time a post (not a page) that holds a show.fm player block is published or saved, as it does for any link in a post. It does so for a Player, Play button or Transcript block set to an episode, and for an Episode list or a Player set to the latest episode only when the show's address has a path (show.fm/your-show). That request names your site and nothing about a visitor.
+The plugin never requests them: it only links to them. WordPress checks the links in a post each time the post is published or saved, and the plugin keeps the addresses its blocks and shortcodes save out of those checks, so a block does not make your server ask that host. A link to a show page that you write in a post yourself is checked by WordPress, as any link in a post is.
 
 = show.fm booking (book.show.fm) =
 
@@ -110,7 +110,7 @@ Shows a booking link and takes a guest's request for a time. Used only on a page
 
 * When, in visitors' browsers: a Booking form contacts the booking host on every view. A Booking thank-you block contacts it only when the page's address carries a reference from a booking link. See "What do visitors' browsers request?" in the FAQ.
 * What is sent: the booking link's address, the month or day being looked at and the visitor's time zone. With a request: what the visitor typed, the time they chose and your site's address. The thank-you block sends the reference. show.fm sees the visitor's IP address and browser details. No cookies and no site key.
-* From your server: nothing from the plugin, and nothing about a guest is saved on your site. WordPress itself may ask a booking link's address for its headers, and may fetch it, each time a post (not a page) that holds it is published or saved, as it does for any link in a post. That request names your site and nothing about a guest.
+* From your server: nothing from the plugin, and nothing about a guest is saved on your site. WordPress checks the links in a post each time the post is published or saved, and the plugin keeps a Booking form's link out of those checks.
 
 = Cloudflare Turnstile (challenges.cloudflare.com) =
 
@@ -272,6 +272,16 @@ The plugin's source and build instructions are on GitHub at [ShowDotFM/showfm-wo
 * The Player accepts `transcript="reader"`, which opens the transcript as a full-screen reader with the speakers' photos, and `speaker-photos="off"`, which loads none, in the shortcode and in the block's attributes. Neither has a control in the editor yet. A speaker's photo is loaded from the address in the episode's credits, which is usually show.fm's media host but can be another host.
 * The plugin now includes hls.js (Apache License 2.0) as part of the bundled player, loaded from the plugin's own folder the first time a visitor plays a video. The licences and notices of all the third-party code in the bundled player, hls.js among them, are in `assets/showfm-embed-third-party-notices.txt`.
 * "External services" and the suggested privacy policy text say what the Player now requests and stores.
+* Fixed: WordPress checks the links in a post when the post is published or saved, and it read the addresses a show.fm block saves as links. For a Player, Play button or Transcript block set to an episode it read two addresses as one, asked the show's address for it, and stored it on the post as an enclosure, which the site's feed then printed. The plugin now keeps the addresses its blocks and shortcodes save out of those checks. Links you write in a post yourself are checked as before.
+* The enclosure that WordPress made of a block's two addresses is removed: from a post when it is next saved, and from existing posts in the background after the update. An enclosure that is one whole address is left, also when it is the audio file of a block's episode. Enclosures added by a podcasting plugin or by you are not touched.
+* Fixed: in the editor, a button that swaps a show.fm block's controls, such as "Change episode" or "Change show", now moves keyboard focus to the control that takes its place. Before, focus was lost. The same for "Create a thank-you page" on the Booking tab.
+* Fixed: in a Transcript block's settings, the "Player" list keeps keyboard focus when its value changes. Before, a change to or from "This episode only" took focus out of the sidebar. The block's settings are now also there while it asks which player to follow.
+* "Change player" on a Transcript block that follows a Player set to one episode now brings the list of players back. Before, the block kept that episode and no list came.
+* Fixed: in the editor, after you chose an episode for a Player or Transcript block, the block asks show.fm for the episode's addresses. When you undid the choice or chose another show before show.fm had answered, the block could be saved with that episode's title and addresses and no episode, or under the other show. The block now saves the answer only while it has that episode.
+* Fixed: on the settings screen, "Save changes" on the Display tab, "Disconnect" in its dialog and the switch on the Booking tab keep keyboard focus while their request runs. Before, focus was lost. The Booking tab's switch can now be reached with the Tab key while it is switched off, and its help text says why.
+* Fixed: on WordPress 6.6, "Save changes" on the Publishing tab and the buttons on the Migrate tab that are switched off while they work ("Scan posts", "Stop scanning", the buttons that show more posts, the swap button and "Undo") lost keyboard focus while their request ran. They now keep it, as they already did on WordPress 6.7 and later.
+* In the editor, a show address or booking link that is refused now marks its field as wrong, ties the reason to the field and puts focus in it. After you choose a show or an episode, or save a booking link, the block says once what was set.
+* The link and audio player that show before a Player or Play button has loaded, or when it can't: each audio player is now named after its episode, and in a narrow window it is no longer wider than the page.
 
 = 1.1.0 =
 * Embed migration covers custom post types as well as posts and pages: every published post of a type that is public, can be viewed and uses the editor, such as the episodes of Seriously Simple Podcasting. The Migrate tab names the post types it checks, and the `showfm_migrate_post_types` filter adds or leaves out a type.

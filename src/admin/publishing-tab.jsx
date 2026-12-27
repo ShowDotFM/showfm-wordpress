@@ -3,7 +3,6 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import {
-	Button,
 	Card,
 	CardBody,
 	CardFooter,
@@ -19,6 +18,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Path, SVG } from '@wordpress/primitives';
 
 import { listNames } from './connection-view';
+import FocusableButton from './focusable-button';
 
 /** The tab's data and its save route. Admin preloads the same path. */
 export const PUBLISHING_PATH = '/showfm/v1/admin/publishing';
@@ -573,16 +573,15 @@ export default function PublishingTab() {
 						justify="flex-start"
 						className="showfm-card__footer"
 					>
-						<Button
+						<FocusableButton
 							variant="primary"
 							onClick={ save }
 							isBusy={ saving }
 							disabled={ saving }
-							accessibleWhenDisabled
 							__next40pxDefaultSize
 						>
 							{ __( 'Save changes', 'showfm' ) }
-						</Button>
+						</FocusableButton>
 					</CardFooter>
 				</Card>
 				<Activity events={ data.activity } />

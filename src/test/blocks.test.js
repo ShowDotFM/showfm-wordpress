@@ -1,7 +1,13 @@
 /**
  * The block flow (show, episode, preview and states), the inspectors, and the post panel.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
 import { useState } from '@wordpress/element';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { request } from '../api';
@@ -23,6 +29,7 @@ vi.mock( '../api', () => ( {
 
 vi.mock( '@wordpress/block-editor', () => ( {
 	store: 'core/block-editor',
+	useBlockEditContext: () => ( {} ),
 	useBlockProps: ( props = {} ) => props,
 	useSettings: () => [ [ { name: 'Theme', color: '#123456' } ], [] ],
 	BlockControls: ( { children } ) => (
@@ -600,6 +607,565 @@ describe( 'Transcript', () => {
 		expect( container.querySelector( 'showfm-transcript' ) ).toBeNull();
 	} );
 
+	/**
+	 * A Transcript whose attributes are kept, as the editor keeps them.
+	 *
+	 * @param {Object}                 props
+	 * @param {Object}                 props.initial Attributes to start with.
+	 * @param {(next: Object) => void} props.onSet   Told what the block sets.
+	 * @param {Object}                 props.editor  Given `undoTo`, which puts earlier attributes back
+	 *                                               as the editor's Undo does.
+	 */
+	function KeptTranscript( { initial, onSet, editor } ) {
+		const [ attributes, setState ] = useState( initial );
+		if ( editor ) {
+			editor.undoTo = setState;
+		}
+		return (
+			<TranscriptEdit
+				attributes={ attributes }
+				setAttributes={ ( next ) => {
+					onSet?.( next );
+					setState( ( current ) => ( { ...current, ...next } ) );
+				} }
+			/>
+		);
+	}
+
+	const playerSelect = () =>
+		screen.getByRole( 'combobox', { name: 'Player' } );
+
+	it( 'keeps the sidebar’s "Player" select, and focus on it, to and from "This episode only"', async () => {
+		followable.push( {
+			clientId: 'aaaaaaaa-1',
+			name: 'showfm/player',
+			attributes: { id: 'showfm-p1', episode: EPISODE.id },
+		} );
+		answer( {
+			episode: {
+				state: 'ok',
+				episode: { ...EPISODE, transcript: true },
+			},
+		} );
+		const { container } = render(
+			<KeptTranscript
+				initial={ { for: 'showfm-p1', episode: EPISODE.id } }
+			/>
+		);
+		const select = playerSelect();
+		const block = container.firstChild;
+		select.focus();
+
+		fireEvent.change( select, { target: { value: '' } } );
+		await waitFor( () =>
+			expect(
+				screen.getByRole( 'button', { name: 'Change episode' } )
+			).toBeInTheDocument()
+		);
+		expect( playerSelect() ).toBe( select );
+		expect( select ).toHaveValue( '' );
+		expect( select ).toHaveFocus();
+		expect( container.firstChild ).toBe( block );
+
+		fireEvent.change( select, { target: { value: 'aaaaaaaa-1' } } );
+		await waitFor( () =>
+			expect(
+				screen.getByRole( 'button', { name: 'Change player' } )
+			).toBeInTheDocument()
+		);
+		expect( playerSelect() ).toBe( select );
+		expect( select ).toHaveValue( 'aaaaaaaa-1' );
+		expect( select ).toHaveFocus();
+		expect( container.firstChild ).toBe( block );
+	} );
+
+	it( 'keeps the select, and focus on it, when it goes to "Whatever plays on the page"', () => {
+		followable.push( {
+			clientId: 'aaaaaaaa-1',
+			name: 'showfm/player',
+			attributes: {
+				id: 'showfm-p1',
+				podcast: SHOW.id,
+				snapshot: { title: 'The Long Table' },
+			},
+		} );
+		render( <KeptTranscript initial={ { for: 'showfm-p1' } } /> );
+		const select = playerSelect();
+		select.focus();
+
+		fireEvent.change( select, { target: { value: '' } } );
+		// The list of players is back in the block, and the select is still in the sidebar.
+		expect(
+			screen.getByRole( 'button', { name: 'The Long Table' } )
+		).toBeInTheDocument();
+		expect( playerSelect() ).toBe( select );
+		expect( select ).toHaveFocus();
+
+		fireEvent.change( select, { target: { value: 'aaaaaaaa-1' } } );
+		expect( playerSelect() ).toBe( select );
+		expect( select ).toHaveValue( 'aaaaaaaa-1' );
+		expect( select ).toHaveFocus();
+	} );
+
+	it( 'asks show.fm about a followed episode once, not twice', async () => {
+		followable.push( {
+			clientId: 'aaaaaaaa-1',
+			name: 'showfm/player',
+			attributes: { id: 'showfm-p1', episode: EPISODE.id },
+		} );
+		answer( {
+			episode: {
+				state: 'ok',
+				episode: { ...EPISODE, transcript: true },
+			},
+		} );
+		const { container } = render(
+			<KeptTranscript
+				initial={ { for: 'showfm-p1', episode: EPISODE.id } }
+			/>
+		);
+		await waitFor( () =>
+			expect(
+				container.querySelector( 'showfm-transcript' )
+			).not.toBeNull()
+		);
+		expect( request ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( '"Change player" brings the list of players back, with focus on the first and a spoken line', async () => {
+		followable.push(
+			{
+				clientId: 'aaaaaaaa-1',
+				name: 'showfm/player',
+				attributes: {
+					id: 'showfm-p1',
+					episode: EPISODE.id,
+					snapshot: { title: 'Sourdough' },
+				},
+			},
+			{
+				clientId: 'bbbbbbbb-2',
+				name: 'showfm/player',
+				attributes: {
+					id: 'showfm-p2',
+					snapshot: { title: 'The Long Table' },
+				},
+			}
+		);
+		answer( {
+			episode: {
+				state: 'ok',
+				episode: { ...EPISODE, transcript: true },
+			},
+		} );
+		render(
+			<KeptTranscript
+				initial={ { for: 'showfm-p1', episode: EPISODE.id } }
+			/>
+		);
+
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Change player' } )
+		);
+
+		const first = await screen.findByRole( 'button', {
+			name: 'Sourdough',
+		} );
+		expect(
+			screen.getByRole( 'button', { name: 'The Long Table' } )
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'button', { name: 'Change episode' } )
+		).toBeNull();
+		expect( first ).toHaveFocus();
+		expect(
+			document.getElementById( 'a11y-speak-polite' )
+		).toHaveTextContent( 'Choose the player this transcript follows.' );
+		// The select says the same: no player is followed.
+		expect( playerSelect() ).toHaveValue( '' );
+	} );
+
+	it( '"Change player" after the followed player was taken away brings what there is to choose', async () => {
+		const { unmount } = render(
+			<KeptTranscript initial={ { for: 'gone', episode: EPISODE.id } } />
+		);
+		fireEvent.click(
+			screen.getAllByRole( 'button', { name: 'Change player' } )[ 0 ]
+		);
+		// No player on the page: the transcript keeps the episode it has.
+		expect(
+			await screen.findByRole( 'button', { name: 'Change episode' } )
+		).toBeInTheDocument();
+		expect( screen.queryByLabelText( 'Show address or slug' ) ).toBeNull();
+		unmount();
+
+		followable.push( {
+			clientId: 'bbbbbbbb-2',
+			name: 'showfm/player',
+			attributes: {
+				id: 'showfm-p2',
+				snapshot: { title: 'The Long Table' },
+			},
+		} );
+		render(
+			<KeptTranscript initial={ { for: 'gone', episode: EPISODE.id } } />
+		);
+		fireEvent.click(
+			screen.getAllByRole( 'button', { name: 'Change player' } )[ 0 ]
+		);
+		expect(
+			screen.getByRole( 'button', { name: 'The Long Table' } )
+		).toHaveFocus();
+	} );
+
+	// A Player with one episode, a Player set to the latest episode, and an Episode list.
+	const PLAYERS = [
+		{
+			clientId: 'aaaaaaaa-1',
+			name: 'showfm/player',
+			attributes: {
+				id: 'showfm-p1',
+				episode: EPISODE.id,
+				snapshot: { title: 'Sourdough' },
+			},
+		},
+		{
+			clientId: 'bbbbbbbb-2',
+			name: 'showfm/player',
+			attributes: {
+				id: 'showfm-p2',
+				podcast: SHOW.id,
+				snapshot: { title: 'Supper Club' },
+			},
+		},
+		{
+			clientId: 'cccccccc-3',
+			name: 'showfm/episodes',
+			attributes: { id: 'showfm-l1', podcast: SHOW.id },
+		},
+	];
+	const OWN = {
+		shows: { state: 'ok', connected: true, shows: [ SHOW ] },
+		show: { state: 'ok', show: SHOW },
+		episodes: { state: 'ok', episodes: [ EPISODE ] },
+		episode: { state: 'ok', episode: { ...EPISODE, transcript: true } },
+	};
+
+	/**
+	 * Chooses an episode of the transcript's own, from the list of players.
+	 */
+	async function chooseOwnEpisode() {
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: 'Show one episode’s transcript instead',
+			} )
+		);
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		fireEvent.click(
+			await screen.findByRole( 'radio', { name: /Sourdough/ } )
+		);
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Use this episode' } )
+		);
+		await screen.findByRole( 'button', { name: 'Change episode' } );
+	}
+
+	/**
+	 * Changes the select's value, and holds it to staying where it is: the same element,
+	 * with focus, beside the "Size" panel.
+	 *
+	 * @param {HTMLSelectElement} select The "Player" select.
+	 * @param {string}            value  The value to choose.
+	 */
+	async function choose( select, value ) {
+		fireEvent.change( select, { target: { value } } );
+		// What the change started (an effect, an answer from show.fm) ends first.
+		await act( async () => {} );
+		expect( playerSelect() ).toBe( select );
+		expect( select ).toHaveValue( value );
+		expect( select ).toHaveFocus();
+		expect(
+			screen.getByRole( 'button', { name: 'Size' } )
+		).toBeInTheDocument();
+	}
+
+	it.each( [
+		[ 'an Episode list', 2, 'Episode list 1' ],
+		[ 'a Player set to the latest episode', 1, 'Supper Club' ],
+	] )(
+		'keeps the select when an own episode was chosen in this visit, then %s is followed and left',
+		async ( _, index, label ) => {
+			followable.push( PLAYERS[ index ] );
+			answer( OWN );
+			render( <KeptTranscript initial={ {} } /> );
+			await chooseOwnEpisode();
+			const select = playerSelect();
+			select.focus();
+
+			await choose( select, PLAYERS[ index ].clientId );
+			await choose( select, '' );
+
+			// The block asks which player to follow. It is not a block that was never set up.
+			expect(
+				screen.getByRole( 'button', { name: label } )
+			).toBeInTheDocument();
+			expect( select.options[ 0 ] ).toHaveTextContent(
+				'Whatever plays on the page'
+			);
+			expect(
+				screen.queryByLabelText( 'Show address or slug' )
+			).toBeNull();
+			expect( screen.queryByText( 'The Long Table' ) ).toBeNull();
+		}
+	);
+
+	// Every change from one value of the select to another, once each: the four values are
+	// "no player" and the three kinds of block, and the walk comes back to where it began.
+	const WALK = [ 0, 1, 2, 3, 1, 3, 2, 1, 0, 2, 0, 3 ];
+
+	it.each( [
+		[ 'a new block', {}, 0 ],
+		[
+			'a followed Player with one episode',
+			{ for: 'showfm-p1', episode: EPISODE.id },
+			1,
+		],
+		[
+			'a followed Player set to the latest episode',
+			{ for: 'showfm-p2' },
+			2,
+		],
+		[ 'a followed Episode list', { for: 'showfm-l1' }, 3 ],
+		[
+			'an own episode saved in an earlier visit',
+			{
+				episode: EPISODE.id,
+				podcast: SHOW.id,
+				snapshot: { title: 'Sourdough' },
+			},
+			0,
+		],
+		[ 'an own episode chosen in this visit', null, 0 ],
+	] )(
+		'keeps the select, and focus on it, through every change of its value from %s',
+		async ( _, initial, start ) => {
+			followable.push( ...PLAYERS );
+			answer( OWN );
+			render( <KeptTranscript initial={ initial || {} } /> );
+			if ( ! initial ) {
+				await chooseOwnEpisode();
+			}
+			const values = [
+				'',
+				...PLAYERS.map( ( block ) => block.clientId ),
+			];
+			const select = playerSelect();
+			expect( select ).toHaveValue( values[ start ] );
+			select.focus();
+
+			const from = WALK.indexOf( start );
+			const pairs = new Set();
+			let last = start;
+			for ( let step = 1; step <= WALK.length; step++ ) {
+				const next = WALK[ ( from + step ) % WALK.length ];
+				pairs.add( `${ last }>${ next }` );
+				last = next;
+				await choose( select, values[ next ] );
+			}
+			expect( pairs.size ).toBe( 12 );
+		}
+	);
+
+	it( 'forgets an episode list that was cancelled, once the transcript follows a player', async () => {
+		answer( OWN );
+		const { rerender } = render( <KeptTranscript initial={ {} } /> );
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		await screen.findByLabelText( 'Search episodes' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+
+		// A Player is added to the page, and the block lists it.
+		followable.push( PLAYERS[ 0 ] );
+		rerender( <KeptTranscript initial={ {} } /> );
+		const select = playerSelect();
+		select.focus();
+
+		await choose( select, PLAYERS[ 0 ].clientId );
+		await choose( select, '' );
+		expect(
+			screen.getByRole( 'button', { name: 'Change episode' } )
+		).toBeInTheDocument();
+		expect( screen.queryByLabelText( 'Search episodes' ) ).toBeNull();
+	} );
+
+	it.each( [
+		[ 'the episode list', false ],
+		[ 'the list of shows', true ],
+	] )(
+		'forgets %s left open when an undo brings the followed player back',
+		async ( _, shows ) => {
+			followable.push( PLAYERS[ 0 ] );
+			answer( OWN );
+			const editor = {};
+			const following = { for: 'showfm-p1', episode: EPISODE.id };
+			render(
+				<KeptTranscript initial={ following } editor={ editor } />
+			);
+			let select = playerSelect();
+			select.focus();
+			await choose( select, '' );
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Change episode' } )
+			);
+			await screen.findByLabelText( 'Search episodes' );
+			if ( shows ) {
+				fireEvent.click(
+					screen.getByRole( 'button', { name: 'Change' } )
+				);
+				await screen.findByText( 'The Long Table' );
+			}
+
+			act( () => editor.undoTo( following ) );
+			select = playerSelect();
+			select.focus();
+			await choose( select, '' );
+
+			expect(
+				screen.getByRole( 'button', { name: 'Change episode' } )
+			).toBeInTheDocument();
+			expect( screen.queryByLabelText( 'Search episodes' ) ).toBeNull();
+			expect( screen.queryByText( 'The Long Table' ) ).toBeNull();
+		}
+	);
+
+	it( 'forgets the choice of an own episode when an undo brings the followed player back', async () => {
+		followable.push( PLAYERS[ 1 ] );
+		answer( OWN );
+		const editor = {};
+		const following = { for: 'showfm-p2' };
+		render( <KeptTranscript initial={ following } editor={ editor } /> );
+		fireEvent.click(
+			screen.getAllByRole( 'button', { name: 'Change player' } )[ 0 ]
+		);
+		await chooseOwnEpisode();
+
+		act( () => editor.undoTo( following ) );
+		const select = playerSelect();
+		select.focus();
+		await choose( select, '' );
+
+		expect(
+			screen.getByRole( 'button', { name: 'Supper Club' } )
+		).toBeInTheDocument();
+	} );
+
+	it( 'ignores an answer about the own episode that comes after the transcript follows a player', async () => {
+		followable.push( PLAYERS[ 1 ] );
+		const late = [];
+		request.mockImplementation( ( route ) =>
+			route === 'episode'
+				? new Promise( ( resolve ) => late.push( resolve ) )
+				: Promise.resolve( OWN[ route ] )
+		);
+		const onSet = vi.fn();
+		render( <KeptTranscript initial={ {} } onSet={ onSet } /> );
+		await chooseOwnEpisode();
+		const select = playerSelect();
+		select.focus();
+		await choose( select, PLAYERS[ 1 ].clientId );
+		expect( late.length ).toBeGreaterThan( 0 );
+		const before = onSet.mock.calls.length;
+
+		await act( async () => {
+			late.forEach( ( resolve ) => resolve( OWN.episode ) );
+		} );
+
+		expect( onSet.mock.calls.slice( before ) ).toEqual( [] );
+	} );
+
+	// A transcript saved in an earlier visit with an episode of its own.
+	const SAVED = {
+		episode: EPISODE.id,
+		podcast: SHOW.id,
+		snapshot: { title: 'Sourdough' },
+	};
+
+	/**
+	 * Chooses another show for a transcript that has an episode of its own.
+	 */
+	async function changeShow() {
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Change episode' } )
+		);
+		await screen.findByLabelText( 'Search episodes' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Change' } ) );
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+	}
+
+	it( 'brings the chosen show’s episodes when a transcript saved with an own episode changes show, and says so', async () => {
+		followable.push( PLAYERS[ 0 ] );
+		answer( OWN );
+		render( <KeptTranscript initial={ SAVED } /> );
+
+		await changeShow();
+
+		// What is read out says what is shown: the show's episodes, not the players.
+		expect(
+			await screen.findByLabelText( 'Search episodes' )
+		).toBeInTheDocument();
+		expect(
+			document.getElementById( 'a11y-speak-polite' )
+		).toHaveTextContent(
+			'Show set to The Long Table. Choose an episode next.'
+		);
+		expect(
+			screen.queryByText( 'Choose the player this transcript follows.' )
+		).toBeNull();
+		expect(
+			screen.queryByRole( 'button', { name: 'Sourdough' } )
+		).toBeNull();
+	} );
+
+	it( 'keeps the select in the sidebar while the episode list is open, as the way back to a player', async () => {
+		followable.push( PLAYERS[ 0 ], PLAYERS[ 1 ] );
+		answer( OWN );
+		render( <KeptTranscript initial={ SAVED } /> );
+		const select = playerSelect();
+		await changeShow();
+		await screen.findByLabelText( 'Search episodes' );
+		expect( playerSelect() ).toBe( select );
+		select.focus();
+
+		// A player from the select takes the episode list's place.
+		await choose( select, PLAYERS[ 1 ].clientId );
+		expect( screen.queryByLabelText( 'Search episodes' ) ).toBeNull();
+		// And from there to no player: the block lists the players.
+		await choose( select, '' );
+		expect(
+			screen.getByRole( 'button', { name: 'Supper Club' } )
+		).toBeInTheDocument();
+	} );
+
+	it( 'keeps the select in the sidebar while the address form is open', async () => {
+		window.showfmEditor = { connected: false };
+		followable.push( PLAYERS[ 0 ] );
+		render( <KeptTranscript initial={ {} } /> );
+		const select = playerSelect();
+
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: 'Show one episode’s transcript instead',
+			} )
+		);
+		expect(
+			screen.getByLabelText( 'Show address or slug' )
+		).toBeInTheDocument();
+		expect( playerSelect() ).toBe( select );
+		select.focus();
+
+		await choose( select, PLAYERS[ 0 ].clientId );
+		expect( screen.queryByLabelText( 'Show address or slug' ) ).toBeNull();
+	} );
+
 	it( 'keeps the followed player’s episode', () => {
 		followable.push( {
 			clientId: 'aaaaaaaa-1',
@@ -617,6 +1183,155 @@ describe( 'Transcript', () => {
 				'The player this transcript followed is no longer on the page.'
 			).length
 		).toBeGreaterThan( 0 );
+	} );
+} );
+
+describe( 'keyboard focus after a press that swaps the controls', () => {
+	const ANSWERS = {
+		shows: { state: 'ok', connected: true, shows: [ SHOW ] },
+		show: { state: 'ok', show: SHOW },
+		episodes: { state: 'ok', episodes: [ EPISODE ] },
+		episode: { state: 'ok', episode: EPISODE },
+	};
+
+	it( 'goes from the list of shows to the episode search, back to the list, and to the address field', async () => {
+		answer( ANSWERS );
+		render( <Harness /> );
+
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		await waitFor( () =>
+			expect( screen.getByLabelText( 'Search episodes' ) ).toHaveFocus()
+		);
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Change' } ) );
+		await waitFor( () =>
+			expect(
+				screen.getByText( 'The Long Table' ).closest( 'button' )
+			).toHaveFocus()
+		);
+
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: 'Use the address of another public show',
+			} )
+		);
+		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
+
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Choose from your shows' } )
+		);
+		await waitFor( () =>
+			expect(
+				screen.getByText( 'The Long Table' ).closest( 'button' )
+			).toHaveFocus()
+		);
+	} );
+
+	it( 'goes to the episode search from "Change episode"', async () => {
+		answer( ANSWERS );
+		render(
+			<Harness
+				initial={ {
+					episode: EPISODE.id,
+					podcast: SHOW.id,
+					snapshot: { title: 'Sourdough' },
+				} }
+			/>
+		);
+
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Change episode' } )
+		);
+		await waitFor( () =>
+			expect( screen.getByLabelText( 'Search episodes' ) ).toHaveFocus()
+		);
+	} );
+
+	it( 'goes to the address field from a message’s "Check the address"', async () => {
+		window.showfmEditor = { connected: false };
+		answer( { show: { state: 'not_found' } } );
+		render(
+			<Harness
+				needsEpisode={ false }
+				initial={ { podcast: 'nobody', snapshot: {} } }
+			/>
+		);
+
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Check the address' } )
+		);
+		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
+	} );
+
+	it( 'says once, politely, what each press did', async () => {
+		answer( ANSWERS );
+		const { unmount } = render( <Harness /> );
+		const said = () => document.getElementById( 'a11y-speak-polite' );
+
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		expect( said() ).toHaveTextContent(
+			'Show set to The Long Table. Choose an episode next.'
+		);
+
+		fireEvent.click(
+			await screen.findByRole( 'radio', { name: /Sourdough/ } )
+		);
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Use this episode' } )
+		);
+		expect( said() ).toHaveTextContent( 'Episode set to Sourdough.' );
+		unmount();
+
+		// A block that takes a show and no episode.
+		render( <Harness needsEpisode={ false } /> );
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		expect( said() ).toHaveTextContent( 'Show set to The Long Table.' );
+		expect( said() ).not.toHaveTextContent( 'Choose an episode' );
+	} );
+
+	it( 'says so for the latest episode', async () => {
+		answer( ANSWERS );
+		render( <Harness /> );
+
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		fireEvent.click(
+			await screen.findByRole( 'radio', { name: /Latest episode/ } )
+		);
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Use this episode' } )
+		);
+		expect(
+			document.getElementById( 'a11y-speak-polite' )
+		).toHaveTextContent( 'Set to the latest episode of The Long Table.' );
+	} );
+
+	it( 'takes no focus for a block that was only added', async () => {
+		answer( ANSWERS );
+		render( <Harness /> );
+
+		const show = ( await screen.findByText( 'The Long Table' ) ).closest(
+			'button'
+		);
+		expect( show ).not.toHaveFocus();
+	} );
+
+	it( 'Transcript: goes to the address field from "Show one episode’s transcript instead"', () => {
+		window.showfmEditor = { connected: false };
+		followable.push( {
+			clientId: 'aaaaaaaa-1',
+			name: 'showfm/player',
+			attributes: { id: 'p1', snapshot: { title: 'The Long Table' } },
+		} );
+		render(
+			<TranscriptEdit attributes={ {} } setAttributes={ vi.fn() } />
+		);
+
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: 'Show one episode’s transcript instead',
+			} )
+		);
+		expect( screen.getByLabelText( 'Show address or slug' ) ).toHaveFocus();
 	} );
 } );
 
@@ -675,4 +1390,273 @@ describe( 'post panel', () => {
 		).toHaveValue( '' );
 		expect( screen.queryByRole( 'link' ) ).toBeNull();
 	} );
+} );
+
+describe( 'what show.fm says about a chosen episode, when it comes after the block has moved on', () => {
+	const OTHER = {
+		...SHOW,
+		id: '44444444-4444-4444-8444-444444444444',
+		title: 'Second Helpings',
+		listen: 'https://second-helpings.show.fm',
+	};
+	// The episode as the list of episodes has it, without its addresses, and as show.fm
+	// answers about it alone, with them.
+	const LISTED = { ...EPISODE, listen: undefined, audio: undefined };
+	const FULL = {
+		title: 'Sourdough',
+		listenUrl: 'https://the-long-table.show.fm/e/sourdough',
+		audioUrl: 'https://m.cdn.media/sourdough.mp3',
+	};
+	const PLAYER = {
+		clientId: 'bbbbbbbb-2',
+		name: 'showfm/player',
+		attributes: {
+			id: 'showfm-p2',
+			podcast: SHOW.id,
+			snapshot: { title: 'Supper Club' },
+		},
+	};
+
+	/**
+	 * A Player or a Transcript whose attributes are kept, as the editor keeps them.
+	 *
+	 * @param {Object}                 props
+	 * @param {boolean}                props.transcript Whether the block is a Transcript.
+	 * @param {Object}                 props.editor     Given `attributes`, and `undoTo`, which puts
+	 *                                                  earlier attributes back as the editor's Undo
+	 *                                                  and Redo do.
+	 * @param {(next: Object) => void} props.onSet      Told what the block sets.
+	 */
+	function Kept( { transcript, editor, onSet } ) {
+		const [ attributes, setState ] = useState( {} );
+		editor.attributes = attributes;
+		editor.undoTo = setState;
+		const setAttributes = ( next ) => {
+			onSet( next );
+			setState( ( current ) => ( { ...current, ...next } ) );
+		};
+		return transcript ? (
+			<TranscriptEdit
+				attributes={ attributes }
+				setAttributes={ setAttributes }
+			/>
+		) : (
+			<ShowfmBlockEdit
+				type="player"
+				name="showfm/player"
+				label="show.fm Player"
+				needsEpisode
+				attributes={ attributes }
+				setAttributes={ setAttributes }
+			/>
+		);
+	}
+
+	/**
+	 * Holds every answer about one episode until the function it returns is called.
+	 *
+	 * @return {() => Promise<void>} Lets the answers come.
+	 */
+	function holdEpisode() {
+		const late = [];
+		request.mockImplementation( ( route, args = {} ) => {
+			if ( route === 'episode' ) {
+				return new Promise( ( resolve ) => late.push( resolve ) );
+			}
+			if ( route === 'shows' ) {
+				return Promise.resolve( {
+					state: 'ok',
+					connected: true,
+					shows: [ SHOW, OTHER ],
+				} );
+			}
+			if ( route === 'show' ) {
+				return Promise.resolve( {
+					state: 'ok',
+					show: args.ref === OTHER.id ? OTHER : SHOW,
+				} );
+			}
+			return Promise.resolve( { state: 'ok', episodes: [ LISTED ] } );
+		} );
+		return () =>
+			act( async () => {
+				expect( late.length ).toBeGreaterThan( 0 );
+				late.splice( 0 ).forEach( ( resolve ) =>
+					resolve( {
+						state: 'ok',
+						episode: { ...EPISODE, transcript: true },
+					} )
+				);
+			} );
+	}
+
+	/**
+	 * Chooses the show and its episode.
+	 *
+	 * @param {Object} editor The editor's side of `Kept`.
+	 * @return {Promise<Object[]>} The attributes before the episode was chosen, and after.
+	 */
+	async function chooseEpisode( editor ) {
+		fireEvent.click( await screen.findByText( 'The Long Table' ) );
+		const before = editor.attributes;
+		fireEvent.click(
+			await screen.findByRole( 'radio', { name: /Sourdough/ } )
+		);
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Use this episode' } )
+		);
+		expect( editor.attributes ).toEqual( {
+			episode: EPISODE.id,
+			podcast: SHOW.id,
+			snapshot: { title: 'Sourdough' },
+		} );
+		return [ before, editor.attributes ];
+	}
+
+	const BLOCKS = [
+		[ 'Player', false ],
+		[ 'Transcript', true ],
+	];
+
+	it.each( BLOCKS )(
+		'%s: writes nothing when the choice was undone before the answer came, and keeps the episode list and focus in its search',
+		async ( _, transcript ) => {
+			const editor = {};
+			const onSet = vi.fn();
+			const letGo = holdEpisode();
+			render(
+				<Kept
+					transcript={ transcript }
+					editor={ editor }
+					onSet={ onSet }
+				/>
+			);
+			const [ before ] = await chooseEpisode( editor );
+
+			act( () => editor.undoTo( before ) );
+			const search = await screen.findByLabelText( 'Search episodes' );
+			await waitFor( () => expect( search ).toHaveFocus() );
+			onSet.mockClear();
+			await letGo();
+
+			expect( onSet ).not.toHaveBeenCalled();
+			expect( editor.attributes ).toEqual( before );
+			expect( screen.getByLabelText( 'Search episodes' ) ).toBe( search );
+			expect( search ).toHaveFocus();
+		}
+	);
+
+	it.each( BLOCKS )(
+		'%s: writes the answer once a redo brings the chosen episode back',
+		async ( _, transcript ) => {
+			const editor = {};
+			const onSet = vi.fn();
+			const letGo = holdEpisode();
+			render(
+				<Kept
+					transcript={ transcript }
+					editor={ editor }
+					onSet={ onSet }
+				/>
+			);
+			const [ before, chosen ] = await chooseEpisode( editor );
+			act( () => editor.undoTo( before ) );
+			await screen.findByLabelText( 'Search episodes' );
+			await letGo();
+
+			act( () => editor.undoTo( chosen ) );
+
+			await waitFor( () =>
+				expect( editor.attributes ).toEqual( {
+					...chosen,
+					snapshot: FULL,
+				} )
+			);
+		}
+	);
+
+	it.each( BLOCKS )(
+		'%s: writes nothing under another show that was chosen before the answer came',
+		async ( _, transcript ) => {
+			const editor = {};
+			const onSet = vi.fn();
+			const letGo = holdEpisode();
+			render(
+				<Kept
+					transcript={ transcript }
+					editor={ editor }
+					onSet={ onSet }
+				/>
+			);
+			await chooseEpisode( editor );
+
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Change episode' } )
+			);
+			await screen.findByLabelText( 'Search episodes' );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Change' } ) );
+			fireEvent.click( await screen.findByText( 'Second Helpings' ) );
+			const search = await screen.findByLabelText( 'Search episodes' );
+			await waitFor( () => expect( search ).toHaveFocus() );
+			const other = {
+				podcast: OTHER.id,
+				episode: undefined,
+				snapshot: {},
+			};
+			expect( editor.attributes ).toEqual( other );
+			onSet.mockClear();
+			await letGo();
+
+			expect( onSet ).not.toHaveBeenCalled();
+			expect( editor.attributes ).toEqual( other );
+			expect( screen.getByLabelText( 'Search episodes' ) ).toBe( search );
+			expect( search ).toHaveFocus();
+		}
+	);
+
+	it.each( [
+		[ 'the answer came while the transcript followed a player', true ],
+		[ 'the answer comes after the undo', false ],
+	] )(
+		'Transcript: an undo brings an own episode back from following a player, and it gets its addresses: %s',
+		async ( _, answerFirst ) => {
+			followable.push( PLAYER );
+			const editor = {};
+			const onSet = vi.fn();
+			const letGo = holdEpisode();
+			render( <Kept transcript editor={ editor } onSet={ onSet } /> );
+			fireEvent.click(
+				screen.getByRole( 'button', {
+					name: 'Show one episode’s transcript instead',
+				} )
+			);
+			const [ , own ] = await chooseEpisode( editor );
+
+			// The select goes to the player before show.fm has answered.
+			fireEvent.change(
+				screen.getByRole( 'combobox', { name: 'Player' } ),
+				{ target: { value: PLAYER.clientId } }
+			);
+			await act( async () => {} );
+			expect( editor.attributes.for ).toBe( 'showfm-p2' );
+			onSet.mockClear();
+			if ( answerFirst ) {
+				await letGo();
+			}
+			// Nothing is written into a transcript that follows a player.
+			expect( onSet ).not.toHaveBeenCalled();
+
+			act( () => editor.undoTo( own ) );
+			if ( ! answerFirst ) {
+				await letGo();
+			}
+
+			await waitFor( () =>
+				expect( editor.attributes ).toEqual( {
+					...own,
+					snapshot: FULL,
+				} )
+			);
+		}
+	);
 } );

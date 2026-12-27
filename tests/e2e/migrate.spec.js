@@ -368,8 +368,10 @@ for ( const [ label, width, height ] of [
 			} );
 			await expect( undo ).toBeVisible();
 			const box = await undo.boundingBox();
+			// Firefox measures this button a few hundred-thousandths of a pixel under
+			// its height: the floor allows a hundredth of a pixel for that.
 			expect( box.height ).toBeGreaterThanOrEqual(
-				width < 600 ? 44 : 32
+				( width < 600 ? 44 : 32 ) - 0.01
 			);
 			await expectNoSideScroll( page );
 			const swapped = await requestUtils.rest( {

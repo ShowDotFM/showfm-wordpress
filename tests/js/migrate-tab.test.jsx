@@ -1676,3 +1676,127 @@ describe( 'Migrate tab', () => {
 		).toBeInTheDocument();
 	} );
 } );
+
+describe( 'Migrate tab: a button that is off while its request runs', () => {
+	/**
+	 * Holds a button to being off, still focusable, and focused.
+	 *
+	 * @param {HTMLElement} button The button that was pressed.
+	 */
+	function expectOffWithFocus( button ) {
+		// Off for a press, and still focusable: a browser takes focus from a button that
+		// has the `disabled` attribute.
+		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( button ).not.toBeDisabled();
+		expect( button ).toHaveFocus();
+	}
+
+	it( 'keeps focus on "Scan posts" while the scan starts', async () => {
+		let release;
+		const calls = serve( migrate(), {
+			scan: [
+				() =>
+					new Promise( ( resolve ) => {
+						release = () => resolve( scanning() );
+					} ),
+				reported(),
+			],
+		} );
+		render( <MigrateTab connection={ connection() } /> );
+
+		const scan = await screen.findByRole( 'button', {
+			name: 'Scan posts',
+		} );
+		await userEvent.click( scan );
+
+		expectOffWithFocus( scan );
+		await userEvent.click( scan );
+		expect( steps( calls, 'scan' ) ).toHaveLength( 1 );
+		await act( async () => release() );
+		expect(
+			await screen.findByRole( 'button', { name: 'Swap 32 embeds' } )
+		).toBeInTheDocument();
+	} );
+
+	it( 'keeps focus on "Stop scanning" until the scan has stopped', async () => {
+		let release;
+		serve( scanning(), {
+			scan: [
+				() =>
+					new Promise( ( resolve ) => {
+						release = () => resolve( scanning( { checked: 462 } ) );
+					} ),
+			],
+			stop: () => scanning( { checked: 462, stopped: true } ),
+		} );
+		render( <MigrateTab connection={ connection() } /> );
+
+		const stop = await screen.findByRole( 'button', {
+			name: 'Stop scanning',
+		} );
+		await userEvent.click( stop );
+
+		expectOffWithFocus( stop );
+		await act( async () => release() );
+		expect(
+			await screen.findByRole( 'heading', { name: 'Scan paused' } )
+		).toBeInTheDocument();
+	} );
+
+	it( 'keeps focus on "Show more" while the rows load', async () => {
+		serve( reported() );
+		const served = apiFetch.getMockImplementation();
+		let holding = false;
+		let release;
+		apiFetch.mockImplementation( ( options ) => {
+			const answer = served( options );
+			return holding &&
+				options.path.startsWith( `${ MIGRATE_PATH }/rows` )
+				? new Promise( ( resolve ) => {
+						release = () => resolve( answer );
+					} )
+				: answer;
+		} );
+		render( <MigrateTab connection={ connection() } /> );
+
+		const more = await screen.findByRole( 'button', {
+			name: 'Show 26 more',
+		} );
+		holding = true;
+		await userEvent.click( more );
+
+		expectOffWithFocus( more );
+		await act( async () => release() );
+		expect(
+			await screen.findByRole( 'link', { name: 'Post 5' } )
+		).toBeInTheDocument();
+	} );
+
+	it( 'keeps focus on "Undo" while the post is changed back', async () => {
+		let answer;
+		serve( results(), {
+			undo: () =>
+				new Promise( ( resolve ) => {
+					answer = resolve;
+				} ),
+		} );
+		render( <MigrateTab connection={ connection() } /> );
+
+		const undo = await screen.findByRole( 'button', {
+			name: 'Undo the change to “Changed 1”',
+		} );
+		await userEvent.click( undo );
+
+		expectOffWithFocus( undo );
+		// The other posts' Undo is off as well, and can still be reached.
+		const other = screen.getByRole( 'button', {
+			name: 'Undo the change to “Changed 0”',
+		} );
+		expect( other ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( other ).not.toBeDisabled();
+		await act( async () =>
+			answer( { undone: 201, ...results( { undone: 1 } ) } )
+		);
+		expect( await screen.findByText( 'Changed back' ) ).toBeInTheDocument();
+	} );
+} );

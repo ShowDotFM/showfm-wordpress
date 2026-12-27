@@ -329,10 +329,14 @@ test.describe( 'show.fm settings', () => {
 		).toBeChecked();
 
 		await click.check();
-		await page.getByRole( 'button', { name: 'Save changes' } ).click();
+		// Pressed by keyboard: focus is on the button while it saves and after it.
+		const save = page.getByRole( 'button', { name: 'Save changes' } );
+		await save.focus();
+		await page.keyboard.press( 'Enter' );
 		await expect(
 			page.locator( '.showfm-notice' ).getByText( 'Settings saved.' )
 		).toBeVisible();
+		await expect.soft( save ).toBeFocused();
 
 		await page.reload();
 		await expect( click ).toBeChecked();

@@ -8,10 +8,12 @@ import {
 	useBlockProps,
 } from '@wordpress/block-editor';
 import { ToolbarButton, ToolbarGroup } from '@wordpress/components';
-import { useRef, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { speak } from '@wordpress/a11y';
+import { useEffect, useRef, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 import { request } from '../api';
+import { useSwapFocus } from '../focus';
 import { useEditorData } from '../hooks';
 import { episodeSnapshot, showSnapshot } from '../snapshot';
 import ElementPreview from './element-preview';
@@ -58,9 +60,17 @@ function ScheduledPreview( { episode } ) {
  * @param {boolean}                      props.allowLatest     Whether "Latest episode" is offered.
  * @param {boolean}                      props.headingControl  Whether the toolbar has a heading level.
  * @param {(context: Object) => Object}  props.renderInspector Inspector panels, given the loaded data.
+ * @param {boolean}                      props.keepInspector   Whether the panels are there whatever the block
+ *                                                             shows, for a block whose panels need no loaded data.
  * @param {Object}                       props.attributes      Block attributes.
  * @param {(attributes: Object) => void} props.setAttributes   Block setter.
  * @param {Object}                       props.editState       Shared picker state from the block.
+ * @param {Array}                        props.swapFocus       The block's own `useSwapFocus()`, when it has one.
+ * @param {Object}                       props.instead         What the block shows in place of this flow, when it has
+ *                                                             something of its own to show. The block's wrapper and its
+ *                                                             inspector stay the same elements either way, so a control
+ *                                                             in the sidebar keeps focus when a change of its value
+ *                                                             takes the block from one to the other.
  */
 export default function ShowfmBlockEdit( {
 	type,
@@ -72,17 +82,47 @@ export default function ShowfmBlockEdit( {
 	allowLatest = true,
 	headingControl = false,
 	renderInspector,
+	keepInspector = false,
 	attributes,
 	setAttributes,
 	editState,
+	swapFocus,
+	instead,
 } ) {
-	const blockProps = useBlockProps();
+	// A press that swaps the block's controls takes its own button away, so focus goes to
+	// what the block shows next.
+	const ownSwapFocus = useSwapFocus();
+	const [ block, swapped ] = swapFocus || ownSwapFocus;
+	const blockProps = useBlockProps( { ref: block } );
 	const [ ownPicking, setOwnPicking ] = useState( false );
 	const [ picking, setPicking ] = editState || [ ownPicking, setOwnPicking ];
 	const [ changingShow, setChangingShow ] = useState( false );
-	// The episode most recently chosen, so a slower lookup for an earlier one is ignored.
-	const chosen = useRef( null );
+	// While the block shows something of its own, this flow keeps nothing of the visit: an
+	// episode list or a list of shows left open belongs to what the block showed before.
+	// The flow starts again from the block's attributes.
+	const hidden = !! instead;
+	useEffect( () => {
+		if ( hidden ) {
+			setPicking( false );
+			setChangingShow( false );
+		}
+	}, [ hidden, setPicking ] );
 	const { episode, podcast, snapshot = {} } = attributes;
+	// What show.fm says about a chosen episode is written only into a block that has that
+	// episode. The block may have moved on by the time the answer comes: the choice was
+	// undone, or another episode, another show or a player was chosen. The answer is then
+	// kept, and written if the block comes back to that episode, as it does by an undo.
+	const own = hidden ? undefined : episode;
+	const current = useRef();
+	current.current = own;
+	const answers = useRef( new Map() );
+	useEffect( () => {
+		const kept = answers.current.get( own );
+		if ( kept ) {
+			answers.current.delete( own );
+			setAttributes( { snapshot: kept } );
+		}
+	}, [ own, setAttributes ] );
 	const configured =
 		!! episode || ( !! podcast && ( ! needsEpisode || !! snapshot.title ) );
 
@@ -92,33 +132,53 @@ export default function ShowfmBlockEdit( {
 	const answer = useEditorData(
 		target[ 0 ],
 		target[ 1 ],
-		configured && ! changingShow
+		configured && ! changingShow && ! instead
 	);
 	const data = answer.data || {};
 	const showRef = podcast || data.episode?.podcast?.id;
 	const showAnswer = useEditorData(
 		'show',
 		{ ref: showRef },
-		!! showRef && ( picking || ! configured )
+		!! showRef && ( picking || ! configured ) && ! instead
 	);
 
+	// The pressed button goes away with its controls: say once what the press did.
+	const said = ( sentence, title ) =>
+		speak( sprintf( sentence, title || '' ), 'polite' );
+
 	const chooseShow = ( show ) => {
+		swapped();
 		setChangingShow( false );
 		const next = { podcast: show.id };
 		if ( needsEpisode ) {
 			next.episode = undefined;
 			next.snapshot = {};
 			setPicking( true );
+			said(
+				/* translators: %s: the title of a show. */
+				__( 'Show set to %s. Choose an episode next.', 'showfm' ),
+				show.title
+			);
 		} else {
 			next.snapshot = showSnapshot( show );
+			said(
+				/* translators: %s: the title of a show. */
+				__( 'Show set to %s.', 'showfm' ),
+				show.title
+			);
 		}
 		setAttributes( next );
 	};
 
 	const chooseEpisode = ( choice, show ) => {
+		swapped();
 		setPicking( false );
-		chosen.current = choice === LATEST ? LATEST : choice.id;
 		if ( choice === LATEST ) {
+			said(
+				/* translators: %s: the title of a show. */
+				__( 'Set to the latest episode of %s.', 'showfm' ),
+				show.title
+			);
 			setAttributes( {
 				episode: undefined,
 				podcast: show.id,
@@ -126,6 +186,13 @@ export default function ShowfmBlockEdit( {
 			} );
 			return;
 		}
+		said(
+			/* translators: %s: the title of an episode. */
+			__( 'Episode set to %s.', 'showfm' ),
+			choice.title
+		);
+		// show.fm is asked again about this episode: an earlier answer is not needed.
+		answers.current.delete( choice.id );
 		setAttributes( {
 			episode: choice.id,
 			podcast: show.id,
@@ -134,22 +201,37 @@ export default function ShowfmBlockEdit( {
 		// The picker has no links; the episode route has the public listen and audio URLs.
 		request( 'episode', { id: choice.id, podcast: show.id } ).then(
 			( detail ) => {
-				if (
-					chosen.current === choice.id &&
-					detail.state === 'ok' &&
-					detail.episode
-				) {
-					setAttributes( {
-						snapshot: episodeSnapshot( detail.episode ),
-					} );
+				if ( detail.state !== 'ok' || ! detail.episode ) {
+					return;
+				}
+				const full = episodeSnapshot( detail.episode );
+				if ( current.current === choice.id ) {
+					setAttributes( { snapshot: full } );
+				} else {
+					answers.current.set( choice.id, full );
 				}
 			}
 		);
 	};
 
 	const changeShow = () => {
+		swapped();
 		setPicking( false );
 		setChangingShow( true );
+	};
+
+	const startPicking = () => {
+		swapped();
+		setPicking( true );
+	};
+
+	const cancelPicking = () => {
+		swapped();
+		if ( configured ) {
+			setPicking( false );
+		} else {
+			setAttributes( { podcast: undefined } );
+		}
 	};
 
 	const pickerShow = showAnswer.data?.show;
@@ -165,6 +247,7 @@ export default function ShowfmBlockEdit( {
 				label={ label }
 				instructions={ instructions }
 				onSelect={ chooseShow }
+				onSwap={ swapped }
 			/>
 		);
 	} else if ( needsEpisode && ( picking || ! configured ) ) {
@@ -197,11 +280,7 @@ export default function ShowfmBlockEdit( {
 					onChoose={ ( choice ) =>
 						chooseEpisode( choice, pickerShow )
 					}
-					onCancel={ () =>
-						configured
-							? setPicking( false )
-							: setAttributes( { podcast: undefined } )
-					}
+					onCancel={ cancelPicking }
 					onChangeShow={ changeShow }
 				/>
 			);
@@ -228,7 +307,7 @@ export default function ShowfmBlockEdit( {
 				icon={ icon }
 				label={ label }
 				state="no_transcript"
-				onChooseEpisode={ () => setPicking( true ) }
+				onChooseEpisode={ startPicking }
 			/>
 		);
 	} else if ( data.state === 'ok' ) {
@@ -260,15 +339,13 @@ export default function ShowfmBlockEdit( {
 				label={ label }
 				state={ data.state || 'error' }
 				data={ data }
-				onChooseEpisode={
-					needsEpisode ? () => setPicking( true ) : undefined
-				}
+				onChooseEpisode={ needsEpisode ? startPicking : undefined }
 				onChangeShow={ changeShow }
 			/>
 		);
 	}
 
-	const ready = configured && ! changingShow && ! picking;
+	const ready = ! instead && configured && ! changingShow && ! picking;
 	return (
 		<div { ...blockProps }>
 			{ ready && (
@@ -287,11 +364,7 @@ export default function ShowfmBlockEdit( {
 				<BlockControls group="other">
 					<ToolbarGroup>
 						<ToolbarButton
-							onClick={
-								needsEpisode
-									? () => setPicking( true )
-									: changeShow
-							}
+							onClick={ needsEpisode ? startPicking : changeShow }
 						>
 							{ needsEpisode
 								? __( 'Change episode', 'showfm' )
@@ -300,16 +373,16 @@ export default function ShowfmBlockEdit( {
 					</ToolbarGroup>
 				</BlockControls>
 			) }
-			{ ready && renderInspector && (
+			{ ( ready || !! instead || keepInspector ) && renderInspector && (
 				<InspectorControls>
 					{ renderInspector( {
 						data,
-						startPicking: () => setPicking( true ),
+						startPicking,
 						changeShow,
 					} ) }
 				</InspectorControls>
 			) }
-			{ body }
+			{ instead || body }
 		</div>
 	);
 }

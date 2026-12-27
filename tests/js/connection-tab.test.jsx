@@ -292,6 +292,43 @@ describe( 'Connection tab', () => {
 		expect( screen.getByRole( 'dialog' ) ).toBeInTheDocument();
 	} );
 
+	it( 'keeps the dialog’s "Disconnect" a place focus can be while it works and after it fails', async () => {
+		let fail;
+		const onDisconnect = vi.fn().mockReturnValue(
+			new Promise( ( resolve, reject ) => {
+				fail = reject;
+			} )
+		);
+		render(
+			<ConnectionTab view={ view() } onDisconnect={ onDisconnect } />
+		);
+		await userEvent.click(
+			screen.getByRole( 'button', { name: 'Disconnect' } )
+		);
+		const confirm = within( screen.getByRole( 'dialog' ) ).getByRole(
+			'button',
+			{ name: 'Disconnect' }
+		);
+		await userEvent.click( confirm );
+
+		// Off for a press, and still focusable: a browser takes focus from a button that
+		// has the `disabled` attribute.
+		expect( confirm ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( confirm ).not.toBeDisabled();
+		expect( confirm ).toHaveFocus();
+		await userEvent.click( confirm );
+		expect( onDisconnect ).toHaveBeenCalledTimes( 1 );
+
+		fail( new Error( 'x' ) );
+		expect(
+			await screen.findByText( 'Couldn’t disconnect. Try again.', {
+				selector: '.components-notice__content',
+			} )
+		).toBeInTheDocument();
+		expect( confirm ).not.toHaveAttribute( 'aria-disabled', 'true' );
+		expect( confirm ).toHaveFocus();
+	} );
+
 	it( 'says in the dialog what disconnecting does, as the design does', async () => {
 		render( <ConnectionTab view={ view( { sitesUrl: SITES } ) } /> );
 

@@ -19,6 +19,7 @@ import { getSettings } from '../settings';
 
 vi.mock( '@wordpress/block-editor', () => ( {
 	store: 'core/block-editor',
+	useBlockEditContext: () => ( {} ),
 	useBlockProps: ( props = {} ) => props,
 	useSettings: () => [ [ { name: 'Theme', color: '#123456' } ], [] ],
 	BlockControls: ( { children } ) => (
@@ -337,6 +338,46 @@ describe( 'Booking form block', () => {
 		expect( shown( /That isn’t a booking link’s address/ ) ).toHaveLength(
 			0
 		);
+	} );
+
+	it( 'marks a refused address’s field as wrong, ties the sentence to it and puts focus in it', () => {
+		render( <Form /> );
+		const field = screen.getByLabelText( 'Booking link address' );
+		expect( field ).not.toHaveAttribute( 'aria-invalid' );
+		expect( field ).not.toHaveAttribute( 'aria-describedby' );
+
+		fireEvent.change( field, { target: { value: 'nope' } } );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Add booking form' } )
+		);
+
+		const sentence = shown( /That isn’t a booking link’s address/ )[ 0 ];
+		expect( field ).toHaveAttribute( 'aria-invalid', 'true' );
+		expect( field ).toHaveAttribute( 'aria-describedby', sentence.id );
+		expect( sentence.id ).not.toBe( '' );
+		expect( field ).toHaveAccessibleDescription(
+			/That isn’t a booking link’s address/
+		);
+		expect( field ).toHaveFocus();
+
+		fireEvent.change( field, { target: { value: 'nope2' } } );
+
+		expect( field ).not.toHaveAttribute( 'aria-invalid' );
+		expect( field ).not.toHaveAttribute( 'aria-describedby' );
+	} );
+
+	it( 'says once, politely, that the link is saved', () => {
+		render( <Form /> );
+		fireEvent.change( screen.getByLabelText( 'Booking link address' ), {
+			target: { value: LINK },
+		} );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Add booking form' } )
+		);
+
+		expect(
+			document.getElementById( 'a11y-speak-polite' )
+		).toHaveTextContent( 'Booking link saved.' );
 	} );
 
 	it( 'shows a saved address that is not one as wrong, with the field to fix it', () => {

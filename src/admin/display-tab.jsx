@@ -3,7 +3,6 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import {
-	Button,
 	Card,
 	CardBody,
 	CardFooter,
@@ -14,6 +13,8 @@ import {
 } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+
+import FocusableButton from './focusable-button';
 
 /** The settings, in the order the tab shows them. */
 export const DISPLAY_SETTINGS = [
@@ -168,7 +169,7 @@ export default function DisplayTab() {
 					justify="flex-start"
 					className="showfm-card__footer"
 				>
-					<Button
+					<FocusableButton
 						variant="primary"
 						onClick={ save }
 						isBusy={ saving }
@@ -176,7 +177,7 @@ export default function DisplayTab() {
 						__next40pxDefaultSize
 					>
 						{ __( 'Save changes', 'showfm' ) }
-					</Button>
+					</FocusableButton>
 				</CardFooter>
 			</Card>
 		</div>

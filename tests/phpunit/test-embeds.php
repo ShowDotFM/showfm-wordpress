@@ -1209,6 +1209,98 @@ class Test_Embeds extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * The fallback's audio player is named after its episode, from the saved copy and from
+	 * the cache alike, so that a page with several does not read as several players with no
+	 * name.
+	 */
+	public function test_the_fallback_audio_is_named_after_its_episode(): void {
+		$forms = array(
+			'player'         => array( 'player', array() ),
+			'compact player' => array( 'player', array( 'size' => 'compact' ) ),
+			'play button'    => array( 'play', array() ),
+		);
+		foreach ( $forms as $name => $form ) {
+			list( $type, $more ) = $form;
+			$attrs               = array(
+				'episode'  => self::ID,
+				'podcast'  => self::SHOW,
+				'snapshot' => $this->snapshot(),
+			) + $more;
+			$path                = Embed::path( $type, Attributes::clean( $type, $attrs, true ) );
+			delete_transient( Cache::key( $path ) );
+
+			$html = $this->block( $type, $attrs );
+			$this->assertSame( 1, substr_count( $html, '<audio controls aria-label="Snapshot &lt;title&gt;" preload="none" src="https://m.cdn.media/old.mp3"></audio>' ), $name );
+			$this->assertSame( 1, substr_count( $html, '<audio' ), $name );
+
+			$this->cache( $path, array( 'data' => $this->episode() ) );
+			$html = $this->block( $type, $attrs );
+			$this->assertSame( 1, substr_count( $html, '<audio controls aria-label="Cached &lt;title&gt; &amp; sound" preload="none" src="https://m.cdn.media/a.mp3"></audio>' ), $name );
+			$this->assertSame( 1, substr_count( $html, '<audio' ), $name );
+			delete_transient( Cache::key( $path ) );
+		}
+	}
+
+	/**
+	 * Quotes in a title cannot end the attribute, and a title that says `<audio controls `
+	 * names the player and nothing else.
+	 */
+	public function test_the_fallback_audio_name_is_escaped(): void {
+		$attrs = array(
+			'episode' => self::ID,
+			'podcast' => self::SHOW,
+		);
+		$path  = Embed::path( 'player', Attributes::clean( 'player', $attrs, true ) );
+		$this->cache( $path, array( 'data' => array( 'title' => 'Say "hi" & \'bye\' <audio controls autoplay ' ) + $this->episode() ) );
+
+		$html = $this->block( 'player', $attrs );
+
+		$this->assertSame( 1, substr_count( $html, '<audio controls aria-label="Say &quot;hi&quot; &amp; &#39;bye&#39; &lt;audio controls autoplay" preload="none" src="https://m.cdn.media/a.mp3"></audio>' ) );
+		$this->assertSame( 1, substr_count( $html, '<audio' ) );
+		delete_transient( Cache::key( $path ) );
+	}
+
+	/**
+	 * With no title there is no name to give, and the markup is as before. The list and
+	 * the transcript print no audio player. `Fallback` itself is as the package writes it.
+	 */
+	public function test_the_fallback_audio_has_no_name_without_a_title(): void {
+		$attrs = array(
+			'episode' => self::ID,
+			'podcast' => self::SHOW,
+		);
+		foreach ( array( '', '   ', array( 'not a string' ) ) as $title ) {
+			$path = Embed::path( 'play', Attributes::clean( 'play', $attrs, true ) );
+			$this->cache( $path, array( 'data' => array( 'title' => $title ) + $this->episode() ) );
+			$html = $this->block( 'play', $attrs );
+			$this->assertSame( 1, substr_count( $html, '<audio controls preload="none" src="https://m.cdn.media/a.mp3"></audio>' ) );
+			$this->assertStringNotContainsString( 'aria-label', $html );
+			delete_transient( Cache::key( $path ) );
+		}
+
+		foreach ( array( 'episodes', 'transcript' ) as $type ) {
+			$with = $attrs + array( 'snapshot' => $this->snapshot() );
+			delete_transient( Cache::key( Embed::path( $type, Attributes::clean( $type, $with, true ) ) ) );
+			$this->assertStringNotContainsString( '<audio', $this->block( $type, $with ) );
+		}
+
+		$this->assertSame(
+			'<a href="https://test.show.fm/e/first">Cached &lt;title&gt; &amp; sound</a><audio controls preload="none" src="https://m.cdn.media/a.mp3"></audio>',
+			Fallback::episode( $this->episode() )
+		);
+	}
+
+	/**
+	 * The fallback's audio player is never wider than its place, also once the element is
+	 * defined and still shows the fallback.
+	 */
+	public function test_the_fallback_audio_fits_its_place_in_the_stylesheet(): void {
+		$css = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/blocks.css' );
+
+		$this->assertSame( 1, preg_match( '~\nshowfm-player audio,\s*showfm-play audio\s*\{\s*max-width:\s*100%;\s*\}~', $css ) );
+	}
+
 	public function test_package_parity_for_every_shared_fixture(): void {
 		$fixtures = json_decode( file_get_contents( dirname( __DIR__ ) . '/fixtures/parity.json' ), true );
 		$methods  = array(

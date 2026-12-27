@@ -13,7 +13,12 @@ import {
 	Spinner,
 	ToggleControl,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import {
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 /** The tab's data. */
@@ -79,6 +84,50 @@ export default function BookingTab() {
 	const [ view, setView ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const [ message, setMessage ] = useState( null );
+	// "Create a thank-you page" is replaced by "Edit the page", so focus goes there. When
+	// the page couldn't be made, focus goes back to the button, which was off meanwhile.
+	const createButton = useRef();
+	const editLink = useRef();
+	const [ pressed, setPressed ] = useState( 0 );
+	// Focus is given only from the page itself, where a browser leaves it when the button
+	// goes off or away, or from the button. Focus that has moved on to another control
+	// while the request ran stays where the user put it.
+	useEffect( () => {
+		const next = editLink.current || createButton.current;
+		if ( ! pressed || ! next ) {
+			return;
+		}
+		const { activeElement, body } = next.ownerDocument;
+		if (
+			! activeElement ||
+			activeElement === body ||
+			activeElement === createButton.current
+		) {
+			next.focus();
+		}
+	}, [ pressed ] );
+
+	// The report switch is off while a request runs, and while something stands in the way
+	// of turning it on. It is never taken out of the keyboard's reach: focus stays on it
+	// through its request, and Tab still finds it, with its reason as its description. While
+	// it is off it says so to assistive technology, WordPress draws it as it draws a toggle
+	// that is off, and a press does nothing. Both are set on the control's own elements,
+	// which every WordPress version this plugin supports hands over.
+	const reportSwitch = useRef();
+	const blocker = view?.available ? reportBlocker( view ) : null;
+	const reportOff = busy || ( !! blocker && ! view.report );
+	useLayoutEffect( () => {
+		const input = reportSwitch.current;
+		if ( ! input ) {
+			return;
+		}
+		if ( reportOff ) {
+			input.setAttribute( 'aria-disabled', 'true' );
+		} else {
+			input.removeAttribute( 'aria-disabled' );
+		}
+		input.parentElement?.classList.toggle( 'is-disabled', reportOff );
+	} );
 
 	useEffect( () => {
 		apiFetch( { path: BOOKING_PATH } )
@@ -130,7 +179,7 @@ export default function BookingTab() {
 							'showfm'
 						),
 			__( 'The thank-you page couldn’t be created. Try again.', 'showfm' )
-		);
+		).then( () => setPressed( ( count ) => count + 1 ) );
 
 	const setReport = ( report ) =>
 		send(
@@ -151,7 +200,6 @@ export default function BookingTab() {
 			</p>
 		);
 	} else if ( view ) {
-		const blocker = reportBlocker( view );
 		body = (
 			<>
 				{ view.page ? (
@@ -202,9 +250,16 @@ export default function BookingTab() {
 							'showfm'
 						)
 					}
+					ref={ reportSwitch }
+					className={
+						reportOff ? 'showfm-report is-off' : 'showfm-report'
+					}
 					checked={ !! view.report }
-					disabled={ busy || ( !! blocker && ! view.report ) }
-					onChange={ setReport }
+					onChange={ ( report ) => {
+						if ( ! reportOff ) {
+							setReport( report );
+						}
+					} }
 				/>
 			</>
 		);
@@ -239,6 +294,7 @@ export default function BookingTab() {
 					>
 						{ view.page ? (
 							<Button
+								ref={ editLink }
 								variant="secondary"
 								href={ view.page.editUrl }
 								__next40pxDefaultSize
@@ -247,6 +303,7 @@ export default function BookingTab() {
 							</Button>
 						) : (
 							<Button
+								ref={ createButton }
 								variant="primary"
 								onClick={ createPage }
 								isBusy={ busy }
