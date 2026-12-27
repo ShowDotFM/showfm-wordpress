@@ -244,7 +244,7 @@ class Test_Embeds extends WP_UnitTestCase {
 		);
 		$this->assertTrue( wp_script_is( Assets::HANDLE, 'enqueued' ) );
 		$script = wp_scripts()->registered[ Assets::HANDLE ];
-		$this->assertSame( '1.9.1', $script->ver );
+		$this->assertSame( '1.11.0', $script->ver );
 		$this->assertStringEndsWith( '/assets/showfm-embed/v1.js', $script->src );
 		$this->assertNotContains( 'module', $script->extra );
 		$this->block( 'play', array( 'episode' => self::ID ) );
@@ -266,7 +266,7 @@ class Test_Embeds extends WP_UnitTestCase {
 		$this->assertTrue( wp_script_is( Assets::CLICK_HANDLE, 'enqueued' ) );
 		$this->assertFalse( wp_script_is( Assets::HANDLE, 'enqueued' ) );
 		$this->assertStringEndsWith( '/assets/showfm-embed/click-loader-local.js', wp_scripts()->registered[ Assets::CLICK_HANDLE ]->src );
-		$v1 = plugins_url( 'assets/showfm-embed/v1.js', SHOWFM_FILE ) . '?ver=1.9.1';
+		$v1 = plugins_url( 'assets/showfm-embed/v1.js', SHOWFM_FILE ) . '?ver=1.11.0';
 		$this->assertSame( $v1, Assets::versioned_script_url() );
 
 		// Registering again adds no second global.
@@ -284,7 +284,7 @@ class Test_Embeds extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'window.showfmEmbedSrc = ' . wp_json_encode( $v1 ) . ';', $tag );
 		$this->assertTrue( $processor->next_tag( array( 'tag_name' => 'script' ) ) );
 		$this->assertSame( Assets::CLICK_HANDLE . '-js', $processor->get_attribute( 'id' ) );
-		$this->assertStringEndsWith( '/assets/showfm-embed/click-loader-local.js?ver=1.9.1', (string) $processor->get_attribute( 'src' ) );
+		$this->assertStringEndsWith( '/assets/showfm-embed/click-loader-local.js?ver=1.11.0', (string) $processor->get_attribute( 'src' ) );
 		$this->assertSame( $v1, $processor->get_attribute( 'data-src' ) );
 		$this->assertFalse( $processor->next_tag( array( 'tag_name' => 'script' ) ) );
 		$this->assertStringNotContainsString( 'embed.cdn.media', $tag );
@@ -460,7 +460,7 @@ class Test_Embeds extends WP_UnitTestCase {
 		$chunks = glob( SHOWFM_DIR . '/assets/showfm-embed/chunks/hls-*.js' );
 		$this->assertCount( 1, $chunks );
 		// phpcs:disable WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads the plugin's own files.
-		$notices = (string) file_get_contents( SHOWFM_DIR . '/assets/showfm-embed-third-party-notices.txt' );
+		$notices = (string) file_get_contents( SHOWFM_DIR . '/assets/showfm-embed/THIRD-PARTY-NOTICES.txt' );
 		$readme  = (string) file_get_contents( SHOWFM_DIR . '/readme.txt' );
 		$hls     = (string) file_get_contents( $chunks[0] );
 		// phpcs:enable
@@ -478,7 +478,7 @@ class Test_Embeds extends WP_UnitTestCase {
 		$this->assertStringContainsString( '="' . $named[1] . '"', $hls );
 
 		$about = explode( '== Changelog ==', $readme )[0];
-		$said  = array( 'https://github.com/video-dev/hls.js', 'hls.js) ' . $named[1], 'Apache License 2.0', '`assets/showfm-embed-third-party-notices.txt`', '`chunks/hls-*.js`', 'eventemitter3', 'url-toolkit', '@svta/cml', 'Svelte', 'esm-env' );
+		$said  = array( 'https://github.com/video-dev/hls.js', 'hls.js) ' . $named[1], 'Apache License 2.0', '`assets/showfm-embed/THIRD-PARTY-NOTICES.txt`', '`chunks/hls-*.js`', 'eventemitter3', 'url-toolkit', '@svta/cml', 'Svelte', 'esm-env' );
 		foreach ( $said as $phrase ) {
 			$this->assertStringContainsString( $phrase, $about );
 		}
@@ -1231,12 +1231,12 @@ class Test_Embeds extends WP_UnitTestCase {
 			delete_transient( Cache::key( $path ) );
 
 			$html = $this->block( $type, $attrs );
-			$this->assertSame( 1, substr_count( $html, '<audio controls aria-label="Snapshot &lt;title&gt;" preload="none" src="https://m.cdn.media/old.mp3"></audio>' ), $name );
+			$this->assertSame( 1, substr_count( $html, '<audio controls preload="none" src="https://m.cdn.media/old.mp3" aria-label="Snapshot &lt;title&gt;"></audio>' ), $name );
 			$this->assertSame( 1, substr_count( $html, '<audio' ), $name );
 
 			$this->cache( $path, array( 'data' => $this->episode() ) );
 			$html = $this->block( $type, $attrs );
-			$this->assertSame( 1, substr_count( $html, '<audio controls aria-label="Cached &lt;title&gt; &amp; sound" preload="none" src="https://m.cdn.media/a.mp3"></audio>' ), $name );
+			$this->assertSame( 1, substr_count( $html, '<audio controls preload="none" src="https://m.cdn.media/a.mp3" aria-label="Cached &lt;title&gt; &amp; sound"></audio>' ), $name );
 			$this->assertSame( 1, substr_count( $html, '<audio' ), $name );
 			delete_transient( Cache::key( $path ) );
 		}
@@ -1256,14 +1256,15 @@ class Test_Embeds extends WP_UnitTestCase {
 
 		$html = $this->block( 'player', $attrs );
 
-		$this->assertSame( 1, substr_count( $html, '<audio controls aria-label="Say &quot;hi&quot; &amp; &#39;bye&#39; &lt;audio controls autoplay" preload="none" src="https://m.cdn.media/a.mp3"></audio>' ) );
+		$this->assertSame( 1, substr_count( $html, '<audio controls preload="none" src="https://m.cdn.media/a.mp3" aria-label="Say &quot;hi&quot; &amp; &#39;bye&#39; &lt;audio controls autoplay "></audio>' ) );
 		$this->assertSame( 1, substr_count( $html, '<audio' ) );
 		delete_transient( Cache::key( $path ) );
 	}
 
 	/**
 	 * With no title there is no name to give, and the markup is as before. The list and
-	 * the transcript print no audio player. `Fallback` itself is as the package writes it.
+	 * the transcript print no audio player. `Fallback` itself is as the package writes it,
+	 * which names the audio player of an episode that has a title.
 	 */
 	public function test_the_fallback_audio_has_no_name_without_a_title(): void {
 		$attrs = array(
@@ -1286,7 +1287,7 @@ class Test_Embeds extends WP_UnitTestCase {
 		}
 
 		$this->assertSame(
-			'<a href="https://test.show.fm/e/first">Cached &lt;title&gt; &amp; sound</a><audio controls preload="none" src="https://m.cdn.media/a.mp3"></audio>',
+			'<a href="https://test.show.fm/e/first">Cached &lt;title&gt; &amp; sound</a><audio controls preload="none" src="https://m.cdn.media/a.mp3" aria-label="Cached &lt;title&gt; &amp; sound"></audio>',
 			Fallback::episode( $this->episode() )
 		);
 	}

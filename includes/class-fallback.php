@@ -80,7 +80,11 @@ final class Fallback {
 				);
 				$url .= ( false === strpos( $url, '?' ) ? '?' : '&' ) . 'src=' . $tag;
 			}
-			$html .= '<audio controls preload="none" src="' . self::escape( $url ) . '"></audio>';
+			// The audio control is named after its episode, unless the title is empty or only
+			// spaces, tabs and line breaks.
+			$title = $episode['title'] ?? null;
+			$name  = is_string( $title ) && 1 === preg_match( '/[^ \t\n\r]/', $title ) ? ' aria-label="' . self::escape( $title ) . '"' : '';
+			$html .= '<audio controls preload="none" src="' . self::escape( $url ) . '"' . $name . '></audio>';
 		}
 		return $html;
 	}

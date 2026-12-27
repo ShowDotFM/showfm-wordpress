@@ -129,7 +129,7 @@ test( 'a fallback that is still shown fits a window 320 wide, and its audio play
 		// The server names each audio player.
 		for ( const type of types ) {
 			expect( html ).toContain(
-				`<audio controls aria-label="Fallback &quot;${ type }&quot;" preload="none" src="https://m.cdn.media/one.mp3"></audio>`
+				`<audio controls preload="none" src="https://m.cdn.media/one.mp3" aria-label="Fallback &quot;${ type }&quot;"></audio>`
 			);
 		}
 

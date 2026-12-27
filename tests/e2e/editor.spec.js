@@ -212,7 +212,7 @@ test.describe( 'show.fm blocks in the editor', () => {
 			'<a href="https://the-long-table.show.fm/e/sourdough">'
 		);
 		expect( html ).toContain(
-			`<audio controls aria-label="${ SOURDOUGH_TITLE }" preload="none" src="https://m.cdn.media/e2e/sourdough.mp3"></audio>`
+			`<audio controls preload="none" src="https://m.cdn.media/e2e/sourdough.mp3" aria-label="${ SOURDOUGH_TITLE }"></audio>`
 		);
 	} );
 

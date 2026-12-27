@@ -98,9 +98,9 @@ showfm/assets/blocks.css
 # click-loader.js (see .distignore). click-loader-local.js runs in load-on-click mode.
 # showfm-embed-license.txt is the package's own licence. The licences and notices of the
 # third-party code in the bundle (hls.js in chunks/hls-*.js, the packages compiled into it,
-# Svelte and esm-env) are in showfm-embed-third-party-notices.txt.
+# Svelte and esm-env) are in showfm-embed/THIRD-PARTY-NOTICES.txt, which the package ships.
 showfm/assets/showfm-embed-license.txt
-showfm/assets/showfm-embed-third-party-notices.txt
+showfm/assets/showfm-embed/THIRD-PARTY-NOTICES.txt
 showfm/assets/showfm-embed/v1.js
 showfm/assets/showfm-embed/v1-fallback.css
 showfm/assets/showfm-embed/click-loader-local.js

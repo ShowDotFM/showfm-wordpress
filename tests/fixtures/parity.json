@@ -1,5 +1,40 @@
 [
 	{
+		"name": "episode-blank-title.json",
+		"function": "renderEpisodeHTML",
+		"args": [
+			{
+				"id": "11111111-2222-4333-8444-555555555555",
+				"title": " \t\n",
+				"published_at": "2026-07-01T10:00:00.000Z",
+				"description": "We talk about signals, noise and the space between.",
+				"season_number": 2,
+				"episode_number": 4,
+				"audio": {
+					"url": "https://m.cdn.media/podcasts/test-signal/episode-one.mp3",
+					"content_type": "audio/mpeg",
+					"duration_seconds": 1843
+				},
+				"artwork": {
+					"url": "https://m.cdn.media/podcasts/test-signal/cover.jpg"
+				},
+				"links": {
+					"listen": "https://show.fm/test-signal/e/episode-one"
+				},
+				"podcast": {
+					"title": "Test Signal",
+					"links": {
+						"listen": "https://show.fm/test-signal"
+					},
+					"branding": {
+						"show_powered_by": true
+					}
+				}
+			}
+		],
+		"expected": "<a href=\"https://show.fm/test-signal/e/episode-one\"> \t\n</a><audio controls preload=\"none\" src=\"https://m.cdn.media/podcasts/test-signal/episode-one.mp3\"></audio>"
+	},
+	{
 		"name": "episode-external-audio.json",
 		"function": "renderEpisodeHTML",
 		"args": [
@@ -32,7 +67,7 @@
 				}
 			}
 		],
-		"expected": "<a href=\"https://show.fm/test-signal/e/episode-one\">Episode One: The Signal</a><audio controls preload=\"none\" src=\"https://cdn.example-host.com/feeds/ep1.mp3?token=abc\"></audio>"
+		"expected": "<a href=\"https://show.fm/test-signal/e/episode-one\">Episode One: The Signal</a><audio controls preload=\"none\" src=\"https://cdn.example-host.com/feeds/ep1.mp3?token=abc\" aria-label=\"Episode One: The Signal\"></audio>"
 	},
 	{
 		"name": "episode-hostile.json",
@@ -64,7 +99,7 @@
 				}
 			}
 		],
-		"expected": "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &amp; &#39;quoted&#39; &lt;b&gt;bold&lt;/b&gt;<audio controls preload=\"none\" src=\"https://m.cdn.media/a.mp3?x=&quot;1&quot;&amp;y=&lt;2&gt;\"></audio>"
+		"expected": "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &amp; &#39;quoted&#39; &lt;b&gt;bold&lt;/b&gt;<audio controls preload=\"none\" src=\"https://m.cdn.media/a.mp3?x=&quot;1&quot;&amp;y=&lt;2&gt;\" aria-label=\"&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &amp; &#39;quoted&#39; &lt;b&gt;bold&lt;/b&gt;\"></audio>"
 	},
 	{
 		"name": "episode-no-audio.json",
@@ -102,6 +137,41 @@
 		"expected": "<a href=\"https://show.fm/test-signal/e/episode-one\">Episode One: The Signal</a>"
 	},
 	{
+		"name": "episode-no-title.json",
+		"function": "renderEpisodeHTML",
+		"args": [
+			{
+				"id": "11111111-2222-4333-8444-555555555555",
+				"title": "",
+				"published_at": "2026-07-01T10:00:00.000Z",
+				"description": "We talk about signals, noise and the space between.",
+				"season_number": 2,
+				"episode_number": 4,
+				"audio": {
+					"url": "https://m.cdn.media/podcasts/test-signal/episode-one.mp3",
+					"content_type": "audio/mpeg",
+					"duration_seconds": 1843
+				},
+				"artwork": {
+					"url": "https://m.cdn.media/podcasts/test-signal/cover.jpg"
+				},
+				"links": {
+					"listen": "https://show.fm/test-signal/e/episode-one"
+				},
+				"podcast": {
+					"title": "Test Signal",
+					"links": {
+						"listen": "https://show.fm/test-signal"
+					},
+					"branding": {
+						"show_powered_by": true
+					}
+				}
+			}
+		],
+		"expected": "<a href=\"https://show.fm/test-signal/e/episode-one\"></a><audio controls preload=\"none\" src=\"https://m.cdn.media/podcasts/test-signal/episode-one.mp3\"></audio>"
+	},
+	{
 		"name": "episode-source-tag.json",
 		"function": "renderEpisodeHTML",
 		"args": [
@@ -137,7 +207,7 @@
 				"sourceTag": "fallback"
 			}
 		],
-		"expected": "<a href=\"https://show.fm/test-signal/e/episode-one\">Episode One: The Signal</a><audio controls preload=\"none\" src=\"https://cdn.example-host.com/feeds/ep1.mp3?token=abc&amp;src=fallback\"></audio>"
+		"expected": "<a href=\"https://show.fm/test-signal/e/episode-one\">Episode One: The Signal</a><audio controls preload=\"none\" src=\"https://cdn.example-host.com/feeds/ep1.mp3?token=abc&amp;src=fallback\" aria-label=\"Episode One: The Signal\"></audio>"
 	},
 	{
 		"name": "episode.json",
@@ -172,7 +242,7 @@
 				}
 			}
 		],
-		"expected": "<a href=\"https://show.fm/test-signal/e/episode-one\">Episode One: The Signal</a><audio controls preload=\"none\" src=\"https://m.cdn.media/podcasts/test-signal/episode-one.mp3\"></audio>"
+		"expected": "<a href=\"https://show.fm/test-signal/e/episode-one\">Episode One: The Signal</a><audio controls preload=\"none\" src=\"https://m.cdn.media/podcasts/test-signal/episode-one.mp3\" aria-label=\"Episode One: The Signal\"></audio>"
 	},
 	{
 		"name": "jsonld-hostile.json",
@@ -574,7 +644,7 @@
 				"sourceTag": "WP !'()* /?&é"
 			}
 		],
-		"expected": "Tagged<audio controls preload=\"none\" src=\"https://example.test/a.mp3?x=1&amp;src=WP%20!&#39;()*%20%2F%3F%26%C3%A9\"></audio>"
+		"expected": "Tagged<audio controls preload=\"none\" src=\"https://example.test/a.mp3?x=1&amp;src=WP%20!&#39;()*%20%2F%3F%26%C3%A9\" aria-label=\"Tagged\"></audio>"
 	},
 	{
 		"name": "jsonld-offset-fraction",
