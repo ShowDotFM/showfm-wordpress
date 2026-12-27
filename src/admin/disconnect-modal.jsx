@@ -5,6 +5,8 @@ import { Button, Modal, Notice } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import FocusableButton from './focusable-button';
+
 /**
  * Asks before removing the connection. Below 600px the modal fills the screen, as
  * `@wordpress/components` does. Disconnect revokes the site's key at show.fm when it can;
@@ -76,17 +78,16 @@ export default function DisconnectModal( { onCancel, onConfirm, onDone } ) {
 				>
 					{ __( 'Cancel', 'showfm' ) }
 				</Button>
-				<Button
+				<FocusableButton
 					variant="primary"
 					isDestructive
 					isBusy={ busy }
 					disabled={ busy }
-					accessibleWhenDisabled
 					onClick={ confirm }
 					__next40pxDefaultSize
 				>
 					{ __( 'Disconnect', 'showfm' ) }
-				</Button>
+				</FocusableButton>
 			</div>
 		</Modal>
 	);

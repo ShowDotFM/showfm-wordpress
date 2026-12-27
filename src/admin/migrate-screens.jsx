@@ -18,6 +18,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { Path, SVG } from '@wordpress/primitives';
 
 import { needsReconnect } from './connection-view';
+import FocusableButton from './focusable-button';
 import {
 	GROUPS,
 	MORE_ROWS,
@@ -213,16 +214,15 @@ export function Intro( {
 			<CardFooter justify="flex-start" className="showfm-card__footer">
 				{ view.connected ? (
 					<>
-						<Button
+						<FocusableButton
 							variant="primary"
 							onClick={ onScan }
 							isBusy={ busy }
 							disabled={ busy }
-							accessibleWhenDisabled
 							__next40pxDefaultSize
 						>
 							{ __( 'Scan posts', 'showfm' ) }
-						</Button>
+						</FocusableButton>
 						<span className="showfm-help">
 							{ scanNote( view.posts, view.types ) }
 						</span>
@@ -326,16 +326,15 @@ export function Scanning( {
 					className="showfm-card__footer"
 				>
 					{ stepping ? (
-						<Button
+						<FocusableButton
 							variant="secondary"
 							onClick={ onStop }
 							isBusy={ stopping }
 							disabled={ stopping }
-							accessibleWhenDisabled
 							__next40pxDefaultSize
 						>
 							{ __( 'Stop scanning', 'showfm' ) }
-						</Button>
+						</FocusableButton>
 					) : (
 						<Button
 							variant="primary"
@@ -560,14 +559,13 @@ function More( { list, label, onMore } ) {
 		return null;
 	}
 	return (
-		<Button
+		<FocusableButton
 			variant="link"
 			onClick={ onMore }
 			disabled={ list.loading }
-			accessibleWhenDisabled
 		>
 			{ label }
-		</Button>
+		</FocusableButton>
 	);
 }
 
@@ -795,16 +793,15 @@ export function Report( {
 							{ __( 'Back to the results', 'showfm' ) }
 						</Button>
 					) : (
-						<Button
+						<FocusableButton
 							variant="primary"
 							onClick={ onSwap }
 							disabled={ report.swap.embeds < 1 || saving }
 							isBusy={ saving }
-							accessibleWhenDisabled
 							__next40pxDefaultSize
 						>
 							{ swapLabel( report.swap.embeds ) }
-						</Button>
+						</FocusableButton>
 					) }
 					<Button
 						variant="secondary"
@@ -945,17 +942,16 @@ function UndoCell( { row, focus, undoing, onUndo } ) {
 	return (
 		<span className="showfm-migrate__undo">
 			{ row.canUndo && (
-				<Button
+				<FocusableButton
 					variant="secondary"
 					size="compact"
 					aria-label={ undoLabel( row.post.title ) }
 					onClick={ () => onUndo( row ) }
 					isBusy={ undoing === row.id }
 					disabled={ !! undoing }
-					accessibleWhenDisabled
 				>
 					{ __( 'Undo', 'showfm' ) }
-				</Button>
+				</FocusableButton>
 			) }
 			{ row.revisionUrl && (
 				<a href={ row.revisionUrl }>
